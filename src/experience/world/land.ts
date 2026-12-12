@@ -1,3 +1,4 @@
+import { displays, exhibits } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
 export type XZ = [number, number];
@@ -263,24 +264,32 @@ function obstacle(x: number, z: number, rx: number, rz: number) {
 }
 export const studioShell = [
     obstacle(0, -3.42, 5.12, 0.18),
+    // Wall-mounted shelves, satchel, clock, tools and framed print protrude
+    // at brim height. Keep both the camera and the character clear.
+    obstacle(-4.62, -1.402, 0.254, 1.025),
+    obstacle(-4.665, 0.44, 0.19, 0.603),
+    obstacle(-4.61, 1.644, 0.287, 0.339),
+    obstacle(4.674, -1.54, 0.211, 0.889),
+    obstacle(4.75, 0.967, 0.112, 1.365),
     ...[-1, 1].flatMap((s) => [
         obstacle(5.03 * s, 0.92, 0.17, 4.41),
         obstacle(3.03 * s, 3.46, 2.02, 0.12),
         obstacle(3.32 * s, 5.19, 1.79, 0.13),
+        obstacle(3.54 * s, 5.35, 1.01, 0.2),
         obstacle(1.39 * s, 5.67, 0.076, 0.42),
     ]),
 ];
+export const stations = exhibits.map((id) => {
+    const { x, z, rx, rz } = displays[id];
+    return obstacle(x, z, rx, rz);
+});
 export const furniture = [
-    obstacle(0, -2.05, 1.36, 0.55),
+    ...stations,
     obstacle(1.04, -1.18, 0.34, 0.35),
     obstacle(3.68, 1.12, 0.65, 1.34),
     obstacle(2.35, 1.55, 0.46, 0.46),
     obstacle(-3.99, 2.36, 0.41, 0.44),
-    ...[-1, 1].flatMap((s) => [
-        obstacle(s * 3.42, -2.9, 1.23, 0.29),
-        obstacle(s * 2.96, -1.06, 0.73, 0.55),
-        obstacle(s * 2.26, 4.61, 0.63, 0.34),
-    ]),
+    ...[-1, 1].flatMap((s) => [obstacle(s * 3.42, -2.9, 1.23, 0.29), obstacle(s * 2.26, 4.61, 0.63, 0.34)]),
 ];
 export const barriers: Barrier[] = [
     ...studioShell,

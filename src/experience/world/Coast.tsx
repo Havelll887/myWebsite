@@ -9,7 +9,7 @@ import { cabin, cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
-import { timberShader, Windows } from './Workshop';
+import { floorShader, timberShader, Windows } from './Workshop';
 
 export function useGeometry(build: () => BufferGeometry) {
     const geometry = useMemo(build, [build]);
@@ -83,7 +83,7 @@ export function Coast({ work }: { work: string }) {
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
             <mesh geometry={floor} userData={{ bayHit: 'land' }} receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
+                <meshLambertMaterial vertexColors onBeforeCompile={floorShader} />
             </mesh>
             <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />

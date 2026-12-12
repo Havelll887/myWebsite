@@ -13,13 +13,17 @@ import {
 
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
+function approachPoint(id: (typeof exhibits)[number]) {
+    const [x, z] = displays[id].approach;
+    return { x: studio.x + x, z: studio.z + z };
+}
 export const places = {
     dock: { x: -15, z: -16 },
     studio: { x: studio.x, z: studio.z + 0.54 },
     mail: { x: studio.x + 1.97, z: studio.z + 6.82 },
-    work: { x: studio.x - 0.76, z: studio.z - 0.15 },
-    scan: { x: studio.x - 2.18, z: studio.z + 0.57 },
-    robot: { x: studio.x + 1.93, z: studio.z + 0.18 },
+    work: approachPoint('work'),
+    scan: approachPoint('scan'),
+    robot: approachPoint('robot'),
 };
 export type Destination = keyof typeof places;
 export type Goal = Destination | XZ;

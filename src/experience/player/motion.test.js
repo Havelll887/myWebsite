@@ -1,4 +1,5 @@
 /* eslint-env jest */
+import { displays, exhibits } from '../world/studioPlan';
 import { TapPair } from './taps';
 import { nearby, clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { roomCamera } from './roomCamera';
@@ -235,4 +236,28 @@ test('prompts appear only within reach of the door or an exhibit and never on th
     expect(local(-2.18, 0.57)).toBe('scan');
     expect(local(1.93, 0.18)).toBe('robot');
     expect(nearby(-15, pier.z)).toBeNull();
+});
+
+test('equipment blocks walking and low orbits, its new approach is walkable and selects just that station', () => {
+    for (const id of exhibits) {
+        const {
+            x,
+            z,
+            approach: [u, v],
+        } = displays[id];
+        expect(passable(studio.x + x, studio.z + z)).toBe(false);
+        expect(passable(studio.x + u, studio.z + v)).toBe(true);
+        expect(nearby(studio.x + u, studio.z + v)).toBe(id);
+        const boom = roomCamera(studio.x + u, studio.z + v, Math.atan2(x - u, z - v), 0.2, 5);
+        expect(boom.radius).toBeLessThan(Math.hypot(x - u, z - v));
+    }
+});
+
+test('shelf and flower boxes keep the camera and Ray clear without blocking the room', () => {
+    const x = studio.x - 2.48,
+        z = studio.z - 1.66;
+    expect(passable(x, z)).toBe(true);
+    expect(passable(studio.x - 4.05, z)).toBe(false);
+    expect(passable(studio.x + 3.54, studio.z + 6.04)).toBe(false);
+    expect(roomCamera(x, z, -Math.PI / 2, 0.27, 5).radius).toBeLessThan(1.89);
 });

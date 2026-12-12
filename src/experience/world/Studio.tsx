@@ -1,8 +1,10 @@
-import { useMemo, useEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useEffect, useRef } from 'react';
 import { CanvasTexture, Mesh, SRGBColorSpace, Group } from 'three';
 import { displays, exhibits } from './fixtures';
+import { seascape } from './prints';
 import { studio } from './land';
-import { timberShader } from './Workshop';
+import { equipmentShader } from './Workshop';
 
 // The display is a physical screen on the desk. A hand-drawn coastal
 // elevation echoes the sunrise on Ray's pack.
@@ -118,17 +120,64 @@ function chart() {
     map.colorSpace = SRGBColorSpace;
     return map;
 }
+// Local device time, updated only on second boundaries.
+function WallClock() {
+    const dial = useRef<Group>(null!);
+    const tick = useRef(-1);
+    useFrame(() => {
+        const now = Math.floor(Date.now() / 1000);
+        if (tick.current === now) return;
+        tick.current = now;
+        const time = new Date(now * 1000),
+            seconds = time.getSeconds(),
+            minutes = time.getMinutes() + seconds / 60;
+        const [hour, minute, second] = dial.current.children;
+        hour.rotation.x = (-(time.getHours() + minutes / 60) * Math.PI) / 6;
+        minute.rotation.x = (-minutes * Math.PI) / 30;
+        second.rotation.x = (-seconds * Math.PI) / 30;
+    });
+    return (
+        <group ref={dial} position={[-4.532, 1.921, 0.44]}>
+            {[0.218, 0.297, 0.326].map((r, i) => (
+                <group key={r} position-x={i * 0.012}>
+                    <mesh position-y={(r - 0.061) * 0.5}>
+                        <boxGeometry args={[0.01, r + 0.061, i === 2 ? 0.013 : 0.03]} />
+                        <meshBasicMaterial color={i === 2 ? '#ae3829' : '#1a3943'} />
+                    </mesh>
+                </group>
+            ))}
+        </group>
+    );
+}
+
 export function Studio({ assets, label }: { assets: Group; label: string }) {
+    const prints = useMemo(() => Array.from({ length: 5 }, (_, i) => seascape(i)), []);
+    useEffect(() => () => prints.forEach((p) => p.dispose()), [prints]);
     const survey = useMemo(chart, []);
     useEffect(() => () => survey.dispose(), [survey]);
     const map = useMemo(() => desktop(label), [label]);
     useEffect(() => () => map.dispose(), [map]);
     return (
         <group position={[studio.x, studio.floor + 0.319, studio.z]}>
+            <WallClock />
             <mesh position={[-3.42, 1.578, -3.001]}>
                 <planeGeometry args={[2.27, 2.08]} />
                 <meshBasicMaterial map={survey} />
             </mesh>
+            <mesh position={[4.645, 1.91, 0.967]} rotation-y={-Math.PI / 2}>
+                <planeGeometry args={[2.31, 1.156]} />
+                <meshBasicMaterial map={prints[0]} />
+            </mesh>
+            {prints.map((print, i) => {
+                const y = 2.651 - 0.151 * Math.cos((i - 2) * 0.61),
+                    a = 0.13 * Math.sin(4 * i + 0.65);
+                return (
+                    <mesh key={i} position={[(i - 2) * 0.47, y - 0.439, -2.969]} rotation-z={a}>
+                        <planeGeometry args={[0.297, 0.226]} />
+                        <meshBasicMaterial map={print} />
+                    </mesh>
+                );
+            })}
             {exhibits.map((id) => {
                 const { name, x, z, angle } = displays[id];
                 return (
@@ -140,7 +189,7 @@ export function Studio({ assets, label }: { assets: Group; label: string }) {
                             receiveShadow
                             userData={{ bayHit: id }}
                         >
-                            <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
+                            <meshLambertMaterial vertexColors onBeforeCompile={equipmentShader} />
                         </mesh>
                         {id === 'work' && (
                             <mesh position={[0, 1.479, -0.175]} userData={{ bayHit: id }}>

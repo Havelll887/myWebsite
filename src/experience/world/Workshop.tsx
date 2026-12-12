@@ -4,6 +4,20 @@ import { studio } from './land';
 import { noiseGLSL } from './Ocean';
 import { lanterns } from './furnish';
 
+import { windRose } from './prints';
+import { displays, type Exhibit } from './studioPlan';
+
+function point(id: Exhibit) {
+    const { x, z } = displays[id];
+    return 'vec2(' + x.toFixed(4) + ',' + z.toFixed(4) + ')';
+}
+function rotate(id: Exhibit) {
+    const a = displays[id].angle,
+        c = Math.cos(a),
+        s = Math.sin(a);
+    return 'mat2(' + [c, s, -s, c].map((n) => n.toFixed(5)).join(',') + ')';
+}
+
 const finish = surfaceMap();
 export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => {
     shader.uniforms.finish = { value: finish };
@@ -34,7 +48,11 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         if(face.y>.7)uv=dock?vStock.zx:vStock.xz;
         vec4 detail=texture2D(finish,uv*vec2(.76,1.78));
         vec3 pigment=diffuseColor.rgb;
+        #ifdef BAY_EQUIPMENT
+        float timber=1.-step(.5,abs(vFinish-1.));
+        #else
         float timber=smoothstep(.044,.16,pigment.r-pigment.b);
+        #endif
         float textile=step(q.y,.37)*step(abs(q.x),1.33)*step(abs(q.z-1.03),1.885);
         textile=max(textile,step(3.,q.x)*step(abs(q.z-1.11),1.38)*step(q.x,4.43)*step(q.y,1.75));
         timber*=1.-textile;
@@ -60,10 +78,10 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
                 '#include <opaque_fragment>',
                 `
         // Warm bounce pools inside, cooler cel shadows on the beams and the eaves.
-        vec3 d=vec3(abs(q.x)-2.,(q.y-2.41)*.68,q.z-1.55);
+        vec3 d=vec3(abs(q.x)-2.32,(q.y-2.71)*.68,q.z-1.55);
         float room=(1.-smoothstep(3.2,3.62,abs(q.z)))*(1.-smoothstep(4.75,5.,abs(q.x)))*(1.-smoothstep(3.25,3.43,q.y));
-        vec3 task=vec3(q.x+.92,q.y-1.98,q.z+1.9);
-        vec3 screen=vec3(q.x,q.y-1.65,q.z+2.);
+        vec3 task=vec3(q.x+1.168,q.y-2.03,q.z+1.993);
+        vec3 screen=vec3(q.x+.26,q.y-1.795,q.z+2.325);
         vec3 light=normalize(vec3(-.6,.79,.53));
         float wrap=smoothstep(-.13,.16,dot(N,light));
         float lit=smoothstep(.08,.24,dot(N,normalize(-d)));
@@ -71,6 +89,9 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         outgoingLight*=mix(vec3(1.),mix(vec3(.49,.55,.73),vec3(.96,.93,.91),wrap),room);
         vec3 eye=normalize(cameraPosition-p);
         float glint=smoothstep(.934,.982,dot(N,normalize(light+eye)));
+        #ifdef BAY_EQUIPMENT
+        glint*=1.-.92*step(5.5,vFinish);
+        #endif
         outgoingLight+=room*glint*mix(vec3(.14,.12,.094),vec3(.042,.021,.009),timber);
         float eaves=smoothstep(2.36,3.26,q.y)*smoothstep(2.2,3.1,abs(q.z));
         float baseShade=1.-smoothstep(.31,1.22,q.y);
@@ -81,21 +102,85 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         float level=smoothstep(.41,.54,dot(outgoingLight,vec3(.3,.59,.11)));
         outgoingLight*=mix(vec3(1.18,1.19,1.32),vec3(1.1,1.04,.97),level);
         outgoingLight+=diffuseColor.rgb*vec3(1.,.61,.244)*(room*bounce+porch);
-        float floorMask=1.-smoothstep(.36,.61,q.y);
+        #ifdef BAY_EQUIPMENT
+        // Batch IDs from studio.py. Brass catches the warm rim of the sunset,
+        // blued steel reflects a narrow window, rubber stays matte.
+        float brass=1.-step(.5,abs(vFinish-2.));
+        float steel=1.-step(.5,abs(vFinish-3.));
+        float glass=1.-step(.5,abs(vFinish-4.));
+        float led=1.-step(.5,abs(vFinish-5.));
+        vec3 reflected=reflect(-eye,N);
+        float band=1.-smoothstep(.055,.16,abs(reflected.y-.25+.22*reflected.x));
+        float edge=pow(1.-clamp(dot(N,eye),0.,1.),3.);
+        float rim=band*(.29+.54*smoothstep(-.3,.7,reflected.z))+.44*edge;
+        outgoingLight+=rim*(brass*vec3(.82,.45,.16)+steel*vec3(.31,.36,.45)+glass*vec3(.25,.62,.82));
+        outgoingLight=mix(outgoingLight,pigment*1.65,led);
+        #else
+        float glow=step(.98,pigment.r)*step(.74,pigment.g);
+        outgoingLight=mix(outgoingLight,pigment*vec3(1.75,1.,.63),glow);
+        #endif
+        #include <opaque_fragment>
+    `
+            );
+};
+
+export const equipmentShader: MeshLambertMaterial['onBeforeCompile'] = (shader, renderer) => {
+    timberShader(shader, renderer);
+    shader.vertexShader =
+        'attribute float _stock; varying float vFinish;\n' +
+        shader.vertexShader.replace('vStock=position;', 'vStock=position; vFinish=_stock;');
+    shader.fragmentShader = '#define BAY_EQUIPMENT\nvarying float vFinish;\n' + shader.fragmentShader;
+};
+
+// Project the incoming evening light through the front glazing onto the
+// floor. The sill, door opening and glazing bars cast different shapes.
+const rug = windRose();
+export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, renderer) => {
+    timberShader(shader, renderer);
+    shader.uniforms.runner = { value: rug };
+    shader.fragmentShader =
+        'uniform sampler2D runner;\n' +
+        shader.fragmentShader
+            .replace(
+                '#include <normal_fragment_begin>',
+                `
+        if(q.y>.325 && abs(q.x)<1.331 && abs(q.z-1.03)<1.872){
+            vec2 woven=vec2(q.x/2.66,(1.03-q.z)/3.74)+.5;
+            diffuseColor.rgb=texture2D(runner,woven).rgb*(.84+.27*yarn);
+        }
+        #include <normal_fragment_begin>
+    `
+            )
+            .replace(
+                '#include <opaque_fragment>',
+                `
         vec2 foot=q.xz;
-        float ao=smoothstep(.0,.39,length(max(abs(foot-vec2(0.,-2.05))-vec2(1.17,.46),0.)));
-        ao*=smoothstep(.0,.42,length(max(abs(vec2(abs(foot.x),foot.y)-vec2(2.96,-1.06))-vec2(.65,.495),0.)));
+        vec2 desk=foot-${point('work')};
+        vec2 instrument=${rotate('scan')}*(foot-${point('scan')});
+        vec2 cart=${rotate('robot')}*(foot-${point('robot')});
+        float ao=smoothstep(.0,.48,length(max(abs(desk)-vec2(1.24,.47),0.)));
+        ao*=smoothstep(.0,.39,length(max(abs(cart)-vec2(.62,.46),0.)));
+        ao*=smoothstep(.01,.46,length(max(abs(instrument-vec2(-.5,-.32))-vec2(.31,.21),0.)));
+        ao*=.48+.52*smoothstep(.03,.67,length(instrument));
         ao*=smoothstep(.05,.65,length(max(abs(foot-vec2(3.68,1.12))-vec2(.54,1.23),0.)));
         ao*=smoothstep(.0,.67,length(foot-vec2(2.35,1.55)));
         ao*=smoothstep(.14,.66,length(foot-vec2(-3.99,2.36)));
         ao*=smoothstep(.21,.75,length(foot-vec2(1.04,-1.18)));
         ao*=smoothstep(.0,.49,2.75+foot.y);
         ao*=smoothstep(0.,.48,4.74-abs(foot.x));
-        outgoingLight*=mix(1.,.34+.66*ao,floorMask*room);
-        float leg=min(length(abs(vec2(abs(q.x)-2.96,q.z+1.06))-vec2(.618,.391)),length(abs(vec2(q.x,q.z+2.05))-vec2(1.228,.391)));
-        outgoingLight*=1.-.55*room*floorMask*(1.-smoothstep(.01,.18,leg));
-        float glow=step(.98,pigment.r)*step(.74,pigment.g);
-        outgoingLight=mix(outgoingLight,pigment*vec3(1.75,1.,.63),glow);
+        float leg=min(length(abs(cart)-vec2(.555,.351)),length(abs(desk)-vec2(1.228,.391)));
+        leg=min(leg,min(length(instrument-vec2(0.,-.584)),length(vec2(abs(instrument.x),instrument.y)-vec2(.506,.292))));
+        float glassX=foot.x-(3.46-foot.y)*.94;
+        float glassY=q.y+(3.46-foot.y)*.51;
+        float opening=1.-smoothstep(.88,1.09,abs(glassX));
+        float bars=smoothstep(.016,.146,abs(glassX-floor(glassX+.5)));
+        float lightMask=max(opening,bars*smoothstep(.94,1.12,glassY))*
+            (1.-smoothstep(4.69,5.,abs(glassX)))*(1.-smoothstep(2.43,2.83,glassY));
+        float dust=smoothstep(.09,.76,grain(foot*.92)+.31*grain(foot*3.8));
+        outgoingLight*=vec3(.85,.895,1.);
+        outgoingLight+=room*lightMask*(.45+.59*dust)*vec3(1.,.57,.21)*(diffuseColor.rgb*.95+.07);
+        outgoingLight*=mix(1.,.37+.63*ao,room);
+        outgoingLight*=1.-.52*room*(1.-smoothstep(.022,.156,leg));
         #include <opaque_fragment>
     `
             );

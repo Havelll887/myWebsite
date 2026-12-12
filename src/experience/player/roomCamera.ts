@@ -1,4 +1,4 @@
-import { studio, studioShell, furniture, smooth, type Barrier } from '../world/land';
+import { studio, studioShell, stations, furniture, smooth, type Barrier } from '../world/land';
 
 // Stop the camera boom at the first solid surface. Only the optically solid
 // parts of the studio are considered, so a view through the doorway stays open.
@@ -31,8 +31,7 @@ export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoo
             const distance = entry(x, z, dx, dz, prop);
             if (distance >= radius) continue;
             if (prop.z < studio.z - 2.5) radius = distance;
-            else if (prop.z < studio.z - 0.9 && prop.rx > 0.6 && 0.73 + distance * slope < 2.05)
-                radius = distance;
+            else if (stations.includes(prop) && 0.73 + distance * slope < 2.19) radius = distance;
             else minHeight = Math.max(minHeight, 1.71 * smooth(radius - distance, 0, 0.67));
         }
     }

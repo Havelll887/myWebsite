@@ -145,6 +145,51 @@ bpy.ops.mesh.primitive_cone_add(vertices=32,radius1=.156,radius2=.055,depth=.156
 part('Enamel shade',sea,(-.908,1.787,.157),.01)
 cyl('ffefad',(-.881,1.71,.157),.141,.021,(0,-.35,0))
 
+
+# The desk has an open knee space, a shallow plan chest and a ventilated PC.
+box('432b28',(-.917,.02,.008),(.421,.04,.741),.01)
+box('58382a',(-.917,.295,.008),(.479,.51,.827),.019,name='Plan chest')
+for i in range(3):
+    h=.137+.16*i
+    box('ad6934',(-.92,h,.43),(.443,.145,.04),.012,name='Oak drawer')
+    box(leather,(-.92,h,.451),(.171,.061,.021),.005)
+    box(ivory,(-.92,h+.005,.465),(.134,.024,.005),.001,steps=1)
+    tube(brass,(-1.001,h-.027,.482),(-.839,h-.027,.482),.009)
+box(ink,(.929,.021,.021),(.31,.042,.572),.01)
+box(graphite,(.929,.296,.021),(.348,.508,.634),.033,name='Workstation')
+box(oil,(.929,.314,.344),(.327,.49,.036),.017)
+for h in (.211,.412):
+    cyl(ink,(.929,h,.366),.095,.02,front,.005)
+    ring('59dbd3',(.929,h,.38),.084,.005,front)
+    for j in range(7):
+        a=j*pi*2/7
+        box(graphite,(.929+.043*sin(a),h+.043*cos(a),.38),(.026,.071,.009),.004,(0,a+.53,0),steps=1)
+    cyl('84919a',(.929,h,.386),.024,.008,front,.002,16)
+for j in range(5):
+    box(ink,(.78,.15+.072*j,.363),(.013,.04,.014),.002,steps=1)
+cyl(led,(1.044,.52,.369),.013,.013,front)
+for s in side:
+    tube(ink,(s*1.22,.59,-.315),(s*1.22,.19,.343),.016)
+cable(ink,[(.02,1.08,-.346),(.02,.871,-.478),(.22,.54,-.562),(.27,.29,-.549),(.91,.25,-.28)],.012)
+# Open field notebook with page blocks, binding and a hexagonal pencil.
+for s in side:
+    x=-.768+s*.099
+    box('3d614e',(x,.88,.252),(.206,.017,.294),.006)
+    box('f9dc9d',(x,.895,.252),(.189,.017,.276),.004)
+    for j in range(6):
+        box('ae8660',(x,.904,.166+.026*j),(.13-(j%3)*.023,.001,.002),0)
+tube(amber,(-.964,.915,.31),(-.714,.915,.199),.008)
+tube(ink,(-.714,.915,.199),(-.699,.914,.191),.004)
+# Worn radio headset hangs on a short hook clear of the notebook.
+tube(brass,(-1.314,.728,.21),(-1.468,.728,.21),.018)
+cable(ink,[(-1.398,.53,.21+.114*cos(j*pi/12)) if j in (0,12) else
+    (-1.398,.629+.114*sin(j*pi/12),.21+.114*cos(j*pi/12)) for j in range(13)],.017)
+for s in side:
+    cyl(graphite,(-1.396,.534,.21+s*.109),.084,.076,front,.016)
+    cyl(leather,(-1.396,.534,.21+s*.065),.076,.032,front,.008)
+    cyl(brass,(-1.396,.534,.21+s*.152),.046,.014,front,.005)
+    cyl(oil,(-1.396,.534,.21+s*.162),.032,.014,front,.004)
+
 start('Scanner',(3.6,0,0))
 # Fold-out survey tripod, sliding bright aluminium extensions and rubber feet.
 for i in range(3):
@@ -195,6 +240,40 @@ for x in (-.692,-.311):
 for i in range(10):
     cyl(cream if i%2 else red,(.513,.112+.204*i,-.41),.031,.204)
 cyl(graphite,(.513,.071,-.41),.127,.132)
+
+
+# Prism, levelling screws, a sealed readout and coiled survey lead.
+box(ink,(0,1.098,.112),(.328,.211,.103),.018,name='Survey console')
+box(oil,(0,1.101,.172),(.304,.185,.024),.01)
+box('9adaae',(-.039,1.112,.187),(.184,.102,.008),.004,steps=1)
+for j in range(5):
+    box('275564',(-.11+j*.034,1.111,.192),(.018,.02+(j*7%5)*.014,.003),0)
+for j in range(3):
+    cyl([red,ivory,brass][j],(.105,1.047+.053*j,.193),.017,.022,front,.003,12)
+    a=j*pi*2/3
+    cyl(gold,(.159*sin(a),1.279,.159*cos(a)),.022,.06,n=12)
+for s in side:
+    for i in range(2):
+        cyl(gold,(s*.222,1.701+.063*i,.176),.013,.015,front,.002,10)
+    cyl(oil,(s*.293,1.569,-.037),.025,.112,across)
+optics(.222,1.624,.185,.035)
+cable(ink,[(-.255,1.493,.117),(-.318,1.325,.168),(-.272,1.061,.133),(-.111,.915,.122),(-.071,1.03,.116)],.01)
+tube(graphite,(.29,1.21,-.11),(.047,1.21,0),.015)
+tube(ink,(.219,1.21,-.083),(.394,1.21,-.154),.023)
+# Seams, lid, protector rails, recessed grip and a cable drum for the case.
+box('f39731',(-.5,.398,-.32),(.57,.043,.39),.019)
+for s in side:
+    box(ink,(-.5+s*.275,.19,-.106),(.035,.337,.034),.008)
+    box(brass,(-.5+s*.163,.423,-.315),(.057,.025,.07),.006)
+cable(graphite,[(-.645,.43,-.315),(-.623,.504,-.315),(-.382,.504,-.315),(-.36,.43,-.315)],.017)
+for j in range(4):
+    ring('e6aa5e',(-.507,.084+j*.029,-.011),.115,.017)
+for h in (1.01,1.21,1.82,2.129):
+    cyl(ink,(.513,h,-.41),.042,.023,n=16)
+box(graphite,(.513,2.071,-.41),(.162,.172,.041),.016,name='Reflector')
+optics(.513,2.071,-.382,.066)
+for j in range(16):
+    box(ink,(.532,.416+j*.067,-.381),(.016 if j%4 else .033,.006,.009),0)
 
 start('Rover',(-3.6,0,0))
 # An enamel rolling tool chest, drawers, card holders and side handle.
@@ -252,6 +331,33 @@ for s in side:
     tube(graphite,joints[-1],a,.019)
     tube(graphite,a,(-.384+s*.049,1.655,0),.019)
 cable(red,[(.154,1.389,-.138),(.522,1.773,-.132),(.297,1.986,-.123),(-.188,1.982,-.114)],.012)
+
+
+# Roller axles, drive belt teeth, arm actuators and a braided signal lead.
+for s in side:
+    for i in range(5):
+        x=(i-2)*.193; h=1.045+.04*(abs(i-2)==2)
+        for k in range(4):
+            a=k*pi/2+.45
+            cyl('e7bd75',(x+.054*sin(a),h+.054*cos(a),.03+s*.397),.006,.012,front,0,7)
+    for k in range(5):
+        a=k*pi/4
+        box(graphite,(s*(.383+.108*sin(a)),1.065+.14*cos(a),.03+.27),(.049,.02,.178),.003,(0,s*a,0),steps=1)
+    tube('b8dbdd',(.216,1.49,s*.135),(.363,1.78,s*.135),.015)
+    tube(ink,(.216,1.49,s*.135),(.29,1.632,s*.135),.025)
+    cable(graphite,[(.347,1.85,s*.089),(.143,1.965,s*.114),(-.126,1.994,s*.107)],.012)
+    for p in joints:
+        cyl(graphite,(*p[:2],s*.155),.017,.012,front,0,8)
+for i in range(3):
+    box('ffdf8c' if i==0 else led,(-.172+.042*i,1.268,.246),(.023,.013,.012),.003,steps=1)
+    for j in range(4):
+        box('68443b',(-.524+j*.025,.287+i*.18,.502),(.012,.023 if j%2 else .016,.003),0)
+    tube(ink,(.524,.94,.33-i*.132),(.526,.94,.241-i*.132),.017)
+    tube('a7b7bb',(.524,.94,.238-i*.132),(.524,.94,.133-i*.132),.007)
+box(ink,(-.207,1.316,.107),(.106,.064,.099),.009)
+for i in range(4):
+    cyl(brass,(-.545,.948,.274-i*.173),.034,.073,n=12)
+    cyl(ink,(-.545,.983,.274-i*.173),.023,.012,n=8)
 
 # Lapstrake tender. Each strake has a hollow inner face, a bevelled lip and a
 # rising sheer. No gaps between beams, including the narrow bow and stern.
@@ -425,6 +531,16 @@ for tall in [True,False]:
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')),compress=True)
 
+# Material ids survive AO baking and batch export. Match equipmentShader in Workshop.tsx.
+finishes = {color: face for face, colors in (
+    (1, (wood, amber, '58382a', 'ad6934', '432b28')),
+    (2, (gold, brass, 'cba575')),
+    (3, (graphite, 'accbd0', 'b8dbdd', 'a7b7bb', '84919a')),
+    (4, ('256d87', '163855', '9adaae')),
+    (5, (led, '6cf3e2', '59dbd3', 'ffdf8c')),
+    (6, (ink, '293345')),
+) for color in colors}
+
 def bake(obj):
     # Deterministic, local ambient occlusion. The same baked colours are used
     # on mobile, without a full-screen ambient occlusion pass.
@@ -435,12 +551,19 @@ def bake(obj):
         z=(i+.5)/16
         r=sqrt(1-z*z)
         samples.append(Vector((r*cos(i*2.4),r*sin(i*2.4),z)))
-    colors=mesh.color_attributes.new(name="Color",type='BYTE_COLOR',domain='POINT')
+    mesh.color_attributes.new(name="Color",type='BYTE_COLOR',domain='POINT')
+    stock=mesh.attributes.new('_stock','FLOAT','POINT') if obj.name in ('Computer','Scanner','Rover') else None
+    # Adding a POINT layer can invalidate other RNA layer handles.
+    colors=mesh.color_attributes["Color"]
     paints=[None]*len(mesh.vertices)
     for f in mesh.polygons:
-        rgb=mesh.materials[f.material_index].diffuse_color[:3]
+        mat=mesh.materials[f.material_index]
+        rgb=mat.diffuse_color[:3]
+        finish=finishes.get(mat.name,0)
         for index in f.vertices:
             paints[index]=rgb
+            if stock is not None:
+                stock.data[index].value=finish
     for i,v in enumerate(mesh.vertices):
         n=v.normal
         q=n.to_track_quat('Z','Y')
@@ -453,6 +576,9 @@ def bake(obj):
         shade=0 if obj.name=='Pendant' and min(paints[i])>.45 else occlusion/len(samples)
         r,g,b=paints[i]
         colors.data[i].color=(r*(1-.68*shade),g*(1-.74*shade),b*(1-.63*shade),1)
+    if stock is not None:
+        assert set(d.value for d in stock.data) <= set(range(7)), obj.name
+        assert any(d.color[0] < .1 for d in colors.data), obj.name
     mesh.materials.clear()
     mesh.materials.append(flat)
 
@@ -477,4 +603,4 @@ for name,collection in assets.items():
     bake(obj)
     print(name,len(obj.data.vertices))
 bpy.ops.export_scene.gltf(filepath=str(root/'public/models/bay-studio.glb'),export_format='GLB',
-    export_vertex_color='ACTIVE',export_materials='EXPORT',export_texcoords=False)
+    export_vertex_color='ACTIVE',export_materials='EXPORT',export_texcoords=False,export_attributes=True)
