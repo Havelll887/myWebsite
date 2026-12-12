@@ -32,15 +32,40 @@ Art direction: match these references with exquisite high-budget hand-painted Ja
 [可编辑场景](../../assets/blender/bay_props.blend) · [生成脚本](../../assets/blender/bay_props.py) · [网页模型](../../public/models/bay-props.glb)
 
 - 使用 Blender 4.2 构建，单位为米。铭牌沿用站点 AY 字标，海蓝搪瓷信箱有黄铜搭边和信封封蜡，码头档案箱放入路线图、图纸和卷轴。场景中保留独立构件和倒角修改器。
-- 导出时将三组道具分别合并为 Nameplate、Postbox、Archive，统一原点、烘焙顶点色。GLB 共 585,100 字节。网页按 [位置表](../../src/experience/world/fixtures.ts) 放置。当前使用 Nameplate、Postbox 和 Archive。
+- 导出时将三组道具分别合并为 Nameplate、Postbox、Archive，统一原点、烘焙顶点色。GLB 共 585,100 字节。网页按 [位置表](../../src/experience/world/fixtures.ts) 放置。现在仅放置 Nameplate 与 Postbox。Archive 作为早期素材保留。
 - 如需从脚本重新生成，在项目根目录另起后台进程运行 `blender --background --factory-startup --python-exit-code 1 --python assets/blender/bay_props.py`。脚本会重建并覆盖上述两个资产，先另存手工改动。不要将此脚本直接在已有工程的前台窗口中运行。
 
 ## P4 探险机器人与场景字样
 
-入口标识已恢复为 AY 铭牌下的蓝色字牌与档案箱上方的书本气泡。下方木匾和燕尾旗为历史方案。
+保留 AY 铭牌下的蓝色字牌，码头移除交互标识。下方木匾和燕尾旗为历史方案。
 
 [Ray 正面](./reviews/explorer/ray.jpg) · [背面奔跑](./reviews/explorer/run.jpg) · [工作室](./reviews/explorer/studio.jpg) · [码头](./reviews/explorer/dock.jpg)
 
 - 造型依据用户提供的三列正背面对照和场景背影图，均采用左列 A。用 [Three.js 几何](../../src/experience/player/explorer.ts) 构建宽檐、黄铜包边和铆钉、半球灯罩与三道弧肋、双片雨披、金属领环、机械手指、厚靴和带皮扣的横筒包。头部、肩、腿、靴分别按关节合批。铜绿漆磨损取样使用关节局部坐标。透光灯罩与眼灯用着色器模拟。
 - [动作](../../src/experience/player/model.ts) 由实走距离驱动。两条[红金飘带](../../src/experience/player/streamers.ts) 分别从圆筒包两端引出，长度约 1.11 和 1.26 米。每条沿长度分 32 段，用阻尼弹簧传递抬升和回落，转向时带尾保留上一段航向。按地形高度和工作室墙体轮廓限制带尾。细枝、草叶和缆绳暂未做逐三角形布料碰撞。
-- [入口实物](../../src/experience/world/BayFixtures.tsx) 共享日出纹。工作室使用沿横梁展开的木匾，码头使用红边米色双面燕尾旗。两面分别映射字样以保证背面正读。中文优先楷体，缺字时回退到宋体或系统衬线字体。英文优先 Georgia。字样由本地 Canvas 生成，跟随场景透视与深度，不随镜头旋转。
+- 早期方案的[入口实物](../../src/experience/world/BayFixtures.tsx) 共享日出纹。工作室使用沿横梁展开的木匾，码头使用红边米色双面燕尾旗。两面分别映射字样以保证背面正读。中文优先楷体，缺字时回退到宋体或系统衬线字体。英文优先 Georgia。字样由本地 Canvas 生成，跟随场景透视与深度，不随镜头旋转。
+
+## P4 走进工作室
+
+[室内全景](./reviews/studio/atelier.jpg) · [玻璃内侧](./reviews/studio/outward.jpg) · [码头与木船](./reviews/studio/bayboat.jpg) · [Ray 近景](./reviews/studio/viewpoint.jpg)
+
+三个区域使用不同的轮廓、颜色和背景。左边用三脚架、测杆和深蓝测绘图构成野外测绘设备组。中间用显示器、键盘、音箱、工作灯和照片板组成个人工位。右边用红色工具柜、橙色履带车、取样臂和书架表达机器人方向。等高线、扫描仪和机器人均为网站创作，模型不对应具体在售设备。
+
+### 资产制作和复建
+
+[Blender 工程](../../assets/blender/studio.blend) · [后台生成脚本](../../assets/blender/studio.py) · [打包脚本](../../assets/blender/pack.cjs) · [网页文件](../../public/models/bay-studio.glb)
+
+在独立 Blender 4.2 后台进程建立 Computer、Scanner、Rover 与 Skiff 四个集合。木船用连续截面生成内外舷板，加入肋骨、座板、桨、铜环和缆绳。导出前将倒角和加权法线应用到网格，按顶点向半球采样 16 条短射线，把局部环境光遮蔽（AO）乘入颜色。合并前保存可编辑副本。
+
+下面的命令会从脚本重建上述 .blend 与 .glb。手工调整过的场景应先另存。第二步可选，复用项目依赖中的 meshoptimizer，当前 GLB 从 4,642,144 压到 2,663,904 字节。
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python assets/blender/studio.py
+node assets/blender/pack.cjs
+```
+
+### 色彩与光照
+
+- [材质纹理](../../src/experience/world/surfaceMap.ts)采用 256 × 256 可平铺纹理。RG 储存木纹的两轴坡度，B 调整木纹颜色，A 表现织物交错。木材法线在着色器内作微小扰动，随模型移动。玻璃在内外两面绘制视角相关的高光、冷色透光和暖灯反射，中间门洞保持敞开。
+- [灯光与材质](../../src/experience/world/Workshop.tsx)结合室内暖灯、屏幕冷光、明暗分区与地面接触阴影。窗面使用风格化反光。AO 烘焙只应用于这次导出的四个模型。
+- [Ray](../../src/experience/player/explorer.ts) 的领口、衣摆、滚边、缝线和口袋使用曲面与曲线。靴子、手部、背包扣件和帽檐补了几何细节。搪瓷高光、布料色阶和面屏反射在[角色材质](../../src/experience/player/model.ts)里独立控制。后续还可逐件手绘阴影遮罩，调整角色法线和轮廓线宽。
