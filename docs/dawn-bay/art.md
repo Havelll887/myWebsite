@@ -39,10 +39,29 @@ Art direction: match these references with exquisite high-budget hand-painted Ja
 
 保留 AY 铭牌下的蓝色字牌，码头移除交互标识。下方木匾和燕尾旗为历史方案。
 
-[Ray 正面](./reviews/explorer/ray.jpg) · [背面奔跑](./reviews/explorer/run.jpg) · [工作室](./reviews/explorer/studio.jpg) · [码头](./reviews/explorer/dock.jpg)
+[Ray 近景](./reviews/ray/front.jpg) · [背面](./reviews/ray/back.jpg) · [侧面奔跑](./reviews/ray/run.jpg) · [回落](./reviews/ray/rest.jpg)
 
-- 造型依据用户提供的三列正背面对照和场景背影图，均采用左列 A。用 [Three.js 几何](../../src/experience/player/explorer.ts) 构建宽檐、黄铜包边和铆钉、半球灯罩与三道弧肋、双片雨披、金属领环、机械手指、厚靴和带皮扣的横筒包。头部、肩、腿、靴分别按关节合批。铜绿漆磨损取样使用关节局部坐标。透光灯罩与眼灯用着色器模拟。
-- [动作](../../src/experience/player/model.ts) 由实走距离驱动。两条[红金飘带](../../src/experience/player/streamers.ts) 分别从圆筒包两端引出，长度约 1.11 和 1.26 米。每条沿长度分 32 段，用阻尼弹簧传递抬升和回落，转向时带尾保留上一段航向。按地形高度和工作室墙体轮廓限制带尾。细枝、草叶和缆绳暂未做逐三角形布料碰撞。
+### Ray 的 Blender 工程
+
+[ray.blend](../../assets/blender/ray.blend) 和 [studio.blend](../../assets/blender/studio.blend)、[bay_props.blend](../../assets/blender/bay_props.blend) 在同一目录。沿用参考图 A 的宽檐帽、内嵌面罩、双片无口袋雨披、厚靴与日出纹圆筒包。用 [Blender 脚本](../../assets/blender/ray.py) 编排四边形截面、折边与五金件。可在工程里直接编辑网格、UV、材质与骨骼。贴图和折痕由脚本生成，尚未逐件手绘或手工雕刻。
+
+- [烘焙与绑定](../../assets/blender/ray_bake.py) 为 405 块曲面分配 UV。帽檐、衣领、雨披、袖口、靴面等主要曲面另存 14 个四倍采样的细节网格，在同一 UV 下把位移差转成切线空间法线。场景中的高密度网格默认隐藏。每个游戏顶点向半球发出 12 条短射线估算局部遮蔽。
+- 三张 1536 × 1536 图集已打包进工程。网页加载 [底色](../../public/models/ray-paint.png)、[法线](../../public/models/ray-normal.png) 和 [光照参数](../../public/models/ray-light.png)，后者 RGB 依次存放遮蔽、粗糙度及阴影分界扰动。网页使用的 [GLB](../../public/models/ray.glb) 为 1,642,148 字节，连同贴图共 3,760,131 字节。
+- 主体有 12 个可单独选面的材质槽，灯罩玻璃独立。网页用顶点属性 `_FINISH` 区分眼灯、帽灯、面罩、蜡布、鞋面、旧漆、橡胶、皮带和里衬、黄铜、紫铜、亮钢、发黑钢。主体共享一个着色器，避免微小铆钉和扣件的材质类型受贴图缩小过滤影响。
+- 工程保留 11 根骨骼和 Idle、Walk、Run、Turn 四组预览动作。网页导出静止骨骼和权重，[运行时](../../src/experience/player/model.ts) 按实际行程驱动关节与脚步。手臂和袖口共用骨骼。烘焙前检查两个方向、27 个摆臂角、3 个衣摆角的前臂、手腕及手指与内外衣片相交情况。
+- 两条[飘带](../../src/experience/player/streamers.ts) 长约 0.71 和 0.74 米，每条 20 段。按世界坐标计算重力、空气阻力与惯性，以不超过 1/120 秒的子步求解段长与避让。移动时的风压和扭转随速度变化。停止后向挂点下方收敛，停稳时休眠，呼吸不会反复唤醒模拟。织带图案按 UV 在片元阶段绘制。身体、墙、家具和地面使用简化约束，草叶等细物不做逐面布料碰撞。
+
+以下命令只适合在后台重建，运行后会覆盖脚本对应的工程、GLB 与贴图。手工改动需另存。压缩步骤使用项目已有的 meshoptimizer。
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python assets/blender/ray.py
+node assets/blender/pack.cjs ray
+```
+
+### 早期版本
+
+[Three.js 几何版 Ray](./reviews/explorer/ray.jpg) · [工作室旧匾](./reviews/explorer/studio.jpg) · [码头旧旗](./reviews/explorer/dock.jpg)
+
 - 早期方案的[入口实物](../../src/experience/world/BayFixtures.tsx) 共享日出纹。工作室使用沿横梁展开的木匾，码头使用红边米色双面燕尾旗。两面分别映射字样以保证背面正读。中文优先楷体，缺字时回退到宋体或系统衬线字体。英文优先 Georgia。字样由本地 Canvas 生成，跟随场景透视与深度，不随镜头旋转。
 
 ## P4 走进工作室
@@ -55,9 +74,9 @@ Art direction: match these references with exquisite high-budget hand-painted Ja
 
 [Blender 工程](../../assets/blender/studio.blend) · [后台生成脚本](../../assets/blender/studio.py) · [打包脚本](../../assets/blender/pack.cjs) · [网页文件](../../public/models/bay-studio.glb)
 
-在独立 Blender 4.2 后台进程建立 Computer、Scanner、Rover 与 Skiff 四个集合。木船用连续截面生成内外舷板，加入肋骨、座板、桨、铜环和缆绳。导出前将倒角和加权法线应用到网格，按顶点向半球采样 16 条短射线，把局部环境光遮蔽（AO）乘入颜色。合并前保存可编辑副本。
+在独立 Blender 4.2 后台进程建立 Computer、Scanner、Rover、Skiff、Pendant、Lilies 与 Marigolds 七个集合。木船用连续截面生成内外舷板，加入肋骨、座板、桨、铜环和缆绳。导出前将倒角和加权法线应用到网格，按顶点向半球采样 16 条短射线，把局部环境光遮蔽（AO）乘入颜色。合并前保存可编辑副本。
 
-下面的命令会从脚本重建上述 .blend 与 .glb。手工调整过的场景应先另存。第二步可选，复用项目依赖中的 meshoptimizer，当前 GLB 从 4,642,144 压到 2,663,904 字节。
+下面的命令会从脚本重建上述 .blend 与 .glb。手工调整过的场景应先另存。第二步可选，复用项目依赖中的 meshoptimizer，当前 GLB 从 6,806,092 压到 3,955,424 字节。
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python assets/blender/studio.py
@@ -67,5 +86,4 @@ node assets/blender/pack.cjs
 ### 色彩与光照
 
 - [材质纹理](../../src/experience/world/surfaceMap.ts)采用 256 × 256 可平铺纹理。RG 储存木纹的两轴坡度，B 调整木纹颜色，A 表现织物交错。木材法线在着色器内作微小扰动，随模型移动。玻璃在内外两面绘制视角相关的高光、冷色透光和暖灯反射，中间门洞保持敞开。
-- [灯光与材质](../../src/experience/world/Workshop.tsx)结合室内暖灯、屏幕冷光、明暗分区与地面接触阴影。窗面使用风格化反光。AO 烘焙只应用于这次导出的四个模型。
-- [Ray](../../src/experience/player/explorer.ts) 的领口、衣摆、滚边、缝线和口袋使用曲面与曲线。靴子、手部、背包扣件和帽檐补了几何细节。搪瓷高光、布料色阶和面屏反射在[角色材质](../../src/experience/player/model.ts)里独立控制。后续还可逐件手绘阴影遮罩，调整角色法线和轮廓线宽。
+- [灯光与材质](../../src/experience/world/Workshop.tsx)结合室内暖灯、屏幕冷光、明暗分区与地面接触阴影。窗面使用风格化反光。吊灯使用独立的搪瓷罩、乳白灯泡与铜笼。两种釉陶花盆配以弧形叶片、花瓣与花蕊，[室内近景](./reviews/ray/lamps.jpg)可同时查看室内和门廊摆设。

@@ -4,7 +4,7 @@
 
 ## 访客体验
 
-**进度**　P0–P2 已实现，P3 已完成第一轮。P4 已开放工作室室内漫游与三处近物互动，更新 Ray、栈桥和木船。[本轮实景与验收记录](./progress.md#studio)。个人介绍、作品入口和中英文内容提前落地。工坊、小镇和灯塔暂作远景，P5 的感知和重建仍待开发。
+**进度**　P0–P2 已实现，P3 已完成第一轮。P4 已开放工作室室内漫游与三处近物互动，更新栈桥、木船、Ray 蒙皮模型及近景材质。[最新实景与验收记录](./progress.md#ray) · [进入工作室](./progress.md#studio)。个人介绍、作品入口和中英文内容提前落地。工坊、小镇和灯塔暂作远景，P5 的感知和重建仍待开发。
 
 从草坡上的岔路出发。左边是海水、码头和木船，右侧松树下是海边工作室。访客操控小机器人 Ray 自由行走，也可以双击地标导航。Ray 取自 “a ray of hope”，背包上是一轮升起的太阳。保留左上角 AY 与 AO YUE 字标。优先用路径、视线和环境变化引导，避免强制翻页、通关或等待演出。
 
@@ -50,7 +50,8 @@
 | `src/router`、`src/views` | 路由、按需加载、页面布局、加载和降级 |
 | `src/experience/Experience.tsx` | 单个 Canvas，灯光、相机、世界和角色的组合 |
 | `src/experience/world` | 地形、道路、海洋、天空、植被、建筑与道具 |
-| `src/experience/player` | Ray 模型、步态、输入、镜头和寻路 |
+| `assets/blender` | [Ray](../../assets/blender/ray.blend)、工作室与道具的源工程及重建脚本 |
+| `src/experience/player` | Ray 骨骼与着色、飘带、步态、输入、镜头和寻路 |
 | `src/experience/camera`、`physics` | 跟随、旋转、缩放、防遮挡、地面与简化碰撞 |
 | `src/experience/interaction`、`perception` | 地标、到达事件、自动导航、几何采样与感知表现 |
 | `src/experience/materials`、`shaders`、`effects`、`audio` | 公用材质、GLSL、后处理和环境音 |
