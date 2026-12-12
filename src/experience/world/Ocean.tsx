@@ -61,7 +61,7 @@ export function Ocean() {
         uniforms.t.value = clock.elapsedTime;
     });
     return (
-        <mesh rotation-x={-Math.PI / 2}>
+        <mesh rotation-x={-Math.PI / 2} userData={{ bayHit: 'water' }}>
             <planeGeometry args={[520, 520, 160, 160]} />
             <shaderMaterial
                 uniforms={uniforms}

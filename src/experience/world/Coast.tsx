@@ -30,25 +30,33 @@ export function Coast() {
         buildings = useGeometry(landmarks);
     return (
         <>
-            <mesh geometry={ground} receiveShadow>
+            <mesh geometry={ground} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
-            <mesh geometry={studio} castShadow receiveShadow>
+            <mesh geometry={studio} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
             <Windows />
-            <mesh geometry={pier} castShadow receiveShadow>
+            <mesh geometry={pier} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
-            <mesh ref={skiff} geometry={hull} position={[-15, 0, -13.4]} rotation-y={-0.22} castShadow>
+            <mesh
+                ref={skiff}
+                userData={{ bayHit: 'dock' }}
+                geometry={hull}
+                position={[-15, 0, -13.4]}
+                rotation-y={-0.22}
+                castShadow
+            >
                 <meshLambertMaterial vertexColors />
             </mesh>
-            <mesh geometry={buildings} castShadow receiveShadow>
+            <mesh geometry={buildings} userData={{ bayHit: 'edge' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors />
             </mesh>
             {hamlet.map((h, i) => (
                 <mesh
                     key={i}
+                    userData={{ bayHit: 'edge' }}
                     position={[h.x, h.y, h.z]}
                     scale={h.size}
                     rotation-y={h.angle}

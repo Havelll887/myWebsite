@@ -362,11 +362,71 @@ export function buildRay() {
             const conv = ([x, y]: number[]): XYZ => [x, 0.405 + y, 0.931];
             bar(body, conv(path[i - 1]), conv(path[i]), 0.004, accent);
         }
-    rounded(body, 0.61, 0.11, 0.044, 0.019, optic, 0, 0.714, -0.989);
-    for (const i of [-1, 1]) {
-        const lens = cyl(body, 0.044, 0.031, metal, 0.18 * i, 0.712, -1.014);
+    // Recessed blue sensor cowl, two daylight running lights and a low skid plate.
+    // The stepped silhouette and the V inlay also read from a steep chase camera.
+    const cold = unlit(0xe0fbff),
+        cyan = unlit(0x65dbff),
+        stopLight = unlit(0xff5036);
+    const nose = mat(0x193543, 48, 0x446373);
+    shell(
+        [
+            [-1.083, 0.428, 0.691, 0.107, 0.127],
+            [-1.061, 0.524, 0.703, 0.129, 0.153],
+            [-0.992, 0.597, 0.731, 0.146, 0.172],
+            [-0.877, 0.58, 0.782, 0.131, 0.159],
+            [-0.685, 0.49, 0.863, 0.11, 0.125],
+            [-0.47, 0.35, 0.935, 0.081, 0.09],
+            [-0.398, 0.25, 0.965, 0.043, 0.047],
+        ],
+        nose,
+        0.62
+    );
+    rounded(body, 0.984, 0.189, 0.082, 0.04, optic, 0, 0.718, -1.069);
+    rounded(body, 0.832, 0.105, 0.162, 0.034, solid, 0, 0.479, -1.011);
+    rounded(body, 0.565, 0.065, 0.07, 0.022, metal, 0, 0.44, -1.036);
+    for (let i = -3; i <= 3; i++) rounded(body, 0.021, 0.056, 0.028, 0.006, black, i * 0.068, 0.486, -1.094);
+    for (const s of [-1, 1]) {
+        const x = s * 0.317;
+        rounded(body, 0.277, 0.139, 0.049, 0.023, gray, x, 0.727, -1.112);
+        rounded(body, 0.247, 0.105, 0.053, 0.021, black, x, 0.727, -1.12);
+        rounded(body, 0.211, 0.06, 0.029, 0.011, cyan, x, 0.735, -1.144);
+        rounded(body, 0.188, 0.037, 0.03, 0.01, cold, x, 0.737, -1.15);
+        rounded(body, 0.041, 0.095, 0.024, 0.009, cold, s * 0.41, 0.708, -1.151);
+        rounded(body, 0.045, 0.026, 0.036, 0.009, gold, s * 0.482, 0.722, -1.096);
+        bar(body, [s * 0.313, 0.529, -1.05], [s * 0.5, 0.605, -1.036], 0.031, copper);
+        line(
+            body,
+            [
+                [0, 0.92, -0.887],
+                [s * 0.17, 0.967, -0.747],
+                [s * 0.298, 1.002, -0.576],
+            ],
+            0.015,
+            cyan
+        );
+        line(
+            body,
+            [
+                [0, 0.944, -0.807],
+                [s * 0.121, 0.98, -0.708],
+                [s * 0.179, 1.012, -0.598],
+            ],
+            0.009,
+            metal
+        );
+        // Rear position lights sit outside the amber sunrise signature.
+        rounded(body, 0.077, 0.06, 0.044, 0.016, stopLight, 0.55 * s, 0.764, 0.979);
+        rounded(body, 0.134, 0.061, 0.05, 0.018, dark, s * 0.412, 0.531, 0.909);
+        rounded(body, 0.095, 0.024, 0.013, 0.005, stopLight, s * 0.412, 0.539, 0.938);
+    }
+    for (const [radius, z, material] of [
+        [0.083, -1.116, metal],
+        [0.065, -1.137, black],
+        [0.039, -1.152, cyan],
+        [0.028, -1.167, optic],
+    ] as const) {
+        const lens = cyl(body, radius, 0.028, material, 0, 0.725, z, 24);
         lens.rotation.x = Math.PI / 2;
-        bar(body, [i * 0.38, 0.726, -0.994], [i * 0.27, 0.73, -1.006], 0.014, glow);
     }
     rounded(body, 0.3, 0.045, 0.259, 0.02, gray, 0, 1.032, -0.055);
     cyl(body, 0.12, 0.035, black, 0, 1.066, -0.055);
@@ -397,6 +457,9 @@ export function buildRay() {
     }
     batch(body);
     wheels.forEach((w) => batch(w.u));
+    rig.traverse((obj) => {
+        if (obj instanceof T.Mesh && !obj.material.transparent) obj.userData.bayHit = 'halt';
+    });
     const dispose = () => {
         rig.traverse((obj) => {
             if (obj instanceof T.Mesh || obj instanceof T.Sprite) {

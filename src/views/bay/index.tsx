@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { copy, initialLanguage, languageKey, type Language, type Panel, type Copy } from './copy';
 import type { DriveActions } from './BayWorld';
 import './bay.scss';
@@ -6,6 +6,44 @@ import './bay.scss';
 const BayWorld = lazy(() => import('./BayWorld'));
 const webgl = !!document.createElement('canvas').getContext('webgl2');
 const email = 'aoyue1122@outlook.com';
+
+class SceneBoundary extends Component<
+    { children: React.ReactNode; onFail: () => void },
+    { failed: boolean }
+> {
+    state = { failed: false };
+    static getDerivedStateFromError() {
+        return { failed: true };
+    }
+    componentDidCatch() {
+        this.props.onFail();
+    }
+    render() {
+        return this.state.failed ? null : this.props.children;
+    }
+}
+
+function Arrival({ t }: { t: Copy }) {
+    return (
+        <div className="bay-arrival" role="status">
+            <div className="bay-beacon" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <svg viewBox="0 0 120 68">
+                    <path d="M15 43h90M36 43a24 24 0 0 1 48 0M39 52h42M51 61h18" />
+                    <path d="M60 4v6M29 13l5 5M91 13l-5 5" />
+                </svg>
+            </div>
+            <strong>{t.title}</strong>
+            <span>
+                {t.loading}
+                <b aria-hidden="true">…</b>
+            </span>
+            <small>{t.tap}</small>
+        </div>
+    );
+}
 
 function Switch({ lang, toggle }: { lang: Language; toggle: () => void }) {
     return (
@@ -170,6 +208,10 @@ function Sheet({
 export default function Bay() {
     const [lang, setLang] = useState<Language>(initialLanguage);
     const [panel, open] = useState<Panel | null>(null);
+    const [phase, setPhase] = useState<'loading' | 'reveal' | 'ready' | 'static' | 'failed'>(
+        webgl ? 'loading' : 'static'
+    );
+    const fallback = phase === 'static' || phase === 'failed';
     const actions = useRef<DriveActions | null>(null);
     const t = copy[lang];
     const toggle = () => setLang((value) => (value === 'zh' ? 'en' : 'zh'));
@@ -190,15 +232,38 @@ export default function Bay() {
         };
     }, [lang, t]);
     return (
-        <main className="bay" aria-label={t.title} lang={lang}>
-            {webgl ? (
-                <Suspense fallback={null}>
-                    <BayWorld t={t} paused={!!panel} onVisit={visit} actions={actions} />
-                </Suspense>
+        <main className="bay" aria-label={t.title} lang={lang} data-phase={phase}>
+            {!fallback ? (
+                <>
+                    {phase !== 'ready' && <Arrival t={t} />}
+                    <div
+                        className="bay-entry"
+                        onAnimationEnd={(e) => {
+                            if (e.target === e.currentTarget && phase === 'reveal') setPhase('ready');
+                        }}
+                    >
+                        <SceneBoundary onFail={() => setPhase('failed')}>
+                            <Suspense fallback={null}>
+                                <BayWorld
+                                    t={t}
+                                    paused={!!panel}
+                                    onVisit={visit}
+                                    actions={actions}
+                                    onReady={() =>
+                                        setPhase((phase) => (phase === 'loading' ? 'reveal' : phase))
+                                    }
+                                />
+                            </Suspense>
+                        </SceneBoundary>
+                    </div>
+                </>
             ) : (
                 <div className="bay-notice">
-                    <p>{t.fallback}</p>
+                    <p>{phase === 'failed' ? t.failed : t.fallback}</p>
                     <button onClick={() => visit('dock')}>{t.work} ↗</button>
+                    {phase === 'failed' && (
+                        <button onClick={() => window.location.reload()}>{t.retry}</button>
+                    )}
                 </div>
             )}
             <header className="bay-header">

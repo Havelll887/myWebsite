@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera } from 'three';
 import { buildRay } from './model';
-import { Rover, wrap, places, Destination } from './motion';
-import { Fixture, fixtures, fixtureIds } from '../world/fixtures';
+import { Rover, wrap, places } from './motion';
+import type { Fixture } from '../world/fixtures';
+import { pick, type Selection } from './picking';
 import { barriers, clamp, ground, intersects, surface, walls } from '../world/land';
 const scenery = barriers.slice(walls.length);
 const portraitAngle = 0.576;
@@ -15,12 +16,13 @@ export class DriveSession {
     cameraYaw = 0;
     pitch = 0.465;
     zoom = 4.85;
-    pins: Partial<Record<Fixture, HTMLButtonElement | null>> = {};
+    visitOnArrival: Fixture | null = null;
     cameraHold = 0;
     orbiting = false;
     cameraDistance = this.zoom;
     cameraHeight: number | null = null;
     reset() {
+        this.visitOnArrival = null;
         this.car.reset();
         this.cameraYaw = this.portrait ? portraitAngle : 0;
         this.pitch = 0.465;
@@ -34,8 +36,8 @@ export class DriveSession {
 export type DriveProps = {
     session: DriveSession;
     onReady: () => void;
-    onVisit: (id: Destination) => void;
-    onChange: (id: Destination | null, goal: Destination | null) => void;
+    onVisit: (id: Fixture) => void;
+    onPick: (selection: Selection) => void;
     onBoundary: () => void;
 };
 const directions: Record<string, string> = {
@@ -110,11 +112,10 @@ function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number
     camera.rotation.set(-tilt + Math.min(0.3, dist * 0.088), az, 0, 'YXZ');
     camera.updateMatrixWorld();
 }
-export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: DriveProps) {
-    const { gl, camera, size } = useThree();
+export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: DriveProps) {
+    const { gl, camera, size, scene } = useThree();
     const model = useMemo(buildRay, []);
-    const projected = useMemo(() => new Vector3(), []);
-    const last = useRef('init');
+    const drawn = useRef(false);
     const loaded = useRef(false);
     useEffect(() => {
         if (!(camera instanceof PerspectiveCamera)) return;
@@ -137,6 +138,7 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
         const canvas = gl.domElement,
             car = s.car;
         const pointers = new Map<number, { x: number; y: number }>();
+        let tap: { x: number; y: number; id: number } | null = null;
         const separation = () => {
             const [a, b] = Array.from(pointers.values());
             return Math.hypot(a.x - b.x, a.y - b.y);
@@ -145,11 +147,14 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
             if (s.paused || e.button !== 0) return;
             canvas.setPointerCapture(e.pointerId);
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
             s.orbiting = true;
         };
         const move = (e: PointerEvent) => {
             const a = pointers.get(e.pointerId);
             if (!a || s.paused) return;
+            if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6) return;
+            tap = null;
             s.cameraHold = 1.3;
             const pinch = pointers.size === 2 ? separation() : 0;
             if (pointers.size === 1) {
@@ -161,8 +166,18 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
             if (pinch) s.zoom = clamp((s.zoom * pinch) / Math.max(1, separation()), 2.35, 11);
         };
         const up = (e: PointerEvent) => {
+            const click =
+                tap &&
+                tap.id === e.pointerId &&
+                e.type === 'pointerup' &&
+                Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6;
+            tap = null;
             pointers.delete(e.pointerId);
             s.orbiting = pointers.size > 0;
+            if (click && !s.paused) {
+                const hit = pick(scene, camera, canvas, e);
+                if (hit) onPick(hit);
+            }
         };
         const wheel = (e: WheelEvent) => {
             if (s.paused || e.ctrlKey) return;
@@ -181,14 +196,20 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
             if (['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'].includes(code)) {
                 e.preventDefault();
                 if (e.type === 'keydown') {
+                    s.visitOnArrival = null;
                     car.cancel();
                     car.keys.add(code);
                 } else car.keys.delete(code);
             }
             if (e.type === 'keydown' && !e.repeat) {
                 if (code === 'KeyR') s.reset();
-                if (code === 'KeyE' && car.near) onVisit(car.near);
+                if (code === 'KeyE' && car.near) {
+                    s.visitOnArrival = null;
+                    car.cancel();
+                    onVisit(car.near);
+                }
                 if (code === 'Escape') {
+                    s.visitOnArrival = null;
                     car.cancel();
                     car.brake();
                 }
@@ -196,6 +217,7 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
         };
         const release = () => {
             car.brake();
+            tap = null;
             pointers.clear();
             s.orbiting = false;
         };
@@ -204,6 +226,8 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
         window.addEventListener('blur', release);
         canvas.addEventListener('pointerdown', down);
         canvas.addEventListener('pointermove', move);
+        canvas.addEventListener('pointerup', up);
+        canvas.addEventListener('pointercancel', up);
         canvas.addEventListener('lostpointercapture', up);
         canvas.addEventListener('wheel', wheel, { passive: false });
         return () => {
@@ -213,17 +237,25 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
             window.removeEventListener('blur', release);
             canvas.removeEventListener('pointerdown', down);
             canvas.removeEventListener('pointermove', move);
+            canvas.removeEventListener('pointerup', up);
+            canvas.removeEventListener('pointercancel', up);
             canvas.removeEventListener('lostpointercapture', up);
             canvas.removeEventListener('wheel', wheel);
         };
-    }, [gl, s, onVisit]);
-    useFrame(({ camera, size }, delta) => {
+    }, [gl, s, onVisit, onPick, camera, scene]);
+    useFrame(({ camera }, delta) => {
         if (s.paused && loaded.current) return;
         const dt = Math.min(delta, 0.1);
         const car = s.car;
+        const goal = car.goal;
         const hits = car.boundaryHits;
         for (let time = dt; time > 0; time -= 1 / 90) car.step(Math.min(time, 1 / 90));
         if (car.boundaryHits !== hits) onBoundary();
+        if (goal && !car.goal && s.visitOnArrival) {
+            const at = s.visitOnArrival;
+            s.visitOnArrival = null;
+            if (car.near === goal) onVisit(at);
+        }
         const { y, roll, pitch, contacts } = pose(car);
         const { rig, wheels, lamp } = model;
         rig.scale.setScalar(scale);
@@ -240,42 +272,10 @@ export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: D
         });
         lamp.material.opacity = 0.8 * Math.max(0, Math.cos(car.yaw - s.cameraYaw));
         orbit(camera as PerspectiveCamera, s, y, dt);
-        const near = car.near;
-        const status = [near, car.goal].join();
-        if (status !== last.current) {
-            last.current = status;
-            onChange(near, car.goal);
-        }
-        for (const id of fixtureIds) {
-            const button = s.pins[id];
-            if (!button) continue;
-            const {
-                position: [x, y, z],
-                offset,
-            } = fixtures[id];
-            projected.set(x, y + offset, z).project(camera);
-            const screenX = (projected.x + 1) * size.width * 0.5;
-            const screenY = (1 - projected.y) * size.height * 0.5;
-            const edge = projected.z > 1 || screenX < 28 || screenX > size.width - 28;
-            const active = id === near || id === car.goal;
-            const visible =
-                id === 'mail'
-                    ? !edge && Math.hypot(car.x - x, car.z - z) < 5.6 && car.z > z - 0.5
-                    : active || !edge;
-            if (button.hidden === visible) button.hidden = !visible;
-            if (!visible) continue;
-            let left = clamp(screenX, 48, size.width - 48);
-            let top = clamp(screenY, 108, size.height - 76);
-            if (edge) {
-                left = (projected.z > 1 ? screenX > size.width * 0.5 : screenX < size.width * 0.5)
-                    ? 52
-                    : size.width - 52;
-                top = size.height * 0.49;
-            }
-            const alignment = left < 95 ? 'left' : left > size.width - 95 ? 'right' : 'center';
-            if (button.dataset.align !== alignment) button.dataset.align = alignment;
-            button.style.transform =
-                'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0) translate(-50%,-50%)';
+        // Reveal only after a complete frame with the sky, terrain and props has been rendered.
+        if (!drawn.current) {
+            drawn.current = true;
+            return;
         }
         if (!loaded.current) {
             loaded.current = true;

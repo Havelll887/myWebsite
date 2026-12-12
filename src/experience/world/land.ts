@@ -12,7 +12,23 @@ export function randomSource(seed: number) {
     };
 }
 
-export const pier = { x: -15, z: -16, deck: 0.72 };
+// The mesh, tire contact, click targets and route planner share one deck footprint.
+export const pier = {
+    x: -15,
+    z: -16,
+    deck: 0.72,
+    first: -6.55,
+    planks: 42,
+    pitch: 0.274,
+    plankWidth: 0.266,
+    halfWidth: 1.155,
+    get end() {
+        return this.first - (this.planks - 1) * this.pitch - this.plankWidth / 2;
+    },
+    get entry() {
+        return this.first + this.plankWidth / 2;
+    },
+};
 export const studio = { x: 11.9, z: -21.7, floor: 2.78 };
 export const workshop = { x: 19, z: -35, floor: 4.1 };
 export const tower = { x: -26, z: -65 };
@@ -80,7 +96,7 @@ export function ground(x: number, z: number) {
     return y;
 }
 export function onPier(x: number, z: number) {
-    return x >= -18 && x <= -6.65 && Math.abs(z - pier.z) <= 1.13;
+    return x >= pier.end && x <= pier.entry && Math.abs(z - pier.z) <= pier.halfWidth;
 }
 export function surface(x: number, z: number) {
     const y = ground(x, z);

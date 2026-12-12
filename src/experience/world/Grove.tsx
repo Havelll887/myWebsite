@@ -279,10 +279,10 @@ export function Grove() {
     });
     return (
         <>
-            <mesh geometry={wood} castShadow receiveShadow>
+            <mesh geometry={wood} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={barkShader} />
             </mesh>
-            <mesh geometry={rocks} castShadow receiveShadow>
+            <mesh geometry={rocks} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={stoneShader} />
             </mesh>
             <mesh geometry={quads} frustumCulled={false}>

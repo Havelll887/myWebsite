@@ -10,7 +10,8 @@ import {
 import Experience from '@/experience/Experience';
 import { DriveSession } from '@/experience/player/Driver';
 import type { Destination } from '@/experience/player/motion';
-import { fixtureIds, fixtures, type Fixture } from '@/experience/world/fixtures';
+import { fixtures, type Fixture } from '@/experience/world/fixtures';
+import type { Selection } from '@/experience/player/picking';
 import type { Copy } from './copy';
 
 export type DriveActions = (action: Destination | 'reset') => void;
@@ -63,43 +64,33 @@ function Stick({ s }: { s: DriveSession }) {
 export default function BayWorld({
     paused,
     onVisit,
+    onReady,
     t,
     actions,
 }: {
     paused: boolean;
     onVisit: (id: Fixture) => void;
+    onReady: () => void;
     t: Copy;
     actions: MutableRefObject<DriveActions | null>;
 }) {
     const [session] = useState(() => new DriveSession());
     const [ready, loaded] = useState(false);
-    const [near, setNear] = useState<Destination | null>(null);
-    const [goal, setGoal] = useState<Destination | null>(null);
-    const [notice, setNotice] = useState<'edge' | 'blocked' | null>(null);
-    const [intro, setIntro] = useState(true);
+    const [notice, setNotice] = useState<'edge' | 'blocked' | 'water' | null>(null);
     useEffect(() => {
         session.paused = paused;
         if (paused) session.car.brake();
     }, [session, paused]);
     useEffect(() => {
-        if (!ready) return;
-        const timer = window.setTimeout(() => setIntro(false), 3900);
-        return () => window.clearTimeout(timer);
-    }, [ready]);
-    useEffect(() => {
         if (!notice) return;
-        const timer = window.setTimeout(() => setNotice(null), 3300);
+        const timer = window.setTimeout(() => setNotice(null), 3000);
         return () => window.clearTimeout(timer);
     }, [notice]);
-    const update = useCallback((a: Destination | null, b: Destination | null) => {
-        setNear(a);
-        setGoal(b);
-    }, []);
     const onBoundary = useCallback(() => setNotice('edge'), []);
     const travel = useCallback<DriveActions>(
         (action) => {
+            session.visitOnArrival = null;
             setNotice(null);
-            setIntro(false);
             if (action === 'reset') {
                 session.reset();
                 return;
@@ -110,86 +101,60 @@ export default function BayWorld({
         [session]
     );
     useImperativeHandle(actions, () => travel, [travel]);
-    function interact(id: Fixture) {
-        if (paused) return;
-        if (id === 'mail') {
-            const [x, , z] = fixtures.mail.position;
+    const select = useCallback(
+        (hit: Selection) => {
             const car = session.car;
-            if (Math.hypot(car.x - x, car.z - z) < 5.6 && car.z > z - 0.5) {
-                onVisit('mail');
+            if (session.paused) return;
+            setNotice(null);
+            if (hit === 'halt' || hit === 'water' || hit === 'edge' || hit === 'blocked') {
+                session.visitOnArrival = null;
+                car.cancel();
+                car.brake();
+                if (hit !== 'halt') setNotice(hit);
                 return;
             }
-            id = 'studio';
-        }
-        if (id === goal) {
-            session.car.cancel();
-            session.car.brake();
-        } else if (id === near) onVisit(id);
-        else travel(id);
-    }
+            session.cameraHold = 0;
+            if (typeof hit !== 'string') {
+                session.visitOnArrival = null;
+                if (!car.go(hit)) setNotice('blocked');
+                return;
+            }
+            const destination = hit === 'mail' ? 'studio' : hit;
+            const [mx, , mz] = fixtures.mail.position;
+            const atMail = hit === 'mail' && Math.hypot(car.x - mx, car.z - mz) < 5.6 && car.z > mz - 0.5;
+            if (atMail || car.near === destination) {
+                session.visitOnArrival = null;
+                car.cancel();
+                car.brake();
+                onVisit(hit);
+            } else if (car.go(destination)) {
+                session.visitOnArrival = hit;
+            } else setNotice('blocked');
+        },
+        [session, onVisit]
+    );
     return (
         <>
             <Experience
                 session={session}
-                onChange={update}
-                onReady={() => loaded(true)}
+                signs={{ studio: t.identity, dock: t.work }}
+                onReady={() => {
+                    loaded(true);
+                    onReady();
+                }}
                 onVisit={onVisit}
                 onBoundary={onBoundary}
-                onInteract={interact}
+                onPick={select}
             />
-            {ready && (
-                <>
-                    {fixtureIds.map((id) => {
-                        const visiting = goal === id;
-                        const here = id === near && !goal;
-                        const label =
-                            id === 'mail'
-                                ? t.write
-                                : visiting
-                                  ? t.stop
-                                  : here
-                                    ? id === 'dock'
-                                        ? t.work
-                                        : t.profile
-                                    : t[id];
-                        const accessible = id === 'mail' ? t.mail : visiting || here ? label : t.go[id];
-                        return (
-                            <button
-                                key={id}
-                                ref={(button) => {
-                                    session.pins[id] = button;
-                                }}
-                                className="bay-pin"
-                                data-target={id}
-                                data-active={visiting || here}
-                                data-intro={intro && !goal && !near && id !== 'mail'}
-                                aria-pressed={visiting}
-                                aria-label={accessible}
-                                onClick={() => interact(id)}
-                            >
-                                <span>{label}</span>
-                                {id === 'mail' ? (
-                                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                                        <rect x="2" y="5" width="20" height="14" rx="2" />
-                                        <path d="m3 6 9 7 9-7" />
-                                    </svg>
-                                ) : (
-                                    <i />
-                                )}
-                            </button>
-                        );
-                    })}
-                    <Stick s={session} />
-                    <div className="bay-callout" role="status" aria-live="polite">
-                        {notice && (
-                            <p>
-                                <b>RAY</b>
-                                {t[notice]}
-                            </p>
-                        )}
-                    </div>
-                </>
-            )}
+            {ready && <Stick s={session} />}
+            <div className="bay-callout" role="status" aria-live="polite">
+                {notice && (
+                    <p>
+                        <b>RAY</b>
+                        {t[notice]}
+                    </p>
+                )}
+            </div>
         </>
     );
 }

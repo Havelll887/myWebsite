@@ -14,7 +14,11 @@
         'PingFang SC',
         'Microsoft Yahei',
         sans-serif;
-    background: #263f58 url('./arrival.webp') center / cover;
+    background: #0b1927;
+    &[data-phase='static'],
+    &[data-phase='failed'] {
+        background: #263f58 url('./arrival.webp') center / cover;
+    }
     &::after {
         content: '';
         position: absolute;
@@ -54,93 +58,118 @@
     inset: 0;
     touch-action: none;
 }
-.bay .bay-pin {
+.bay-entry,
+.bay-arrival {
     position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 2;
-    width: 48px;
-    height: 48px;
-    display: grid;
-    place-items: center;
-    touch-action: manipulation;
-    &[hidden] {
-        display: none;
-    }
-    i {
-        display: grid;
-        place-items: center;
-        transform: rotate(45deg);
-        width: 17px;
-        height: 17px;
-        background: #132d45a6;
-        border: 1.5px solid #fff7da;
-        box-shadow:
-            0 0 0 3px #10253525,
-            0 0 14px #ffc666;
-        transition: transform 0.18s;
-    }
-    i::before {
-        content: '';
-        width: 7px;
-        height: 7px;
-        background: var(--gold);
-        box-shadow: 0 0 6px #ffc666;
-    }
-    svg {
-        width: 29px;
-        height: 29px;
-        padding: 5px;
-        background: #102535d9;
-        border-radius: 50%;
-        stroke-width: 1.6;
-        border: 1px solid var(--gold);
-        color: var(--gold);
+    inset: 0;
+}
+.bay-arrival {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    overflow: hidden;
+    background: radial-gradient(ellipse 70% 68% at 50% 40%, #31576a 0%, #142e43 52%, #0b1c2a 92%);
+    strong {
+        font: 500 clamp(27px, 4vw, 42px) / 1.4 var(--serif);
+        letter-spacing: 0.18em;
+        padding-left: 0.18em;
     }
     span {
-        position: absolute;
-        bottom: calc(100% - 7px);
-        white-space: nowrap;
-        color: #fffaf2;
-        opacity: 0;
-        pointer-events: none;
-        transform: translateY(4px);
-        padding: 5px 14px;
         font-size: 13px;
-        letter-spacing: 0.075em;
-        background: #102535c9;
-        border: 1px solid #fff5;
-        border-radius: 24px;
-        transition:
-            opacity 0.32s,
-            transform 0.22s;
+        color: #dce8f0;
+        margin-top: 12px;
+        letter-spacing: 0.13em;
     }
-    &[data-align='left'] span {
-        left: 0;
+    b {
+        position: absolute;
+        animation: bay-breathe 1.35s ease-in-out infinite;
     }
-    &[data-align='right'] span {
-        right: 0;
+    small {
+        position: absolute;
+        bottom: 11%;
+        color: #d5e1e8;
+        letter-spacing: 0.08em;
+        text-align: center;
+        max-width: 88vw;
     }
-    &:hover,
-    &:focus-visible,
-    &[data-active='true'],
-    &[data-intro='true'] {
-        span {
-            opacity: 1;
-            transform: none;
-        }
-        i {
-            transform: rotate(45deg) scale(1.14);
-        }
+}
+.bay-beacon {
+    width: 108px;
+    height: 108px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    color: var(--gold);
+    margin-bottom: 18px;
+    svg {
+        width: 84px;
+        filter: drop-shadow(0 0 12px #f2b9668c);
     }
-    &[data-active='true'] span {
-        pointer-events: auto;
-        color: var(--ink);
-        background: #fffaf2ed;
-        font-weight: 500;
+    i {
+        position: absolute;
+        inset: 0;
+        border: 1px solid #ffdeab77;
+        border-radius: 50%;
+        animation: bay-wave 3s ease-out infinite;
     }
-    &[aria-pressed='true'] i {
-        border-color: var(--gold);
+    i:nth-child(2) {
+        animation-delay: -1s;
+    }
+    i:nth-child(3) {
+        animation-delay: -2s;
+    }
+}
+.bay[data-phase='loading'] .bay-entry {
+    clip-path: circle(0 at 50% 55%);
+    pointer-events: none;
+}
+.bay[data-phase='reveal'] .bay-entry {
+    animation: bay-open 1.12s cubic-bezier(0.39, 0.05, 0.23, 1) both;
+    mask-image: radial-gradient(circle closest-side, #000 77%, #000d 84%, #0006 92%, transparent 100%);
+    mask-repeat: no-repeat;
+    mask-position: 50% 55%;
+}
+.bay[data-phase='reveal'] .bay-arrival {
+    animation: bay-fade 0.34s ease-in both;
+}
+@keyframes bay-open {
+    from {
+        clip-path: circle(0 at 50% 55%);
+        mask-size: 0 0;
+    }
+    to {
+        clip-path: circle(108vmax at 50% 55%);
+        mask-size: 216vmax 216vmax;
+    }
+}
+@keyframes bay-fade {
+    to {
+        opacity: 0.08;
+    }
+}
+@keyframes bay-quiet {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@keyframes bay-breathe {
+    50% {
+        opacity: 0.22;
+    }
+}
+@keyframes bay-wave {
+    from {
+        transform: scale(0.61);
+        opacity: 0.54;
+    }
+    to {
+        transform: scale(3.6);
+        opacity: 0;
     }
 }
 .bay-header {
@@ -389,10 +418,6 @@
         font-size: 13px;
         padding: 10px 15px;
     }
-    .bay .bay-pin span {
-        font-size: 12px;
-        padding: 5px 10px;
-    }
 }
 @media (max-height: 500px) {
     .bay-stick {
@@ -401,8 +426,15 @@
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .bay .bay-pin span,
-    .bay .bay-pin i {
-        transition: none;
+    .bay-beacon i,
+    .bay-arrival b {
+        animation: none;
+    }
+    .bay[data-phase='reveal'] .bay-entry {
+        animation: bay-quiet 0.12s both;
+        mask-image: none;
+    }
+    .bay[data-phase='reveal'] .bay-arrival {
+        animation: none;
     }
 }

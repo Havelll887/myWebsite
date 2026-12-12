@@ -222,13 +222,13 @@ export function dock() {
     const b = new Batch(),
         z = pier.z;
     const r = randomSource(99);
-    for (let i = 0; i < 42; i++) {
-        for (const side of [-1, 1])
-            b.pole('#51413d', [-6.55 - i * 0.274, pier.deck, z + side * 0.975], 0.022, 0.01);
+    for (let i = 0; i < pier.planks; i++) {
+        const px = pier.first - i * pier.pitch;
+        for (const side of [-1, 1]) b.pole('#51413d', [px, pier.deck, z + side * 0.975], 0.022, 0.01);
         b.box(
             ['#b17648', '#c69261', '#a76e45'][Math.floor(r() * 3)],
-            [-6.55 - i * 0.274, pier.deck - 0.071, z],
-            [0.266, 0.14, 2.31]
+            [px, pier.deck - 0.071, z],
+            [pier.plankWidth, 0.14, pier.halfWidth * 2]
         );
     }
     for (const side of [-1, 1]) {
@@ -252,6 +252,8 @@ export function dock() {
             }
         }
     }
+    rope(b, [-17.7, 1.19, z - 1.21], [-17.7, 1.19, z + 1.21], 0.225, 0.024);
+    b.box('#795336', [pier.end + 0.075, pier.deck + 0.066, z], [0.142, 0.13, 2.26]);
     rope(b, [-17.7, 1.16, z + 1.21], [-16.91, 0.69, z + 2.21], 0.26, 0.021);
     return b.geometry();
 }

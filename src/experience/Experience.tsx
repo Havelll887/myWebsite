@@ -1,17 +1,13 @@
 import { Canvas } from '@react-three/fiber';
-import { Suspense } from 'react';
-import { BayFixtures } from './world/BayFixtures';
-import type { Fixture } from './world/fixtures';
+import { BayFixtures, type Signs } from './world/BayFixtures';
+import { Waypoint } from './player/Waypoint';
 import { Driver, DriveProps } from './player/Driver';
 import { Coast } from './world/Coast';
 import { Sky } from './world/Sky';
 import { Grove } from './world/Grove';
 import { Meadow } from './world/Meadow';
 
-export default function Experience({
-    onInteract,
-    ...props
-}: DriveProps & { onInteract: (id: Fixture) => void }) {
+export default function Experience({ signs, ...props }: DriveProps & { signs: Signs }) {
     return (
         <div className="bay-world">
             <Canvas
@@ -38,9 +34,8 @@ export default function Experience({
                 />
                 <Sky />
                 <Coast />
-                <Suspense fallback={null}>
-                    <BayFixtures onInteract={onInteract} />
-                </Suspense>
+                <BayFixtures signs={signs} />
+                <Waypoint car={props.session.car} />
                 <Grove />
                 <Meadow />
                 <Driver {...props} />

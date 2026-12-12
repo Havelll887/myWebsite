@@ -1,10 +1,25 @@
-import { barriers, clamp, ground, intersects, pier, roadDistance, studio, surface, XZ } from '../world/land';
+import {
+    barriers,
+    clamp,
+    ground,
+    intersects,
+    onPier,
+    pier,
+    roadDistance,
+    studio,
+    surface,
+    XZ,
+} from '../world/land';
 
 export const places = {
     dock: { x: -15, z: -16 },
     studio: { x: studio.x, z: studio.z + 7.3 },
 };
 export type Destination = keyof typeof places;
+export type Goal = Destination | XZ;
+export function goalPoint(goal: Goal): XZ {
+    return typeof goal === 'string' ? [places[goal].x, places[goal].z] : goal;
+}
 export const ids: Destination[] = ['dock', 'studio'];
 
 // Keep the workshop, lighthouse and hamlet visible beyond the open coastline.
@@ -14,12 +29,34 @@ export function clearance(x: number, z: number) {
     return Math.min(x - bayBounds.west, bayBounds.east - x, z - bayBounds.north, bayBounds.south - z);
 }
 
+// Keep the outer tire and bumper on the planks for every yaw angle, including turnarounds.
+export const dockLimits = { end: pier.end + 1.09, halfLane: pier.halfWidth - 0.965 };
 export function passable(x: number, z: number) {
     if (clearance(x, z) < 0) return false;
-    const deck = Math.abs(z - pier.z) <= 0.58 && x >= -17.46 && x <= -6.38;
-    if (!deck && ground(x, z) < 0.115) return false;
-    if (x < -6.7 && x >= -18.32 && Math.abs(z - pier.z) < 1.68 && !deck) return false;
+    const side = Math.abs(z - pier.z);
+    if (x <= pier.entry && side < pier.halfWidth + 0.87) {
+        return x >= dockLimits.end && side <= dockLimits.halfLane;
+    }
+    // Round the ends of the two ropes so a diagonal approach cannot cut a post.
+    if (x < pier.entry + 0.46 && Math.hypot(x + 7.1, side - 1.21) < 1.035) return false;
+    if (ground(x, z) < 0.155) return false;
     return !barriers.some((b) => intersects(x, z, b, 0.63));
+}
+
+// Edge clicks on a narrow deck mean the nearest safe lane, not the water below.
+export function walkingTarget(x: number, z: number): XZ | null {
+    if (clearance(x, z) < 0) return null;
+    if (onPier(x, z)) return [clamp(x, dockLimits.end, pier.entry), pier.z];
+    if (passable(x, z)) return [x, z];
+    for (let radius = 0.18; radius <= 1.45; radius += 0.18) {
+        for (let i = 0; i < 24; i++) {
+            const a = (i * Math.PI) / 12,
+                px = x + Math.cos(a) * radius,
+                pz = z + Math.sin(a) * radius;
+            if (passable(px, pz) && !onPier(px, pz)) return [px, pz];
+        }
+    }
+    return null;
 }
 
 function canCross(x: number, z: number, a: number, b: number) {
@@ -37,8 +74,11 @@ function canCross(x: number, z: number, a: number, b: number) {
 }
 
 // A* over a half-metre grid. Penalise long grass and never cut across a dock edge.
-export function findRoute(x: number, z: number, id: Destination): XZ[] {
-    const goal = places[id],
+export function findRoute(x: number, z: number, id: Goal): XZ[] {
+    const [gx, gz] = goalPoint(id);
+    if (!passable(gx, gz)) return [];
+    if (typeof id !== 'string' && canCross(x, z, gx, gz)) return [[gx, gz]];
+    const goal = { x: gx, z: gz },
         key = (a: number, b: number) => a * 2000 + b;
     type Node = { x: number; z: number; cost: number; score: number; prev?: Node };
     const visited = new Map<number, number>();
@@ -74,7 +114,7 @@ export function findRoute(x: number, z: number, id: Destination): XZ[] {
             // Keep the shape of paths and remove zig-zags on straight segments.
             const path: XZ[] = [];
             while (steps.length) {
-                let n = Math.min(steps.length, 5);
+                let n = Math.min(steps.length, 8);
                 while (n > 1 && !canCross(x, z, ...steps[steps.length - n])) n--;
                 steps.length -= n - 1;
                 const point = steps.pop()!;
@@ -112,7 +152,7 @@ export class Rover {
     private turnInput = 0;
     private outside = false;
     boundaryHits = 0;
-    goal: Destination | null = null;
+    goal: Goal | null = null;
     path: XZ[] = [];
     keys = new Set<string>();
     stick = { x: 0, y: 0 };
@@ -137,11 +177,16 @@ export class Rover {
         this.brake();
         this.cancel();
     }
-    go(id: Destination) {
-        this.brake();
-        this.path = findRoute(this.x, this.z, id);
-        this.goal = this.path.length ? id : null;
-        return !!this.goal;
+    go(id: Goal) {
+        const route = findRoute(this.x, this.z, id);
+        if (!route.length) return false;
+        this.keys.clear();
+        this.stick = { x: 0, y: 0 };
+        this.speed = Math.max(0, this.speed);
+        this.turnInput = 0;
+        this.path = route;
+        this.goal = id;
+        return true;
     }
     private drive(throttle: number, steer: number, dt: number) {
         // The front wheels can turn at rest. The chassis turns only as the wheels roll.
@@ -207,13 +252,25 @@ export class Rover {
                 }
                 return;
             }
-            const turn = wrap(Math.atan2(this.x - x, this.z - z) - this.yaw);
-            this.yaw += clamp(turn, -3.75 * dt, 3.75 * dt);
+            // Anticipate bends without cutting across the validated route.
+            let heading = Math.atan2(this.x - x, this.z - z);
+            let bend = 0;
+            if (this.path.length > 1) {
+                const [nx, nz] = this.path[1];
+                bend = wrap(Math.atan2(x - nx, z - nz) - heading);
+                heading += bend * 0.48 * clamp(1 - dist / 1.45, 0, 1);
+            }
+            const turn = wrap(heading - this.yaw);
+            this.yaw += clamp(turn, -3.45 * dt, 3.45 * dt);
             steer = clamp(turn * 2, -1, 1);
-            const desired =
-                Math.abs(turn) > 0.45 ? 0 : Math.min(6, this.path.length === 1 ? dist * 4 + 0.6 : 6);
-            this.speed += clamp(desired - this.speed, -18 * dt, 8.5 * dt);
-            if (Math.abs(turn) < 0.46) move = Math.min(dist, this.speed * dt);
+            const limit = onPier(this.x, this.z) ? 4.35 : 6.35;
+            const targetSpeed =
+                this.path.length === 1
+                    ? Math.sqrt(21 * dist)
+                    : limit / (1 + Math.abs(bend) * Math.max(0, 1 - dist / 2.4));
+            const desired = Math.min(limit, targetSpeed) * Math.max(0, Math.cos(turn));
+            this.speed = approach(this.speed, desired, desired > this.speed ? 10.2 : 17, dt);
+            move = Math.min(dist, this.speed * dt * clamp(1.5 - Math.abs(turn), 0, 1));
             this.roll += move;
             this.x += ((x - this.x) * move) / dist;
             this.z += ((z - this.z) * move) / dist;
