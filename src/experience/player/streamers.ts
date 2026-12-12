@@ -1,118 +1,208 @@
-import {
-    BufferAttribute,
-    Color,
-    DynamicDrawUsage,
-    Float32BufferAttribute,
-    PlaneGeometry,
-    Sphere,
-    Vector3,
-} from 'three';
+import { BufferAttribute, DynamicDrawUsage, PlaneGeometry, Sphere, Vector3 } from 'three';
 import { clamp, surface, studioShell, furniture } from '../world/land';
 import { wrap } from './motion';
 
-const segments = 32;
+const segments = 20;
 const studioWalls = [...studioShell, ...furniture];
 const across = [-1, -0.91, -0.81, -0.69, -0.61, -0.34, 0, 0.34, 0.61, 0.69, 0.81, 0.91, 1];
 const { sin, cos } = Math;
 
-// Each section remembers the heading and lift of the cloth. The longer
-// response time towards the tips lets a change of speed or yaw travel down
-// the fabric. Integrate unit tangents so corners never stretch the tails.
+// World-space position constraints. Air resistance depends on the fabric's
+// velocity, including a turn in place. No target elevation or periodic wind.
 export function streamer(side: number) {
     const geometry = new PlaneGeometry(1, 1, across.length - 1, segments);
     const { position, normal } = geometry.attributes;
     (position as BufferAttribute).setUsage(DynamicDrawUsage);
     (normal as BufferAttribute).setUsage(DynamicDrawUsage);
     geometry.boundingSphere = new Sphere(new Vector3(0, 0.67, -0.82), 1.57);
-    const dye = new Color(),
-        colors: number[] = [];
-    for (let i = 0; i <= segments; i++) {
-        for (const w of across) {
-            const stripe = Math.abs(w) === 0.69 || i === 27 || i === 29;
-            dye.set(stripe ? '#ffe18c' : Math.abs(w) === 1 ? '#8c201b' : i > 29 ? '#d3441f' : '#ff5325');
-            dye.multiplyScalar(0.74 + 0.22 * Math.cos(4 * w) + (0.17 * i) / segments);
-            colors.push(dye.r, dye.g, dye.b);
+    // Parameterise by physical width instead of the number of edge loops.
+    for (let i = 0; i <= segments; i++)
+        for (let j = 0; j < across.length; j++) {
+            geometry.attributes.uv.setXY(i * across.length + j, (across[j] + 1) * 0.5, 1 - i / segments);
         }
-    }
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    const sections = Array.from({ length: segments + 1 }, () => ({ lift: 0, velocity: 0, lag: 0 }));
-    let lastYaw: number | undefined;
-    const tangent = new Vector3(),
+    const length = (side > 0 ? 0.738 : 0.714) / segments;
+    const chain = Array.from({ length: segments + 1 }, () => ({
+        point: new Vector3(),
+        velocity: new Vector3(),
+        start: new Vector3(),
+        floor: 0,
+    }));
+    const last = new Vector3(),
+        target = new Vector3(),
+        base = new Vector3();
+    const delta = new Vector3(),
+        tangent = new Vector3(),
         width = new Vector3(),
         up = new Vector3();
-    function update(dt: number, time: number, pace: number, yaw: number, x: number, y: number, z: number) {
-        const turn = wrap(yaw - (lastYaw ?? yaw));
-        lastYaw = yaw;
-        let px = side * 0.248,
-            py = 0.79,
-            pz = -0.401;
-        const c = cos(yaw),
-            s = sin(yaw);
-        const step = (side > 0 ? 1.26 : 1.105) / segments;
-        for (let i = 0; i <= segments; i++) {
-            const u = i / segments;
-            const section = sections[i];
-            section.lag = clamp((section.lag + turn) * Math.exp(-dt / (0.03 + 0.26 * u)), -1.24, 1.24);
-            const frequency = 19 - 11 * u;
-            for (let remaining = dt; remaining > 0; remaining -= 1 / 90) {
-                const h = Math.min(1 / 90, remaining);
-                section.velocity +=
-                    ((pace - section.lift) * frequency * frequency - 1.42 * frequency * section.velocity) * h;
-                section.lift += section.velocity * h;
+    const local = chain.map(() => new Vector3());
+    let lastYaw: number | undefined;
+    let still = 1,
+        phase = 0,
+        flutter = 0;
+    const rolled = new Vector3();
+    function anchor(p: Vector3, origin: Vector3, c: number, s: number) {
+        p.set(
+            origin.x + c * side * 0.258 - s * 0.439,
+            origin.y + 0.762,
+            origin.z - s * side * 0.258 - c * 0.439
+        );
+    }
+    function update(dt: number, yaw: number, x: number, y: number, z: number) {
+        target.set(x, y, z);
+        if (lastYaw === undefined || last.distanceToSquared(target) > 2 || dt > 0.28) {
+            last.copy(target);
+            lastYaw = yaw;
+            still = 1;
+            flutter = 0;
+            for (let i = 0; i <= segments; i++) {
+                const item = chain[i];
+                anchor(item.point, last, cos(yaw), sin(yaw));
+                item.point.y -= i * length;
+                item.velocity.setScalar(0);
             }
-            const lift = clamp(section.lift, 0, 1.1);
-            const ripple = time * 4.9 - u * 8.6 + side * 1.17;
-            const fan =
-                side * (0.26 + 0.84 * Math.exp(-5 * u) + 0.115 * lift) +
-                section.lag * 0.86 * u +
-                u * (0.235 + 0.18 * lift) * sin(ripple * 0.73);
-            const floor = surface(x + c * px + s * pz, z - s * px + c * pz) - y;
-            const falling =
-                (1 - lift) * (-1.2 + 0.97 * Math.exp(-5 * u)) +
-                0.127 * lift +
-                (0.17 + 0.51 * lift) * sin(ripple) * Math.sqrt(u) +
-                0.22 * cos(ripple * 0.6);
-            const clearance = clamp((py - floor - 0.144) / 0.29, 0, 1);
-            const slope = falling < 0 ? falling * clearance + 0.32 * (1 - clearance) : falling;
-            tangent.set(sin(fan) * cos(slope), sin(slope), -cos(fan) * cos(slope));
-            if (i > 0) {
-                px += step * tangent.x;
-                py += step * tangent.y;
-                pz += step * tangent.z;
-                if (u > 0.16) {
-                    // Keep both tails outside the pack and above sloping terrain.
-                    if (-pz < 0.65) px = side * Math.max(0.34, side * px);
-                    let wx = x + c * px + s * pz,
-                        wz = z - s * px + c * pz;
-                    for (const wall of studioWalls) {
-                        const dx = wx - wall.x,
-                            dz = wz - wall.z;
-                        const insetX = wall.rx + 0.11 - Math.abs(dx),
-                            insetZ = wall.rz + 0.11 - Math.abs(dz);
-                        if (insetX > 0 && insetZ > 0) {
-                            if (insetX < insetZ) wx += Math.sign(dx) * insetX;
-                            else wz += Math.sign(dz) * insetZ;
-                            px = c * (wx - x) - s * (wz - z);
-                            pz = s * (wx - x) + c * (wz - z);
+        }
+        const turn = wrap(yaw - lastYaw);
+        const travel = Math.hypot(x - last.x, z - last.z);
+        const speed = travel / Math.max(0.0001, dt);
+        still = speed < 0.025 && Math.abs(turn) < 0.0015 ? Math.min(still + dt, 1) : 0;
+        const settle = clamp((still - 0.16) / 0.72, 0, 1);
+        const steps = Math.max(1, Math.ceil(Math.min(dt, 0.12) * 120));
+        const h = clamp(dt / steps, 0.0001, 1 / 120);
+        const nearby = studioWalls.filter(
+            (w) => Math.abs(w.x - x) < w.rx + 1.65 && Math.abs(w.z - z) < w.rz + 1.65
+        );
+        for (let step = 1; step <= steps && settle < 1; step++) {
+            flutter += (Math.min(1, speed / 4) ** 2 - flutter) * (1 - Math.exp(-h * 12));
+            phase += h * (6 + 2.65 * Math.min(4.5, speed));
+            const f = step / steps,
+                theta = lastYaw + turn * f,
+                c = cos(theta),
+                s = sin(theta);
+            base.lerpVectors(last, target, f);
+            anchor(chain[0].point, base, c, s);
+            for (let i = 1; i <= segments; i++) {
+                const item = chain[i],
+                    p = item.point,
+                    v = item.velocity;
+                item.start.copy(p);
+                // Relative airflow alternates across the silk. Apply the force before
+                // solving lengths so the wave follows the cloth through turns.
+                const u = i / segments;
+                const ripple = phase - 8.4 * u + side * 1.22;
+                const pressure = flutter * (0.54 + u * 0.76);
+                v.y += h * (-9.81 + pressure * (26 * sin(ripple) + 7 * sin(ripple * 1.72)));
+                const crosswind = h * pressure * 6.2 * cos(ripple * 0.74);
+                v.x += c * crosswind;
+                v.z -= s * crosswind;
+                v.multiplyScalar(1 / (1 + h * (2.25 + 1.67 * v.length())));
+                p.addScaledVector(v, h);
+                item.floor = surface(p.x, p.z) + 0.024;
+            }
+            // A weak bending constraint spreads a sudden pull over the cloth.
+            for (let i = 1; i < segments; i++) {
+                delta.lerpVectors(chain[i - 1].point, chain[i + 1].point, 0.5);
+                chain[i].point.lerp(delta, Math.min(0.2, h * 19));
+            }
+            for (let pass = 0; pass < 16; pass++) {
+                for (let i = 1; i <= segments; i++) {
+                    const p = chain[i].point,
+                        prev = chain[i - 1].point;
+                    delta.subVectors(p, prev);
+                    delta.multiplyScalar(1 - length / Math.max(0.000001, delta.length()));
+                    if (i > 1) prev.addScaledVector(delta, 0.5);
+                    p.addScaledVector(delta, i > 1 ? -0.5 : -1);
+                    // Sweep outside the pack, oilskin and boots during a turn.
+                    const dx = p.x - base.x,
+                        dz = p.z - base.z;
+                    const lateral = side * (c * dx - s * dz),
+                        depth = s * dx + c * dz;
+                    const keepOut = Math.max(0, depth + (p.y > base.y + 0.33 ? 0.435 : 0.355));
+                    const split = side * Math.max(0, 0.133 - lateral);
+                    p.x += c * split - s * keepOut;
+                    p.z -= s * split + c * keepOut;
+                    for (const wall of nearby) {
+                        const wx = p.x - wall.x,
+                            wz = p.z - wall.z;
+                        const ix = wall.rx + 0.07 - Math.abs(wx),
+                            iz = wall.rz + 0.07 - Math.abs(wz);
+                        if (ix > 0 && iz > 0) {
+                            if (ix < iz) p.x += Math.sign(wx) * ix;
+                            else p.z += Math.sign(wz) * iz;
                         }
                     }
-                    py = Math.max(py, floor + 0.14);
+                    p.y = clamp(p.y, chain[i].floor, base.y + 0.935);
                 }
             }
-            const roll = side * 0.34 + (0.21 + 0.49 * lift) * sin(ripple * 0.79);
-            width.set(cos(fan), 0, sin(fan)).applyAxisAngle(tangent, roll);
-            up.crossVectors(tangent, width);
-            const span = (0.032 + 0.06 * Math.min(u * 4, 1)) * (1 - 0.21 * u);
+            for (let i = 1; i <= segments; i++) {
+                const { velocity, point, start, floor } = chain[i];
+                velocity
+                    .subVectors(point, start)
+                    .multiplyScalar(1 / h)
+                    .clampLength(0, 7);
+                if (point.y <= floor + 0.001) velocity.multiplyScalar(0.58);
+            }
+        }
+        // Put the chain to sleep after braking. Ignore the breathing offset so
+        // intermittent floor contact cannot keep feeding energy into the tip.
+        if (settle > 0) {
+            anchor(base, target, cos(yaw), sin(yaw));
+            // A wall can sit closer than the pack when backing against it.
+            // Tuck the resting centreline towards the case in this situation.
+            for (const wall of nearby) {
+                const dx = base.x - wall.x,
+                    dz = base.z - wall.z;
+                const ix = wall.rx + 0.046 - Math.abs(dx),
+                    iz = wall.rz + 0.046 - Math.abs(dz);
+                if (ix > 0 && iz > 0) {
+                    if (ix < iz) base.x += Math.sign(dx) * ix;
+                    else base.z += Math.sign(dz) * iz;
+                }
+            }
+            const restFloor = surface(base.x, base.z) + 0.028;
+            const drop = Math.min(length, Math.max(0, base.y - restFloor) / segments);
+            const blend = settle === 1 ? 1 : 1 - Math.exp(-dt * settle * 12);
+            for (let i = 0; i <= segments; i++) {
+                const item = chain[i];
+                const bend = Math.min(i * 0.25, 1);
+                anchor(delta, target, cos(yaw), sin(yaw));
+                delta.lerp(base, bend);
+                delta.y -= i * drop;
+                item.point.lerp(delta, blend);
+                item.velocity.multiplyScalar(1 - blend);
+            }
+            if (settle === 1) flutter = 0;
+        }
+        last.copy(target);
+        lastYaw = yaw;
+        const c = cos(yaw),
+            s = sin(yaw);
+        for (let i = 0; i <= segments; i++) {
+            const p = chain[i].point;
+            local[i].set(c * (p.x - x) - s * (p.z - z), p.y - y, s * (p.x - x) + c * (p.z - z));
+        }
+        // Parallel transport keeps the wide face from flipping as it drops.
+        width.set(1, 0, side * 0.15);
+        for (let i = 0; i <= segments; i++) {
+            const p = local[i],
+                u = i / segments;
+            tangent.subVectors(local[Math.min(segments, i + 1)], local[Math.max(0, i - 1)]).normalize();
+            width.addScaledVector(tangent, -width.dot(tangent)).normalize();
+            const twist =
+                side * (0.24 + 0.48 * flutter) * Math.min(1, u * 4) +
+                0.43 * flutter * sin(phase - 6.6 * u + side);
+            rolled.copy(width).applyAxisAngle(tangent, twist);
+            up.crossVectors(tangent, rolled);
+            const span = 0.03 + 0.053 * Math.min(u * 4, 1) - 0.012 * u;
             for (let j = 0; j < across.length; j++) {
                 const w = across[j],
-                    d = w * span;
-                const notch = -0.079 * (1 - Math.abs(w)) * u ** 7;
-                const bow = 0.014 * (1 - w * w);
+                    d = w * span,
+                    bow = 0.008 * (1 - w * w);
+                const notch = -0.057 * (1 - Math.abs(w)) * u ** 6;
                 position.setXYZ(
                     i * across.length + j,
-                    px + width.x * d + tangent.x * notch + up.x * bow,
-                    py + width.y * d + tangent.y * notch + up.y * bow,
-                    pz + width.z * d + tangent.z * notch + up.z * bow
+                    p.x + rolled.x * d + tangent.x * notch + up.x * bow,
+                    p.y + rolled.y * d + tangent.y * notch + up.y * bow,
+                    p.z + rolled.z * d + tangent.z * notch + up.z * bow
                 );
             }
         }

@@ -4,6 +4,7 @@ import {
     GreaterDepth,
     IncrementStencilOp,
     Mesh,
+    SkinnedMesh,
     MeshBasicMaterial,
     ReplaceStencilOp,
 } from 'three';
@@ -33,7 +34,14 @@ export function createSilhouette() {
             stencilRef: 1,
             stencilZPass: ReplaceStencilOp,
         });
-        const hidden = new Mesh(mesh.geometry, amber);
+        const hidden =
+            mesh instanceof SkinnedMesh
+                ? new SkinnedMesh(mesh.geometry, amber)
+                : new Mesh(mesh.geometry, amber);
+        if (hidden instanceof SkinnedMesh && mesh instanceof SkinnedMesh) {
+            hidden.bind(mesh.skeleton, mesh.bindMatrix);
+            hidden.frustumCulled = false;
+        }
         hidden.renderOrder = 6;
         mesh.add(hidden);
     }

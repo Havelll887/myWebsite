@@ -1,9 +1,10 @@
-// Optional lossless packing pass after studio.py. The four rigid Blender meshes
+// Optional lossless packing pass after studio.py or ray.py. The Blender meshes
 // each have one accessor per view. The WebGL loader accepts either export.
 const fs = require('node:fs');
 const path = require('node:path');
 const { MeshoptEncoder } = require('meshoptimizer');
-const output = path.resolve(__dirname, '../../public/models/bay-studio.glb');
+const file = process.argv[2] === 'ray' ? 'ray.glb' : 'bay-studio.glb';
+const output = path.resolve(__dirname, '../../public/models', file);
 const extension = 'EXT_meshopt_compression';
 
 MeshoptEncoder.ready.then(() => {
@@ -53,5 +54,5 @@ MeshoptEncoder.ready.then(() => {
     bin.writeUInt32LE(length);
     const result = Buffer.concat([header, json, padding, bin, ...chunks]);
     fs.writeFileSync(output, result);
-    console.log('Studio GLB', glb.length, '->', result.length);
+    console.log(file, glb.length, '->', result.length);
 });

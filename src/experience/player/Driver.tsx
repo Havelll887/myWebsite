@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { useThree, useFrame } from '@react-three/fiber';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { useLoader, useThree, useFrame } from '@react-three/fiber';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PerspectiveCamera, TextureLoader, Vector3 } from 'three';
 import { roomCamera } from './roomCamera';
 import { buildRay } from './model';
 import { TapPair } from './taps';
@@ -84,7 +86,14 @@ export function Driver({
     onBoundary,
 }: DriveProps) {
     const { gl, camera, size, scene } = useThree();
-    const model = useMemo(buildRay, []);
+    const url = process.env.PUBLIC_URL + '/models/ray';
+    const hero = useLoader(GLTFLoader, url + '.glb', (loader) => loader.setMeshoptDecoder(MeshoptDecoder));
+    const [paint, normals, light] = useLoader(TextureLoader, [
+        url + '-paint.png',
+        url + '-normal.png',
+        url + '-light.png',
+    ]);
+    const model = useMemo(() => buildRay(hero.scene, paint, normals, light), [hero, paint, normals, light]);
     const anchor = useMemo(() => new Vector3(), []);
     const previous = useRef<Fixture | null>(null);
     const drawn = useRef(false);

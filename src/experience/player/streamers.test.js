@@ -2,47 +2,118 @@
 import { surface } from '../world/land';
 import { streamer } from './streamers';
 
-function cloth(side, frameRate = 60) {
+function trail(side, hz = 60) {
     const ribbon = streamer(side);
     const { position } = ribbon.geometry.attributes;
-    let time = 0;
-    function step(seconds, pace, yaw = 0) {
-        for (let i = 0; i < Math.round(seconds * frameRate); i++) {
-            time += 1 / frameRate;
-            ribbon.update(1 / frameRate, time, pace, yaw, 0, surface(0, 0), 0);
-        }
-        const root = Math.floor((ribbon.geometry.parameters.widthSegments + 1) / 2);
-        const tip = position.count - 1 - root;
-        return [position.getX(tip), position.getY(tip), position.getZ(tip)];
+    const cols = ribbon.geometry.parameters.widthSegments + 1;
+    const center = (cols - 1) / 2;
+    let x = 0,
+        z = -4;
+    function point(i) {
+        return [position.getX(i), position.getY(i), position.getZ(i)];
     }
-    return { step, position };
+    function step(seconds, speed = 0, yaw = 0) {
+        for (let i = 0; i < Math.round(hz * seconds); i++) {
+            z += (speed * Math.cos(yaw)) / hz;
+            x += (speed * Math.sin(yaw)) / hz;
+            ribbon.update(1 / hz, yaw, x, surface(x, z) + 0.013, z);
+        }
+        return point(position.count - 1 - center);
+    }
+    return { step, point, root: () => point(center), count: position.count };
 }
 
-test.each([-1, 1])('tail %i lifts progressively, trails a turn and settles off the ground', (side) => {
-    const { step, position } = cloth(side);
-    const rest = step(1, 0);
-    const first = step(1 / 60, 1);
-    const raised = step(1, 1);
-    expect(first[1]).toBeCloseTo(rest[1], 1);
-    expect(raised[1]).toBeGreaterThan(rest[1] + 0.33);
-    const turned = step(1 / 60, 1, 1.2);
-    expect(turned[0]).toBeGreaterThan(raised[0] + 0.1);
-    expect(step(1 / 60, 0, 1.2)[1]).toBeGreaterThan(rest[1] + 0.2);
-    expect(step(1, 0, 1.2)[1]).toBeLessThan(0.38);
-    for (let i = 0; i < position.count; i++) {
-        expect(position.getY(i)).toBeGreaterThan(0.03);
-        expect(side * position.getX(i)).toBeGreaterThan(0.19);
+test.each([-1, 1])('silk %i hangs under its pin, trails the moving case and falls after braking', (side) => {
+    const { step, root, point, count } = trail(side);
+    const rest = step(1),
+        pin = root();
+    const onset = step(1 / 60, 3.6);
+    const run = step(0.8, 3.6);
+    const braking = step(1 / 60);
+    const stop = step(2);
+
+    expect(rest[0]).toBeCloseTo(pin[0], 2);
+    expect(rest[2]).toBeCloseTo(pin[2], 2);
+    expect(rest[1]).toBeLessThan(0.18);
+    expect(onset[1]).toBeCloseTo(rest[1], 1);
+    expect(run[1]).toBeGreaterThan(rest[1] + 0.28);
+    expect(run[2]).toBeLessThan(pin[2] - 0.42);
+    expect(braking[1]).toBeGreaterThan(rest[1] + 0.23);
+    expect(stop[2]).toBeCloseTo(pin[2], 1);
+    for (let i = 0; i < count; i++) {
+        const [x, y, z] = point(i);
+        expect(y).toBeGreaterThan(-0.01);
+        expect(side * x).toBeGreaterThan(0.12);
+        expect(z).toBeLessThan(-0.35);
     }
 });
 
-test('cloth stays stable on long frames and across the yaw wrap', () => {
-    const slow = cloth(1, 10);
-    const fast = cloth(1, 60);
-    for (const pace of [0, 1, 0]) {
-        const a = slow.step(1, pace, Math.PI - 0.001);
-        const b = fast.step(1, pace, -Math.PI + 0.001);
-        a.forEach((value, i) => expect(value).toBeCloseTo(b[i], 1));
-        const c = slow.step(0.1, pace, -Math.PI + 0.001);
-        expect(Math.abs(a[0] - c[0])).toBeLessThan(0.3);
+test('integration agrees at 10 and 60 Hz, including a wrap past pi', () => {
+    const a = trail(1, 10),
+        b = trail(1);
+    for (const speed of [0, 3.4, 0]) {
+        const slow = a.step(1, speed, Math.PI - 0.001);
+        const fast = b.step(1, speed, -Math.PI + 0.001);
+
+        slow.forEach((v, i) => expect(v).toBeCloseTo(fast[i], 1));
     }
+    const before = a.step(0.3, 0, Math.PI - 0.001);
+    const after = a.step(0.1, 0, -Math.PI + 0.001);
+    expect(Math.abs(before[0] - after[0])).toBeLessThan(0.01);
+});
+
+test('a turn carries momentum and the two tails stay apart', () => {
+    for (const side of [-1, 1]) {
+        const { step, point, count } = trail(side);
+        step(0.2);
+        const before = step(0.8, 3.8);
+        for (let i = 1; i <= 15; i++) {
+            const tail = step(1 / 60, 3.8, i * 0.075);
+            if (i === 5) expect(tail[0]).toBeGreaterThan(before[0] + 0.035);
+            for (let j = 0; j < count; j += 11) {
+                const [x, y, z] = point(j);
+                expect(Number.isFinite(x + y + z)).toBe(true);
+                expect(x * side).toBeGreaterThan(0.04);
+                expect(z).toBeLessThan(-0.25);
+            }
+        }
+    }
+});
+
+test.each([-1, 1])('idle breathing on a slope cannot re-excite tail %i', (side) => {
+    const ribbon = streamer(side);
+    const { position } = ribbon.geometry.attributes;
+    const z = -4;
+    ribbon.update(1 / 60, 0, 0, surface(0, z), z);
+    let settled;
+    for (let i = 0; i < 540; i++) {
+        const y = surface(0, z) + 0.013 + 0.006 * (1 + Math.sin(i / 24));
+        ribbon.update(i % 3 ? 1 / 60 : 0.025, 0.88, 0, y, z);
+        if (i === 150) settled = position.array.slice();
+        if (i > 150) {
+            expect(Math.abs(position.getY(position.count - 1) - settled[settled.length - 2])).toBeLessThan(
+                0.00001
+            );
+            expect(Math.abs(position.getZ(position.count - 1) - settled[settled.length - 1])).toBeLessThan(
+                0.00001
+            );
+        }
+    }
+});
+
+test('running silk curves and twists instead of staying edge-on', () => {
+    const { step, point, count } = trail(1);
+    step(0.2);
+    step(0.55, 4.2);
+    const heights = [],
+        widths = [];
+    for (let i = 0; i < 40; i++) {
+        step(1 / 60, 4.2);
+        const end = point(count - 1),
+            mid = point((count - 1) / 2);
+        heights.push(mid[1] - (point(6)[1] + end[1]) * 0.5);
+        widths.push(Math.abs(end[1] - point(count - 13)[1]));
+    }
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.035);
+    expect(Math.max(...widths)).toBeGreaterThan(0.055);
 });

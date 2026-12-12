@@ -1,89 +1,188 @@
 import * as T from 'three';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createSilhouette } from '../world/occlusion';
-import { Batch, type XYZ } from '../world/batch';
-import { surfaceMap } from '../world/surfaceMap';
-import { noiseGLSL } from '../world/Ocean';
 import { streamer } from './streamers';
-import * as parts from './explorer';
 
-// Paint wear is sampled in the joint's own coordinates, so it tracks each
-// moving part and leaves the brass and oiled cloth untouched.
-const patina: T.MeshPhongMaterial['onBeforeCompile'] = (shader) => {
-    shader.vertexShader =
-        'uniform float wearOffset; varying vec3 vLocal;\n' +
-        shader.vertexShader.replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\n vLocal=position + vec3(.19,.0,.43)*wearOffset;'
-        );
-    shader.fragmentShader =
-        'varying vec3 vLocal;\n' +
-        noiseGLSL +
-        '\n' +
-        shader.fragmentShader
-            .replace(
-                '#include <color_fragment>',
-                `
-        #include <color_fragment>
-        vec2 p = (vLocal.xz+vLocal.y*vec2(.13,.78))*13.;
-        float salt = grain(p)+.52*grain(p*3.53)+.28*grain(p*9.1);
-        float enamel = step(.038,diffuseColor.g-diffuseColor.r);
-        float nick = smoothstep(1.351,1.447,salt);
-        diffuseColor.rgb *= 0.86+.16*salt;
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.52,.213,.052),nick*enamel);
-        `
-            )
-            .replace(
+// The light atlas stores baked visibility, roughness and a broken shadow edge.
+// Keep the room lights, with a separate shape light for the face and oilcloth.
+function pigments(paint: T.Texture, normalMap: T.Texture, light: T.Texture) {
+    paint.colorSpace = T.SRGBColorSpace;
+    for (const map of [paint, normalMap, light]) {
+        map.flipY = false;
+        map.anisotropy = 4;
+    }
+    const material = new T.MeshPhongMaterial({
+        map: paint,
+        normalMap,
+        normalScale: new T.Vector2(0.72, -0.72),
+        shininess: 26,
+        side: T.DoubleSide,
+    });
+    material.onBeforeCompile = (shader) => {
+        shader.uniforms.lightAtlas = { value: light };
+        shader.vertexShader =
+            'attribute float _finish; varying float finish; varying vec3 rest;\n' +
+            shader.vertexShader.replace(
+                '#include <begin_vertex>',
+                '#include <begin_vertex>\nrest=position; finish=_finish;'
+            );
+        shader.fragmentShader =
+            'varying float finish; varying vec3 rest; uniform sampler2D lightAtlas;\n' +
+            shader.fragmentShader.replace(
                 '#include <opaque_fragment>',
                 `
+        vec3 data=texture2D(lightAtlas,vMapUv).rgb;
+        vec3 N=inverseTransformDirection(normal,viewMatrix);
         vec3 V=normalize(vViewPosition);
-        float rim=pow(1.-max(dot(normal,V),0.),3.);
-        vec3 n=inverseTransformDirection(normal,viewMatrix);
-        float value=dot(n,normalize(vec3(-.63,.82,.23)));
-        float lit=smoothstep(.12,.18,value);
-        float key=smoothstep(.74,.82,value);
-        float metal=max(enamel,step(.052,diffuseColor.r-diffuseColor.b)*(1.-step(.8,diffuseColor.r)));
-        vec3 cool=vec3(.64,.76,1.01);
-        outgoingLight*=mix(cool,vec3(1.09,1.095,1.01),lit);
-        outgoingLight+=diffuseColor.rgb*(.09+.29*lit+.16*key);
-        vec3 reflected=reflect(-V,normal);
-        float sky=smoothstep(.39,.55,reflected.y);
-        float glint=smoothstep(.93,.954,dot(reflected,normalize(vec3(-.64,.716,.21))));
-        float gloss=smoothstep(.5,.57,reflected.y)-smoothstep(.625,.648,reflected.y);
-        outgoingLight+=metal*(vec3(.028,.062,.087)*sky+vec3(.103,.087,.072)*gloss+.27*glint);
-        outgoingLight += rim*vec3(.31,.17,.073)*smoothstep(-.4,.52,normal.y-normal.x);
+        vec3 R=reflect(-V,normal);
+        vec3 K=normalize(vec3(-.62,.79,.36));
+        float facing=dot(N,K)+.14*(data.b-.7);
+        float fill=smoothstep(-.37,-.23,facing);
+        float key=smoothstep(.18,.265,facing);
+        float fleck=smoothstep(.71,.78,facing);
+        float rim=pow(1.-abs(dot(V,normal)),3.);
+        float rough=data.g;
+        vec3 wash=mix(vec3(.51,.38,.43),vec3(.76,.63,.62),fill);
+        wash=mix(wash,vec3(1.06,1.01,.91),key);
+        wash+=fleck*vec3(.15,.135,.116);
+        vec3 albedo=diffuseColor.rgb;
+        vec3 shaded=albedo*wash + min(outgoingLight,albedo*1.3+.01)*.15;
+        float sky=smoothstep(.12,.62,R.y);
+        float hot=dot(R,normalize(vec3(-.56,.66,.48)));
+        float glint=smoothstep(.929-.04*rough,.962+.012*rough,hot);
+        float band=smoothstep(.30,.34+.22*rough,R.y)-smoothstep(.53,.568+.21*rough,R.y);
+        float edge=rim*smoothstep(-.2,.55,normal.y-normal.x);
+        float ao=mix(.22,1.,data.r);
+        vec3 amber=vec3(1.,.64,.26);
+        vec3 blue=vec3(.51,.74,1.);
+        vec2 eye=vec2(abs(rest.x)-.094,rest.y-1.155)/vec2(.031,.076);
+        if(finish<1.5){
+            // Recessed honey glass. A round catch-light, a bright core and
+            // a narrow amber edge, with no full-face bloom.
+            float r=length(eye);
+            float dotLight=1.-smoothstep(.12,.235,length((eye-vec2(-.21,.46))*vec2(1.,1.78)));
+            shaded=mix(vec3(1.,.76,.175),vec3(1.,.30,.026),smoothstep(.42,1.03,r));
+            shaded+=vec3(.41,.37,.14)*max(0.,-eye.y)+dotLight*vec3(1.,.78,.48);
+            ao=1.;
+        }else if(finish<2.5){
+            shaded=albedo*vec3(1.6,1.16,.86);ao=1.;
+        }else if(finish<3.5){
+            float halo=exp(-max(0.,length(eye)-.89)*3.72);
+            shaded=albedo*.83+vec3(.014,.018,.027)*sky+vec3(.36,.079,.004)*halo+.034*glint;
+        }else if(finish<4.5){
+            // Waxed canvas. Broad highlights ride the larger folds.
+            shaded+=vec3(.112,.064,.011)*fleck+edge*amber*.22;
+        }else if(finish<5.5){
+            // Dyed, pebbled leather on the boots.
+            shaded+=vec3(.026,.043,.045)*pow(max(0.,hot),6.)+edge*amber*.14;
+        }else if(finish<6.5){
+            // Satin verdigris with a broad cool sky reflection.
+            shaded+=sky*blue*.088+band*.028+glint*vec3(.18,.14,.081)+edge*amber*.29;
+        }else if(finish<7.5){
+            shaded=albedo*(.54+.27*fill)+rim*.009;
+        }else if(finish<8.5){
+            shaded+=amber*(.053*pow(max(0.,hot),9.)+.112*edge);
+        }else{
+            // Brass, oxidised copper, polished piston steel and gunmetal.
+            vec3 tint=finish<9.5?vec3(1.,.67,.265):finish<10.5?vec3(1.,.416,.161):
+                finish<11.5?vec3(.76,.856,1.):vec3(.48,.62,.8);
+            float spec=finish<9.5?.95:finish<10.5?.48:finish<11.5?.82:.36;
+            float lower=1.-smoothstep(-.74,-.64,R.y);
+            vec3 light=blue*(.09*sky+.41*band)+amber*.105*lower+vec3(.86*glint+.38*edge);
+            shaded=shaded*(.65+.26*key)+tint*light*spec*(1.21-.77*rough);
+        }
+        outgoingLight=shaded*ao;
         #include <opaque_fragment>
         `
             );
-};
+    };
+    return material;
+}
 
-// The joint axes use local +Z for the face and -Z for the field pack.
-export function buildRay() {
+function skin(group: T.Object3D, name: string) {
+    const mesh = group.getObjectByName(name);
+    if (!(mesh instanceof T.SkinnedMesh)) throw Error('Missing Ray skin ' + name);
+    mesh.frustumCulled = false;
+    mesh.userData.bayHit = 'halt';
+    return mesh;
+}
+
+export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, light: T.Texture) {
     const rig = new T.Group();
+    const body = new T.Group();
+    rig.add(body);
+    const hero = clone(source);
+    body.add(hero);
     const silhouette = createSilhouette();
-    const enamel = new T.MeshPhongMaterial({ vertexColors: true, shininess: 24, specular: 0x47413a });
-    const otherBoot = enamel.clone();
-    for (const material of [enamel, otherBoot]) {
-        material.onBeforeCompile = (shader, renderer) => {
-            shader.uniforms.wearOffset = { value: material === otherBoot ? 1 : 0 };
-            patina(shader, renderer);
-        };
+    const mesh = skin(hero, 'Ray'),
+        dome = skin(hero, 'Bell');
+    const material = pigments(paint, normals, light);
+    mesh.material = material;
+    mesh.castShadow = true;
+    silhouette.outline(mesh);
+    // A narrow inverted hull follows the skinned normals, including the hem.
+    const ink = new T.MeshBasicMaterial({ color: 0x512e24, side: T.BackSide });
+    ink.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            'vec3 transformed = position + normal * .0024;'
+        );
+    };
+    const edge = new T.SkinnedMesh(mesh.geometry, ink);
+    edge.bind(mesh.skeleton, mesh.bindMatrix);
+    edge.frustumCulled = false;
+    edge.renderOrder = 4;
+    mesh.add(edge);
+    function bone(name: string) {
+        const joint = mesh.skeleton.getBoneByName(name);
+        if (!joint) throw Error('Missing Ray bone ' + name);
+        return joint;
     }
-    const weave = surfaceMap();
-    const fabric = new T.MeshPhongMaterial({
-        vertexColors: true,
-        side: T.DoubleSide,
-        shininess: 14,
-        specular: 0x423118,
-        emissive: 0x532400,
-    });
+    const head = bone('Head'),
+        cape = bone('Cape');
+    const limbs = ['R', 'L'].map((key, i) => ({
+        side: i * 2 - 1,
+        shoulder: bone('Arm' + key),
+        hip: bone('Hip' + key),
+        boot: bone('Boot' + key),
+        eye: bone('Eye' + key),
+    }));
     const silk = new T.MeshPhongMaterial({
-        vertexColors: true,
         side: T.DoubleSide,
-        emissive: 0x621605,
-        shininess: 14,
-        specular: 0x644326,
+        shininess: 16,
+        specular: 0x472016,
     });
-    const led = new T.MeshBasicMaterial({ vertexColors: true });
+    silk.onBeforeCompile = (shader) => {
+        shader.vertexShader =
+            'varying vec2 ribbon;\n' +
+            shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nribbon=uv;');
+        shader.fragmentShader =
+            'varying vec2 ribbon;\n' +
+            shader.fragmentShader
+                .replace(
+                    '#include <color_fragment>',
+                    `
+            float x=abs(ribbon.x*2.-1.);
+            float y=ribbon.y;
+            float w=clamp(fwidth(x)*.52,.004,.07);
+            float aa=clamp(fwidth(y)*.56,.0007,.009);
+            float piping=1.-smoothstep(.022-w,.022+w,abs(x-.802));
+            float chevron=min(abs(y-.109),abs(y-.159));
+            float trim=(1.-smoothstep(.009-aa,.009+aa,chevron))*(1.-smoothstep(.79,.83,x));
+            vec2 mark=vec2(x/.235,(y-.23)/.033);
+            float diamond=1.-smoothstep(.87,1.08,abs(mark.x)+abs(mark.y));
+            vec3 red=mix(vec3(.71,.057,.022),vec3(.34,.012,.007),smoothstep(.65,1.,x));
+            diffuseColor.rgb=mix(red,vec3(1.,.636,.129),max(diamond,max(piping,trim)));
+        `
+                )
+                .replace(
+                    '#include <opaque_fragment>',
+                    `
+            outgoingLight=.72*outgoingLight+.3*diffuseColor.rgb;
+            #include <opaque_fragment>
+        `
+                );
+    };
     const glass = new T.MeshPhongMaterial({
         color: '#a7deff',
         specular: 0xffffff,
@@ -107,113 +206,16 @@ export function buildRay() {
         `
         );
     };
-    fabric.onBeforeCompile = (shader) => {
-        shader.uniforms.weave = { value: weave };
-        shader.vertexShader =
-            'varying vec3 cloth;\n' +
-            shader.vertexShader.replace(
-                '#include <begin_vertex>',
-                '#include <begin_vertex>\ncloth=position;'
-            );
-        shader.fragmentShader = 'uniform sampler2D weave; varying vec3 cloth;\n' + shader.fragmentShader;
-        shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
-          vec3 N=inverseTransformDirection(normal,viewMatrix);
-          float slope=dot(N,normalize(vec3(-.69,.61,.38)));
-          float fold=smoothstep(.118,.177,slope);
-          float shine=smoothstep(.819,.895,slope);
-          float hem=smoothstep(.46,.8,cloth.y);
-          float yarn=texture2D(weave,vec2(atan(cloth.z,cloth.x),cloth.y*3.)*.85).a;
-          vec3 pigment=diffuseColor.rgb*mix(vec3(.925,.686,.58),vec3(1.19,1.28,1.05),fold);
-          vec3 bounce=vec3(1.,.85,.68)+hem*vec3(0.,.15,.32);
-          outgoingLight=mix(outgoingLight,pigment*bounce,.64)*(.93+.14*yarn);
-          outgoingLight+=shine*vec3(.17,.082,.006);
-          float rim=smoothstep(.7,.86,1.-abs(dot(normal,normalize(vViewPosition))));
-          outgoingLight+=vec3(.32,.21,.047)*rim;
-          #include <opaque_fragment>
-        `
-        );
-    };
-    const screen = new T.MeshPhongMaterial({
-        color: '#201820',
-        emissive: '#100a11',
-        specular: 0x35272a,
-        shininess: 24,
-    });
-    screen.onBeforeCompile = (shader) => {
-        shader.vertexShader =
-            'varying vec3 facePos;\n' +
-            shader.vertexShader.replace(
-                '#include <begin_vertex>',
-                '#include <begin_vertex>\n facePos=position;'
-            );
-        shader.fragmentShader =
-            'varying vec3 facePos;\n' +
-            shader.fragmentShader.replace(
-                '#include <opaque_fragment>',
-                `
-          vec3 reflectEye=reflect(-normalize(vViewPosition),normal);
-          float glint=smoothstep(.93,.987,dot(reflectEye,normalize(vec3(-.69,.6,.29))));
-          outgoingLight+=vec3(.029,.052,.082)*smoothstep(.44,.56,reflectEye.y)+glint*vec3(.31,.22,.17);
-          vec2 delta = vec2(abs(facePos.x)-.429,facePos.y+.053);
-          outgoingLight += vec3(.48,.104,.009)*exp(-dot(delta*vec2(5.,2.7),delta*vec2(5.,2.7)));
-          #include <opaque_fragment>
-        `
-            );
-    };
-    const geometries: T.BufferGeometry[] = [];
-    function joint(parent: T.Group, at: XYZ) {
-        const bone = new T.Group();
-        bone.position.set(...at);
-        parent.add(bone);
-        return bone;
-    }
-    function mount(parent: T.Group, geometry: T.BufferGeometry, material: T.Material) {
-        const mesh = new T.Mesh(geometry, material);
-        mesh.userData.bayHit = 'halt';
-        mesh.castShadow = material === enamel || material === fabric || material === silk;
-        if (!material.transparent) silhouette.outline(mesh);
-        geometries.push(geometry);
-        parent.add(mesh);
-        return mesh;
-    }
-    function bake(parent: T.Group, build: (b: Batch) => void, material: T.Material = enamel) {
-        const b = new Batch();
-        build(b);
-        return mount(parent, b.geometry(), material);
-    }
-    const body = joint(rig, [0, 0, 0]);
-    const head = joint(body, [0, 1.125, 0]);
-    const hat = joint(head, [0, 0.097, 0]);
-    hat.rotation.x = -0.12;
-    bake(head, parts.faceShell);
-    bake(hat, parts.helmet);
-    bake(hat, parts.lamp, led);
-    const dome = mount(hat, new T.SphereGeometry(0.23, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), glass);
-    dome.position.y = 0.253;
-    const face = mount(head, new T.SphereGeometry(1, 40, 24), screen);
-    face.position.set(0, -0.009, 0.115);
-    face.scale.set(0.24, 0.186, 0.2);
-    const eyes = joint(head, [0, -0.018, 0.297]);
-    bake(eyes, parts.lights, led);
-    bake(body, parts.torso);
-    bake(body, parts.sunBadge, led);
-    const coat = bake(body, parts.raincoat, fabric);
 
+    dome.material = glass;
     const ribbons = [-1, 1].map((side) => {
         const ribbon = streamer(side);
-        mount(body, ribbon.geometry, silk);
+        const cloth = new T.Mesh(ribbon.geometry, silk);
+        cloth.castShadow = true;
+        cloth.userData.bayHit = 'halt';
+        silhouette.outline(cloth);
+        body.add(cloth);
         return ribbon;
-    });
-    const limbs = [-1, 1].map((side) => {
-        const shoulder = joint(body, [side * 0.199, 0.764, 0.004]);
-        const hip = joint(body, [side * 0.147, 0.471, 0]);
-        const boot = joint(hip, [0, -0.31, 0]);
-        bake(shoulder, (b) => parts.arm(b, side));
-        bake(hip, (b) => parts.leg(b, side));
-        bake(boot, (b) => parts.shoe(b, side), side > 0 ? enamel : otherBoot);
-        return { side, shoulder, hip, boot };
     });
     const shadowMaterial = new T.ShaderMaterial({
         transparent: true,
@@ -238,46 +240,44 @@ export function buildRay() {
             breath = Math.sin(time * 2.5);
         body.position.y = 0.006 * (1 + breath) * (1 - pace) + 0.026 * pace * Math.cos(phase) ** 2;
         body.rotation.y = 0.101 * stride;
+
+        // Blender's local Y is -Z in the bay. Drive the rest rig by actual
+        // ground distance, so footfalls and stride stay in sync on a slow frame.
         head.rotation.set(
-            -0.195 + 0.085 * pace + 0.024 * breath,
-            -0.074 * stride + 0.115 * Math.sin(0.93 * time) * (1 - pace),
-            0.044 * Math.sin(time * 1.72) - stride * 0.044
+            0.017 * breath + 0.062 * pace,
+            0.044 * stride - 0.029 * Math.sin(time * 1.72),
+            -0.083 * stride + 0.115 * Math.sin(time * 0.93) * (1 - pace)
         );
-        eyes.scale.y = 1 - 0.94 * Math.max(0, 1 - Math.abs((time % 4.6) - 3.6) * 8);
-        coat.rotation.y = -0.13 * stride;
-        coat.scale.z = 1 + 0.118 * pace + 0.024 * breath;
+        cape.rotation.x = 0.078 * pace - 0.017 * breath * (1 - pace);
         for (const ribbon of ribbons) {
             const { x, y, z } = rig.position;
-            ribbon.update(dt, time, pace, rig.rotation.y + body.rotation.y, x, y, z);
+            ribbon.update(dt, rig.rotation.y + body.rotation.y, x, y + body.position.y, z);
         }
-        for (const { side, shoulder, hip, boot } of limbs) {
+        for (const { side, shoulder, hip, boot, eye } of limbs) {
+            eye.scale.z = 1 - 0.94 * Math.max(0, 1 - Math.abs((time % 4.6) - 3.6) * 8);
             const lift = pace * Math.max(0, side * Math.cos(phase));
-            shoulder.rotation.set(0.73 * side * stride, 0, side * (0.569 + 0.053 * breath + 0.077 * pace));
-            // Extend the piston on the supporting foot as the hips travel
-            // past it. Only the returning foot lifts from the ground.
-            const reach = 0.217 * side * stride;
-            const drop = 0.31 + body.position.y - 0.119 * lift;
+            shoulder.rotation.x = side * (0.767 * stride + 0.021 * breath * (1 - pace));
+            const reach = 0.213 * side * stride,
+                drop = 0.318 + body.position.y - 0.105 * lift;
             hip.rotation.x = -Math.atan2(reach, drop);
-            boot.position.y = -Math.hypot(reach, drop);
-            boot.rotation.x = -hip.rotation.x + 0.42 * lift;
+            boot.position.z = -Math.hypot(reach, drop);
+            boot.rotation.x = -hip.rotation.x + 0.34 * lift;
         }
     }
     function dispose() {
         for (const resource of [
-            ...geometries,
-            silhouette,
-            enamel,
-            otherBoot,
-            weave,
-            fabric,
-            silk,
-            led,
+            material,
             glass,
-            screen,
+            ink,
             shadow.geometry,
             shadowMaterial,
+            silhouette,
+            silk,
+            mesh.skeleton,
+            ...ribbons.map((r) => r.geometry),
         ])
             resource.dispose();
+        if (dome.skeleton !== mesh.skeleton) dome.skeleton.dispose();
     }
     return { rig, animate, footfall, dispose };
 }
