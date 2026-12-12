@@ -59,7 +59,7 @@ function Switch({ lang, toggle }: { lang: Language; toggle: () => void }) {
                 <ellipse cx="12" cy="12" rx="4.1" ry="9" />
                 <path d="M3 12h18" />
             </svg>
-            <span lang={lang === 'zh' ? 'en' : 'zh'}>{lang === 'zh' ? 'EN' : '中文'}</span>
+            <span lang={lang}>{lang === 'zh' ? '中文' : 'EN'}</span>
         </button>
     );
 }
