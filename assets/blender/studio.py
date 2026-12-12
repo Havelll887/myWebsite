@@ -315,6 +315,112 @@ for i in range(4):
     ring('edc98a',(-1.52,.178+i*.039,0),.162+i*.006,.022)
 cable('e8b879',[(-1.57,.293,.142),(-1.722,.404,0),(-1.859,.738,.039),(-1.94,.83,0)],.022)
 
+
+# Close-range cabin pieces. Reuse the baked surfaces in multiple placements.
+def sheet(name,c,rows,wrap=True):
+    w=len(rows[0])
+    faces=[]
+    for i in range(len(rows)-1):
+        for j in range(w-1+wrap):
+            k=(j+1)%w
+            faces.append((i*w+j,i*w+k,(i+1)*w+k,(i+1)*w+j))
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata([xyz(v) for row in rows for v in row],[],faces)
+    mesh.shade_smooth()
+    obj=bpy.data.objects.new(name,mesh)
+    group.objects.link(obj)
+    bpy.context.view_layer.objects.active=obj
+    part(name,c,(0,0,0))
+
+def radial(a,r,y):
+    return Vector((r*sin(a),y,r*cos(a)))
+
+def turned(name,c,profile,n=48,flute=0):
+    angles=[i*pi*2/n for i in range(n)]
+    sheet(name,c,[[radial(a,r+flute*cos(12*a),h) for a in angles] for r,h in profile])
+
+start('Pendant',(0,0,-3))
+turned('Enamel shade',oil,[(.065,.22),(.174,.12),(.262,.083),(.274,.085),
+    (.276,.098),(.267,.106),(.22,.121),(.184,.142),(.149,.183),(.123,.232),(.097,.261),(.061,.268)])
+turned('Reflector','ffcf75',[(.05,.196),(.132,.132),(.189,.098),(.264,.086)])
+ring(brass,(0,.094,0),.274,.009)
+ring(gold,(0,.108,0),.249,.0038)
+for h,r,c in [(.262,.086,brass),(.28,.068,oil),(.323,.055,brass),(.34,.041,gold),(.756,.036,brass),(.785,.059,oil),(.813,.093,brass),(.844,.125,oil)]:
+    cyl(c,(0,h,0),r,.039,n=32)
+cyl(ink,(0,.59,0),.011,.7,bevel=0)
+ring(brass,(0,.397,0),.04,.008,front)
+ring(gold,(0,.453,0),.038,.007,across)
+turned('Opaline globe','fff4ba',[(.021,-.188),(.057,-.174),(.096,-.14),(.114,-.099),
+    (.123,-.043),(.124,.018),(.115,.091),(.089,.136),(.01,.16)],48)
+turned('Globe shoe',oil,[(.001,-.229),(.042,-.217),(.058,-.195),(.079,-.184),(.087,-.158),(.081,-.146)])
+for h,r in [(-.199,.053),(-.162,.085),(-.067,.131),(.061,.132)]:
+    ring(brass,(0,h,0),r,.005)
+for j in range(6):
+    a=j*pi/3+.16
+    cable('a36231',[radial(a,r,h) for r,h in [(.078,-.17),(.122,-.1),(.137,-.015),(.128,.083),(.109,.128)]],.006)
+    cable(sea,[radial(a,r,h) for r,h in [(.24,.114),(.183,.145),(.119,.245),(.082,.266)]],.0037)
+
+# Two related ceramics, each with a distinct plant silhouette. Blades and
+# petals follow folded cross sections, with a curved midrib and tapered tips.
+for tall in [True,False]:
+    start('Lilies' if tall else 'Marigolds',(-2 if tall else 2,0,-3))
+    glaze='387778' if tall else 'bc5a3b'
+    border='fbd293' if tall else 'f69d62'
+    turned('Saucer',glaze,[(0,.002),(.179,.002),(.202,.014),(.216,.048),(.213,.059),(.194,.06),(.173,.028),(0,.028)])
+    turned('Fluted porcelain',glaze,[(.095,.025),(.151,.031),(.158,.077),(.194,.103),
+        (.235,.187),(.244,.265),(.239,.318),(.218,.362),(.228,.389)],72,.004)
+    for y,r,w,c in [(.053,.21,.004,border),(.082,.164,.006,brass),(.343,.228,.005,border),
+        (.367,.224,.006,border),(.397,.231,.019,glaze),(.412,.229,.006,border)]:
+        ring(c,(0,y,0),r,w)
+    cyl('543127',(0,.379,0),.218,.019,n=40)
+    for i in range(12):
+        a=i*pi/6
+        cable(border,[radial(a+da,r,y) for da,r,y in [(-.095,.236,.317),(0,.248,.281),(.095,.236,.317)]],.003)
+        cyl('87412a',radial(a*3.4,.171,.386),.022,.018,bevel=.004,n=8)
+    for i in range(23 if tall else 28):
+        a=i*2.399
+        spread=.265+.142*sin(i*1.67)
+        h=(.42 if tall else .31)+.125*cos(1.67*i)
+        fall=.269 if i%3==0 else .113
+        w=(.072 if tall else .051)+.016*cos(i)
+        blade=[]
+        for j in range(11):
+            t=j/10
+            center=radial(a+.21*t,.06+spread*t**1.4,.386+h*t+fall*(sin(2.29*t)-t))
+            blade.append([center+radial(a+pi/2+.44*t,(.002+w*sin(pi*t)**.79)*u,
+                (.027*abs(u)**1.4+.007*u*sin(t*9+i))*sin(pi*t)) for u in [-1,-.48,0,.48,1]])
+        sheet('Arching leaf',['346454','629640','8eae4b','467343','658538'][i%5],blade,False)
+        if i%2==0:
+            cable('aec055',[row[2]+Vector((0,.002,0)) for row in blade[1:-1:2]],.0026)
+    for i in range(8 if tall else 12):
+        a=2.4*i
+        h=(1.18 if tall else .864)-.26*(i%5)/5
+        r=.105+.196*(i%4)/4
+        tip=radial(a,r,h)
+        cable('59843d',[radial(a,.069,.376),radial(a+.16,r*.74,h*.74),tip],.0052)
+        normal=radial(a,.83,.59+.36*sin(i)).normalized()
+        q=Vector((0,1,0)).rotation_difference(normal)
+        for j in range(6 if tall else 11):
+            tone=(['ffca68','ffedb4','fff9d1','ffad46'] if tall else ['ff802d','ffb232','ffce61','ffea92'])[i%4]
+            angle=j*pi*2/(6 if tall else 11)
+            length=(.108 if tall else .075)*(.92+.09*cos(j))
+            rows=[]
+            for k in range(6):
+                t=k/5
+                w=.001+(.037 if tall else .023)*sin(pi*t)**.66
+                lift=.047*sin(t*2.78) if tall else .034*t*t
+                rows.append([tip+q@(radial(angle,t*length,lift+.009*u*u)+radial(angle+pi/2,w*u,0))
+                    for u in [-1,-.44,0,.44,1]])
+            sheet('Recurved petal',tone,rows,False)
+        if tall:
+            for j in range(4):
+                v=tip+q@radial(j*pi/2,.018,.063)
+                tube(gold,tip,v,.0022)
+                cyl('ed8a27',v,.0058,.009,bevel=0,n=7)
+        else:
+            cyl('a64221',tip+normal*.019,.023,.023,xyz(normal).to_track_quat('Z','Y').to_euler(),.007,12)
+            cyl('ffb335',tip+normal*.031,.015,.006,xyz(normal).to_track_quat('Z','Y').to_euler(),0,9)
+
 # Save the original construction with editable modifiers and splines.
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')),compress=True)
@@ -344,7 +450,7 @@ def bake(obj):
             distance=tree.ray_cast(p,q@sample,.31)[3]
             if distance is not None:
                 occlusion+=1-distance/.31
-        shade=occlusion/len(samples)
+        shade=0 if obj.name=='Pendant' and min(paints[i])>.45 else occlusion/len(samples)
         r,g,b=paints[i]
         colors.data[i].color=(r*(1-.68*shade),g*(1-.74*shade),b*(1-.63*shade),1)
     mesh.materials.clear()
@@ -355,7 +461,8 @@ for name,collection in assets.items():
     bpy.ops.object.select_all(action='DESELECT')
     parts=list(collection.objects)
     # The first item is not necessarily at the origin of the prop.
-    origin={'Computer':(0,0,0),'Scanner':(3.6,0,0),'Rover':(-3.6,0,0),'Skiff':(0,0,4)}[name]
+    origin={'Computer':(0,0,0),'Scanner':(3.6,0,0),'Rover':(-3.6,0,0),'Skiff':(0,0,4),
+            'Pendant':(0,0,-3),'Lilies':(-2,0,-3),'Marigolds':(2,0,-3)}[name]
     for obj in parts:
         obj.select_set(True)
     bpy.context.view_layer.objects.active=parts[0]

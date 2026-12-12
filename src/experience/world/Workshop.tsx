@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { AdditiveBlending, DoubleSide, MeshLambertMaterial } from 'three';
 import { surfaceMap } from './surfaceMap';
 import { studio } from './land';
@@ -88,6 +87,7 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         ao*=smoothstep(.0,.42,length(max(abs(vec2(abs(foot.x),foot.y)-vec2(2.96,-1.06))-vec2(.65,.495),0.)));
         ao*=smoothstep(.05,.65,length(max(abs(foot-vec2(3.68,1.12))-vec2(.54,1.23),0.)));
         ao*=smoothstep(.0,.67,length(foot-vec2(2.35,1.55)));
+        ao*=smoothstep(.14,.66,length(foot-vec2(-3.99,2.36)));
         ao*=smoothstep(.21,.75,length(foot-vec2(1.04,-1.18)));
         ao*=smoothstep(.0,.49,2.75+foot.y);
         ao*=smoothstep(0.,.48,4.74-abs(foot.x));
@@ -112,7 +112,6 @@ const vertex = `
     }`;
 export function Windows() {
     const { x, z, floor: y } = studio;
-    const lights = useMemo(() => lanterns.map(([lx, ly, lz]) => [lx, ly, lz + 0.14] as const), []);
     return (
         <>
             <mesh position={[x, y + 1.842, z + 3.459]} renderOrder={2}>
@@ -148,20 +147,29 @@ export function Windows() {
                 }`}
                 />
             </mesh>
-            {lights.map((center, i) => (
+            {lanterns.map((center, i) => (
                 <mesh key={i} position={[...center]} renderOrder={3}>
                     <planeGeometry args={[1.62, 1.62]} />
                     <shaderMaterial
                         transparent
                         depthWrite={false}
                         blending={AdditiveBlending}
-                        vertexShader={vertex}
+                        vertexShader={`
+                            varying vec2 vUv;
+                            void main(){
+                                vUv=uv;
+                                vec4 center=modelViewMatrix*vec4(0.,-.024,0.,1.);
+                                center.xy+=position.xy;
+                                center.z+=.143;
+                                gl_Position=projectionMatrix*center;
+                            }
+                        `}
                         fragmentShader={`
                 varying vec2 vUv;
                 void main(){
                     float r=length(vUv-.5);
                     float glow=pow(max(0.,1.-2.*r),3.);
-                    gl_FragColor=vec4(1.,.52,.133,glow*.72);
+                    gl_FragColor=vec4(1.,.52,.133,glow*.33);
                 }`}
                     />
                 </mesh>

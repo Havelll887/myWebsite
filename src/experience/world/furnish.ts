@@ -7,59 +7,20 @@ const wood = '#7a4027',
     metal = '#28334a';
 const at = (x: number, y: number, z: number): XYZ => [x + studio.x, y + studio.floor, z + studio.z];
 
-// Lamps are part of the mesh. Sunlit timber and the light pools share a material.
 export const lanterns: XYZ[] = [
     at(-4.16, 2.65, 4.72),
     at(4.16, 2.65, 4.72),
     at(-2, 2.61, 1.55),
     at(2, 2.61, 1.55),
 ];
-function lamp(b: Batch, [x, y, z]: XYZ) {
-    const h = studio.floor + 3.55 - y;
-    b.pole(metal, [x, y + h / 2, z], 0.015, h);
-    b.pole(brass, [x, y + 0.29, z], 0.066, 0.12);
-    b.pole(metal, [x, y + 0.168, z], 0.24, 0.16, 0.34, 20);
-    b.pole(brass, [x, y + 0.088, z], 0.25, 0.025, 1, 20);
-    b.pole('#fff4ac', [x, y - 0.024, z], 0.116, 0.248, 0.84, 20);
-    b.pole(brass, [x, y - 0.154, z], 0.134, 0.052);
-    b.pole(metal, [x, y - 0.19, z], 0.072, 0.04);
-    for (const s of [-1, 1]) b.pole(metal, [x + s * 0.115, y - 0.027, z], 0.012, 0.26);
-}
-
-function planter(b: Batch, x: number, y: number, z: number, s: number) {
-    const r = randomSource(Math.floor(x * 983));
-    b.pole('#b65d36', at(x, y + 0.2 * s, z), 0.184 * s, 0.4 * s, 1.37, 16);
-    b.pole('#e68b53', at(x, y + 0.398 * s, z), 0.273 * s, 0.069 * s, 1, 16);
-    b.pole('#472b2a', at(x, y + 0.434 * s, z), 0.247 * s, 0.019 * s);
-    for (let j = 0; j < 19; j++) {
-        const a = j * 2.4;
-        const d = (0.1 + 0.16 * r()) * s,
-            h = (0.57 + 0.28 * r()) * s;
-        const px = x + Math.sin(a) * d,
-            pz = z + Math.cos(a) * d;
-        b.beam('#618035', at(x, y + 0.42 * s, z), at(px, y + h, pz), 0.019 * s);
-        b.ellipsoid(
-            ['#4e783e', '#809d37', '#b0bc47'][j % 3],
-            at(px, y + h, pz),
-            [0.069 * s, 0.2 * s, 0.035 * s],
-            [a + 0.16, 0.82, 0]
-        );
-        if (j % 3 === 0) {
-            const cy = y + h + 0.195 * s;
-            b.branch('#7f9437', at(px, y + h, pz), at(px, cy, pz), 0.007 * s);
-            for (let k = 0; k < 6; k++) {
-                const angle = (k * Math.PI) / 3 + 0.13 * j;
-                b.ellipsoid(
-                    j % 2 ? '#f99944' : '#ffefb0',
-                    at(px + 0.039 * s * Math.sin(angle), cy + 0.036 * s * Math.cos(angle), pz),
-                    [0.022 * s, 0.039 * s, 0.013 * s],
-                    [0.15, 0.1, -angle]
-                );
-            }
-            b.ellipsoid('#ffc13f', at(px, cy, pz + 0.015 * s), [0.028 * s, 0.027 * s, 0.02 * s]);
-        }
-    }
-}
+export const plants: [string, XYZ, number, number][] = [
+    ['Marigolds', at(2.454, 0.887, 1.38), 0.37, -0.7],
+    ['Lilies', at(-3.99, 0.32, 2.36), 1.5, 0.16],
+    ['Marigolds', at(-1.94, 0.33, 4.55), 1.1, 0.82],
+    ['Lilies', at(-2.54, 0.33, 4.72), 0.69, 1.71],
+    ['Lilies', at(1.94, 0.33, 4.55), 0.95, -0.32],
+    ['Marigolds', at(2.53, 0.33, 4.72), 0.73, -1.8],
+];
 
 function bookshelf(b: Batch, x: number) {
     const r = randomSource(814 + x * 100);
@@ -227,12 +188,5 @@ export function furnish() {
         );
         b.box('#edc795', at(2.287, 0.928 + i * 0.074, 1.62), [0.332, 0.053, 0.249], [0, 0.1 * i, 0]);
     }
-    planter(b, 2.454, 0.887, 1.38, 0.37);
-    planter(b, -3.99, 0.32, 2.36, 1.72);
-    for (const s of [-1, 1]) {
-        planter(b, s * 1.94, 0.33, 4.55, 1.1);
-        planter(b, s * 2.53, 0.33, 4.72, 0.72);
-    }
-    lanterns.forEach((l) => lamp(b, l));
     return b.geometry();
 }
