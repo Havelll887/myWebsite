@@ -70,13 +70,22 @@ node assets/blender/pack.cjs ray
 
 三个区域使用不同的轮廓、颜色和背景。左边用三脚架、测杆和深蓝测绘图构成野外测绘设备组。中间用显示器、键盘、音箱、工作灯和照片板组成个人工位。右边用红色工具柜、橙色履带车、取样臂和书架表达机器人方向。等高线、扫描仪和机器人均为网站创作，模型不对应具体在售设备。
 
+### 测绘工作室的陈设
+
+[临海立面](./reviews/cabin/sunset.jpg) · [三个工位](./reviews/cabin/roomview.jpg) · [西墙](./reviews/cabin/port.jpg) · [休息区](./reviews/cabin/sidepanel.jpg)
+
+- [平面布置](../../src/experience/world/studioPlan.ts)采用小屋中心为原点，正 Z 朝向门廊。测绘仪在左侧临窗区，向内转约 48°。电脑在后墙稍偏左。右侧工具车转约 39° 面向地毯。位置、朝向、提示高度、碰撞范围与导航落点集中维护，留出通向桌前和两侧的空间。
+- [室内家具](../../src/experience/world/furnish.ts)沿西墙设置图纸柜、帆船模型、挂钟和挎包。东墙从工具架过渡到海景画和带储物抽屉的沙发。[室内绘图](../../src/experience/world/prints.ts)生成罗盘地毯和五幅海景插画。挂钟每秒读取一次设备本地时间。地毯上的斜阳与窗框投影由地面着色器根据窗格位置绘制，光线方向固定。
+- [外立面](../../src/experience/world/exterior.ts)在入口上方增加带放射窗格的暖光圆窗。屋脊的鲸鱼风向标是固定剪影，配合蓝绿色檐口、铜雨槽、百叶、廊下花箱与垂藤。外墙和小构件合并到现有静态建筑网格，保留 AY、玻璃门洞和信箱。
+- 三个设备集合在合并后保留独立的顶点颜色与 `_STOCK` 属性。0 至 6 分别对应普通涂层、木材、黄铜、钢材、镜片及显示面、发光元件、哑光橡胶。网页端按编号调整木纹、暖边光、冷色高光与发光强度。每个集合仍以单个网格绘制，双语电脑屏幕独立。更新属性布局时须同步调整 [Blender 导出](../../assets/blender/studio.py)与[着色器](../../src/experience/world/Workshop.tsx)。
+
 ### 资产制作和复建
 
 [Blender 工程](../../assets/blender/studio.blend) · [后台生成脚本](../../assets/blender/studio.py) · [打包脚本](../../assets/blender/pack.cjs) · [网页文件](../../public/models/bay-studio.glb)
 
 在独立 Blender 4.2 后台进程建立 Computer、Scanner、Rover、Skiff、Pendant、Lilies 与 Marigolds 七个集合。木船用连续截面生成内外舷板，加入肋骨、座板、桨、铜环和缆绳。导出前将倒角和加权法线应用到网格，按顶点向半球采样 16 条短射线，把局部环境光遮蔽（AO）乘入颜色。合并前保存可编辑副本。
 
-下面的命令会从脚本重建上述 .blend 与 .glb。手工调整过的场景应先另存。第二步可选，复用项目依赖中的 meshoptimizer，当前 GLB 从 6,806,092 压到 3,955,424 字节。
+下面的命令会从脚本重建上述 .blend 与 .glb。手工调整过的场景应先另存。第二步可选，复用项目依赖中的 meshoptimizer，当前 GLB 从 8,504,028 压到 4,661,024 字节。
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python assets/blender/studio.py
