@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { createSilhouette } from '../world/occlusion';
 import { Batch, type XYZ } from '../world/batch';
+import { surfaceMap } from '../world/surfaceMap';
 import { noiseGLSL } from '../world/Ocean';
 import { streamer } from './streamers';
 import * as parts from './explorer';
@@ -9,8 +10,11 @@ import * as parts from './explorer';
 // moving part and leaves the brass and oiled cloth untouched.
 const patina: T.MeshPhongMaterial['onBeforeCompile'] = (shader) => {
     shader.vertexShader =
-        'varying vec3 vLocal;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLocal=position;');
+        'uniform float wearOffset; varying vec3 vLocal;\n' +
+        shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n vLocal=position + vec3(.19,.0,.43)*wearOffset;'
+        );
     shader.fragmentShader =
         'varying vec3 vLocal;\n' +
         noiseGLSL +
@@ -20,10 +24,10 @@ const patina: T.MeshPhongMaterial['onBeforeCompile'] = (shader) => {
                 '#include <color_fragment>',
                 `
         #include <color_fragment>
-        vec2 p = (vLocal.xz+vLocal.y*vec2(.29,1.84))*13.;
+        vec2 p = (vLocal.xz+vLocal.y*vec2(.13,.78))*13.;
         float salt = grain(p)+.52*grain(p*3.53)+.28*grain(p*9.1);
         float enamel = step(.038,diffuseColor.g-diffuseColor.r);
-        float nick = smoothstep(1.294,1.371,salt);
+        float nick = smoothstep(1.351,1.447,salt);
         diffuseColor.rgb *= 0.86+.16*salt;
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.52,.213,.052),nick*enamel);
         `
@@ -31,8 +35,22 @@ const patina: T.MeshPhongMaterial['onBeforeCompile'] = (shader) => {
             .replace(
                 '#include <opaque_fragment>',
                 `
-        float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
-        outgoingLight += rim*vec3(.19,.089,.033)*smoothstep(-.4,.52,normal.y-normal.x);
+        vec3 V=normalize(vViewPosition);
+        float rim=pow(1.-max(dot(normal,V),0.),3.);
+        vec3 n=inverseTransformDirection(normal,viewMatrix);
+        float value=dot(n,normalize(vec3(-.63,.82,.23)));
+        float lit=smoothstep(.12,.18,value);
+        float key=smoothstep(.74,.82,value);
+        float metal=max(enamel,step(.052,diffuseColor.r-diffuseColor.b)*(1.-step(.8,diffuseColor.r)));
+        vec3 cool=vec3(.64,.76,1.01);
+        outgoingLight*=mix(cool,vec3(1.09,1.095,1.01),lit);
+        outgoingLight+=diffuseColor.rgb*(.09+.29*lit+.16*key);
+        vec3 reflected=reflect(-V,normal);
+        float sky=smoothstep(.39,.55,reflected.y);
+        float glint=smoothstep(.93,.954,dot(reflected,normalize(vec3(-.64,.716,.21))));
+        float gloss=smoothstep(.5,.57,reflected.y)-smoothstep(.625,.648,reflected.y);
+        outgoingLight+=metal*(vec3(.028,.062,.087)*sky+vec3(.103,.087,.072)*gloss+.27*glint);
+        outgoingLight += rim*vec3(.31,.17,.073)*smoothstep(-.4,.52,normal.y-normal.x);
         #include <opaque_fragment>
         `
             );
@@ -43,7 +61,14 @@ export function buildRay() {
     const rig = new T.Group();
     const silhouette = createSilhouette();
     const enamel = new T.MeshPhongMaterial({ vertexColors: true, shininess: 24, specular: 0x47413a });
-    enamel.onBeforeCompile = patina;
+    const otherBoot = enamel.clone();
+    for (const material of [enamel, otherBoot]) {
+        material.onBeforeCompile = (shader, renderer) => {
+            shader.uniforms.wearOffset = { value: material === otherBoot ? 1 : 0 };
+            patina(shader, renderer);
+        };
+    }
+    const weave = surfaceMap();
     const fabric = new T.MeshPhongMaterial({
         vertexColors: true,
         side: T.DoubleSide,
@@ -83,11 +108,29 @@ export function buildRay() {
         );
     };
     fabric.onBeforeCompile = (shader) => {
+        shader.uniforms.weave = { value: weave };
+        shader.vertexShader =
+            'varying vec3 cloth;\n' +
+            shader.vertexShader.replace(
+                '#include <begin_vertex>',
+                '#include <begin_vertex>\ncloth=position;'
+            );
+        shader.fragmentShader = 'uniform sampler2D weave; varying vec3 cloth;\n' + shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
-          float fold=smoothstep(-.2,.35,dot(normal,vec3(-.78,.62,.26)));
-          outgoingLight*=mix(vec3(.93,.74,.65),vec3(1.31,1.27,1.12),fold);
+          vec3 N=inverseTransformDirection(normal,viewMatrix);
+          float slope=dot(N,normalize(vec3(-.69,.61,.38)));
+          float fold=smoothstep(.118,.177,slope);
+          float shine=smoothstep(.819,.895,slope);
+          float hem=smoothstep(.46,.8,cloth.y);
+          float yarn=texture2D(weave,vec2(atan(cloth.z,cloth.x),cloth.y*3.)*.85).a;
+          vec3 pigment=diffuseColor.rgb*mix(vec3(.925,.686,.58),vec3(1.19,1.28,1.05),fold);
+          vec3 bounce=vec3(1.,.85,.68)+hem*vec3(0.,.15,.32);
+          outgoingLight=mix(outgoingLight,pigment*bounce,.64)*(.93+.14*yarn);
+          outgoingLight+=shine*vec3(.17,.082,.006);
+          float rim=smoothstep(.7,.86,1.-abs(dot(normal,normalize(vViewPosition))));
+          outgoingLight+=vec3(.32,.21,.047)*rim;
           #include <opaque_fragment>
         `
         );
@@ -110,6 +153,9 @@ export function buildRay() {
             shader.fragmentShader.replace(
                 '#include <opaque_fragment>',
                 `
+          vec3 reflectEye=reflect(-normalize(vViewPosition),normal);
+          float glint=smoothstep(.93,.987,dot(reflectEye,normalize(vec3(-.69,.6,.29))));
+          outgoingLight+=vec3(.029,.052,.082)*smoothstep(.44,.56,reflectEye.y)+glint*vec3(.31,.22,.17);
           vec2 delta = vec2(abs(facePos.x)-.429,facePos.y+.053);
           outgoingLight += vec3(.48,.104,.009)*exp(-dot(delta*vec2(5.,2.7),delta*vec2(5.,2.7)));
           #include <opaque_fragment>
@@ -166,7 +212,7 @@ export function buildRay() {
         const boot = joint(hip, [0, -0.31, 0]);
         bake(shoulder, (b) => parts.arm(b, side));
         bake(hip, (b) => parts.leg(b, side));
-        bake(boot, (b) => parts.shoe(b, side));
+        bake(boot, (b) => parts.shoe(b, side), side > 0 ? enamel : otherBoot);
         return { side, shoulder, hip, boot };
     });
     const shadowMaterial = new T.ShaderMaterial({
@@ -221,6 +267,8 @@ export function buildRay() {
             ...geometries,
             silhouette,
             enamel,
+            otherBoot,
+            weave,
             fabric,
             silk,
             led,

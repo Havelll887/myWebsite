@@ -49,6 +49,13 @@ function shell(b: Batch, color: string, profile: [number, number][], angle = 0, 
     geo.dispose();
 }
 
+function cord(b: Batch, color: string, width: number, points: XYZ[]) {
+    const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+    const geo = new T.TubeGeometry(path, Math.max(8, points.length * 2), width, 6, false);
+    b.add(geo, color, [0, 0, 0], [1, 1, 1]);
+    geo.dispose();
+}
+
 function radial(angle: number, radius: number, y: number): XYZ {
     return [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
 }
@@ -77,6 +84,15 @@ export function helmet(b: Batch) {
     ]);
     ring(b, bronze, [0, -0.036, 0], 0.612, 0.017);
     ring(b, edge, [0, -0.026, 0], 0.622, 0.006);
+    // Stamped seam on the outer lip and a stepped bezel for the lamp.
+    ring(b, '#704226', [0, 0.032, 0], 0.552, 0.004);
+    ring(b, '#d89b51', [0, 0.034, 0], 0.551, 0.0018);
+    ring(b, brass, [0, 0.194, 0], 0.264, 0.003);
+    ring(b, brass, [0, 0.239, 0], 0.254, 0.003);
+    for (let i = 0; i < 36; i++) {
+        const a = (i * pi) / 18;
+        b.branch(bronze, radial(a, 0.568, 0.021), radial(a, 0.593, 0.003), 0.003, 1);
+    }
     ring(b, deep, [0, 0.167, 0], 0.272, 0.012);
     ring(b, brass, [0, 0.174, 0], 0.269, 0.006);
     ring(b, bronze, [0, 0.26, 0], 0.245, 0.017);
@@ -121,6 +137,14 @@ export function helmet(b: Batch) {
         ring(b, bronze, [0, 0.252, 0], 0.232, 0.012, [0, (i * pi) / 3 + 0.19, 0], pi);
         ring(b, edge, [0, 0.252, 0], 0.242, 0.005, [0, (i * pi) / 3 + 0.19, 0], pi);
     }
+    for (const s of sides) {
+        // Riveted headband, tucked under the brim.
+        cord(b, leather, 0.013, [
+            [s * 0.186, 0.086, 0.151],
+            [s * 0.247, 0.017, 0.113],
+            [s * 0.272, -0.071, 0.083],
+        ]);
+    }
     b.pole(brass, [0, 0.49, 0], 0.042, 0.019, 0.79, 24);
     b.ellipsoid(edge, [0, 0.5, 0], [0.026, 0.009, 0.026]);
 }
@@ -160,35 +184,117 @@ export function lamp(b: Batch) {
     ring(b, '#ffce66', [0, 0.267, 0], 0.184, 0.008);
 }
 
-// Two tailored panels, fluted at the hem and slit at both front and back.
-// Trim follows the exact same cloth surface as the shell.
+// Cut both sides from the same parametric cloth. The piping and top stitching
+// share the hem's flutes even where the panels part at the back.
+function clothPoint(side: number, t: number, u: number, lift = 0): XYZ {
+    const a = (side > 0 ? 0 : pi) + 0.018 + 0.174 * t * t + u * (pi - 0.036 - 0.348 * t * t);
+    const fold =
+        0.04 * Math.cos(8 * a + 0.48 + t * 0.34) +
+        0.016 * Math.cos(13 * a + 1.1 - t * 0.3) +
+        0.008 * Math.sin(19 * a + 0.32);
+    const r = 0.195 + 0.221 * t ** 1.52 + 0.04 * Math.sin(pi * t) + fold * (0.32 + 0.68 * t) + lift;
+    const y =
+        0.886 -
+        0.489 * t +
+        t * t * (0.034 * Math.sin(6 * a + 0.54) + 0.023 * Math.cos(4 * a)) +
+        0.067 * t * Math.sin(a) ** 2;
+    return [Math.sin(a) * r, y, Math.cos(a) * r * 0.864 - 0.054 * t * t];
+}
+
 export function raincoat(b: Batch) {
     for (const s of sides) {
-        const panel = (from: number, to: number, color: string, rows: number) => {
-            const g = new T.PlaneGeometry(1, 1, 48, rows);
+        const panel = (from: number, to: number, c: string, rows: number) => {
+            const g = new T.PlaneGeometry(1, 1, 76, rows);
             const { position, uv } = g.attributes;
             for (let i = 0; i < position.count; i++) {
                 const t = from + (to - from) * (1 - uv.getY(i));
-                const a = (s > 0 ? 0 : pi) + 0.012 + 0.17 * t * t + uv.getX(i) * (pi - 0.024 - 0.34 * t * t);
-                const fold = 0.039 * Math.cos(8 * a + 0.42) + 0.019 * Math.cos(13 * a + 1.12);
-                const r = 0.198 + 0.228 * t ** 1.6 + 0.034 * Math.sin(pi * t) + fold * t;
-                const y =
-                    0.879 -
-                    0.49 * t +
-                    t * t * (0.026 * Math.sin(6 * a + 0.54) + 0.019 * Math.cos(4 * a)) +
-                    0.072 * t * Math.sin(a) ** 2;
-                position.setXYZ(i, Math.sin(a) * r, y, Math.cos(a) * r * 0.864 - 0.048 * t * t);
+                position.setXYZ(i, ...clothPoint(s, t, uv.getX(i)));
             }
             g.computeVertexNormals();
-            b.add(g, color, [0, 0, 0], [1, 1, 1]);
+            b.add(g, c, [0, 0, 0], [1, 1, 1]);
             g.dispose();
         };
-        panel(0, 0.788, yellow, 15);
-        panel(0.788, 0.808, trim, 1);
-        panel(0.808, 0.836, yellow, 1);
-        panel(0.836, 0.89, trim, 1);
-        panel(0.89, 0.98, yellow, 2);
-        panel(0.98, 1, ochre, 1);
+        panel(0, 0.777, yellow, 24);
+        panel(0.777, 0.796, trim, 2);
+        panel(0.796, 0.836, yellow, 2);
+        panel(0.836, 0.881, trim, 2);
+        panel(0.881, 0.976, yellow, 4);
+        panel(0.976, 1, ochre, 2);
+        for (const u of [0, 1]) {
+            cord(
+                b,
+                ochre,
+                0.006,
+                Array.from({ length: 20 }, (_, i) => clothPoint(s, i / 19, u, 0.001))
+            );
+            for (let i = 0; i < 12; i++) {
+                const t = 0.228 + i * 0.06;
+                b.branch(
+                    '#ffdd71',
+                    clothPoint(s, t, u ? 0.986 : 0.014, 0.004),
+                    clothPoint(s, t + 0.025, u ? 0.986 : 0.014, 0.004),
+                    0.0024,
+                    1
+                );
+            }
+        }
+        cord(
+            b,
+            '#ffdc74',
+            0.003,
+            Array.from({ length: 55 }, (_, i) => clothPoint(s, 0.956, i / 54, 0.003))
+        );
+        // Crescent pockets with folded, snap-fastened flaps.
+        const start = s > 0 ? 0.179 : 0.698;
+        const front = (u: number, t: number) => clothPoint(s, t, start + u * 0.123, 0.009);
+        for (const u of [0, 1]) cord(b, ochre, 0.004, [front(u, 0.428), front(u, 0.55), front(u, 0.653)]);
+        for (const t of [0.428, 0.489, 0.65]) {
+            cord(
+                b,
+                t === 0.489 ? ochre : '#ffcf57',
+                t === 0.489 ? 0.008 : 0.004,
+                Array.from({ length: 10 }, (_, i) => front(i / 9, t + 0.024 * Math.sin((i * pi) / 9)))
+            );
+        }
+        b.ellipsoid(bronze, front(0.5, 0.502), [0.015, 0.016, 0.014]);
+        b.ellipsoid(brass, clothPoint(s, 0.501, start + 0.0615, 0.021), [0.01, 0.011, 0.009]);
+    }
+}
+
+function collar(b: Batch) {
+    // Bias-cut overlapping collar, with a dark interior and a rolled, raised edge.
+    const point = (a: number, v: number): XYZ => {
+        const drop = 0.049 * Math.pow(Math.max(0, Math.cos(a)), 5);
+        const r = 0.219 + 0.043 * Math.sin(pi * v) + 0.014 * Math.cos(a * 4 + v * 2.1);
+        return [Math.sin(a) * r, 0.817 + v * 0.108 - drop + 0.011 * Math.sin(3 * a + v), Math.cos(a) * r];
+    };
+    const g = new T.PlaneGeometry(1, 1, 72, 9);
+    const { position, uv } = g.attributes;
+    for (let i = 0; i < position.count; i++) position.setXYZ(i, ...point(uv.getX(i) * 2 * pi, uv.getY(i)));
+    g.computeVertexNormals();
+    b.add(g, '#ee8b0d', [0, 0, 0], [1, 1, 1]);
+    g.dispose();
+    for (const v of [0, 0.14, 0.87, 1])
+        cord(
+            b,
+            v === 0 ? ochre : v === 0.87 ? '#ffdd76' : yellow,
+            v === 1 ? 0.017 : 0.006,
+            Array.from({ length: 50 }, (_, i) => point((i * 2 * pi) / 49, v))
+        );
+    for (const s of sides) {
+        cord(b, ochre, 0.016, [
+            [s * 0.23, 0.903, -0.017],
+            [s * 0.206, 0.88, 0.141],
+            [s * 0.128, 0.835, 0.228],
+            [s * 0.043, 0.803, 0.25],
+        ]);
+        cord(b, '#ffc134', 0.011, [
+            [s * 0.229, 0.912, -0.017],
+            [s * 0.219, 0.891, 0.141],
+            [s * 0.135, 0.847, 0.23],
+            [s * 0.043, 0.814, 0.248],
+        ]);
+        b.ellipsoid(brass, [s * 0.046, 0.836, 0.262], [0.024, 0.024, 0.016]);
     }
 }
 
@@ -197,23 +303,41 @@ export function torso(b: Batch) {
     for (const y of [0.454, 0.51, 0.566]) b.pole(metal, [0, y, 0], 0.174, 0.036, 1, 32);
     b.pole(leather, [0, 0.88, 0], 0.143, 0.217, 0.9, 28);
     // Collar folds, leather tab and hanging ring.
-    b.add(sphere, ochre, [0, 0.819, 0], [0.254, 0.076, 0.244], [0, 0, 0.1]);
-    b.add(sphere, yellow, [0, 0.861, 0], [0.264, 0.081, 0.249], [0, 0, -0.1]);
-    for (const s of sides) {
-        fillet(b, '#f29a15', [s * 0.113, 0.868, 0.175], [0.211, 0.114, 0.094], 0.032, [
-            -0.25,
-            s * 0.55,
-            -s * 0.21,
-        ]);
-        b.ellipsoid(brass, [s * 0.046, 0.85, 0.26], [0.027, 0.027, 0.016]);
-    }
+    collar(b);
     fillet(b, leather, [0, 0.847, 0.248], [0.12, 0.05, 0.042], 0.017);
     ring(b, bronze, [0, 0.757, 0.255], 0.058, 0.015, [0, 0, 0]);
     ring(b, edge, [0, 0.758, 0.264], 0.058, 0.006, [0, 0, 0]);
     fillet(b, brass, [0, 0.809, 0.272], [0.045, 0.079, 0.028], 0.012);
+    b.add(disc, teal, [0, 0.755, 0.254], [0.043, 0.016, 0.043], [pi / 2, 0, 0]);
+    b.box(edge, [0, 0.753, 0.265], [0.031, 0.031, 0.009], [0, 0, pi / 4]);
     // Horizontal expedition canister with two leather straps and buckles.
     b.add(disc, deep, [0, 0.706, -0.301], [0.122, 0.533, 0.122], [0, 0, pi / 2]);
     for (const s of sides) {
+        ring(b, bronze, [s * 0.281, 0.706, -0.301], 0.111, 0.006, [0, pi / 2, 0]);
+        for (let i = 0; i < 8; i++) {
+            const a = (i * pi) / 4;
+            b.ellipsoid(
+                brass,
+                [s * 0.291, 0.706 + 0.091 * Math.sin(a), -0.301 + 0.091 * Math.cos(a)],
+                [0.005, 0.008, 0.008]
+            );
+        }
+        for (const v of [-1, 1]) {
+            for (let i = 0; i < 7; i++) {
+                const a = i * 0.33 - 1.02;
+                b.branch(
+                    '#e6ad67',
+                    [s * 0.176 + v * 0.02, 0.706 + 0.131 * Math.sin(a), -0.301 - 0.131 * Math.cos(a)],
+                    [
+                        s * 0.176 + v * 0.02,
+                        0.706 + 0.131 * Math.sin(a + 0.13),
+                        -0.301 - 0.131 * Math.cos(a + 0.13),
+                    ],
+                    0.0026,
+                    1
+                );
+            }
+        }
         for (const [x, r, w, c] of [
             [0.255, 0.131, 0.031, bronze],
             [0.272, 0.128, 0.016, brass],
@@ -257,10 +381,24 @@ export function arm(b: Batch, s: number) {
     b.pole(trim, [0, -0.184, 0], 0.13, 0.019, 0.968, 32);
     b.pole(trim, [0, -0.164, 0], 0.126, 0.008, 0.986, 32);
     b.pole(ochre, [0, -0.229, 0], 0.14, 0.012, 0.988, 32);
+    ring(b, ochre, [0, -0.07, 0], 0.105, 0.004);
+    ring(b, '#ffc858', [0, -0.212, 0], 0.137, 0.003);
+    for (const k of sides) {
+        cord(b, ochre, 0.004, [
+            [s * 0.086, -0.01, k * 0.012],
+            [s * 0.104, -0.086, k * 0.012],
+            [s * 0.134, -0.213, k * 0.012],
+        ]);
+    }
+    b.add(disc, leather, [s * 0.112, -0.109, 0], [0.042, 0.016, 0.042], [0, 0, pi / 2]);
+    b.add(disc, teal, [s * 0.12, -0.109, 0], [0.034, 0.009, 0.034], [0, 0, pi / 2]);
+    b.box(edge, [s * 0.129, -0.109, 0], [0.009, 0.029, 0.029], [pi / 4, 0, 0]);
     b.pole(ink, [0, -0.25, 0], 0.073, 0.075, 1, 24);
     b.pole(bronze, [0, -0.281, 0], 0.071, 0.034, 1, 24);
     b.pole(brass, [0, -0.294, 0], 0.074, 0.014, 1, 24);
     b.add(sphere, metal, [0, -0.352, 0.006], [0.064, 0.074, 0.073]);
+    fillet(b, deep, [0.044 * s, -0.348, 0.011], [0.052, 0.073, 0.117], 0.024);
+    for (const z of [-0.025, 0.041]) b.ellipsoid(brass, [s * 0.069, -0.346, z], [0.007, 0.01, 0.01]);
     for (let k = -1; k <= 1; k++) {
         const z = k * 0.041 + 0.008;
         b.ellipsoid(ink, [s * 0.012, -0.399, z], [0.028, 0.047, 0.021]);
@@ -284,6 +422,30 @@ export function shoe(b: Batch, s: number) {
     fillet(b, brass, [0, -0.087, 0.041], [0.241, 0.04, 0.323], 0.019);
     fillet(b, teal, [0, -0.033, 0.04], [0.232, 0.165, 0.314], 0.074);
     b.add(sphere, teal, [0, -0.023, 0.098], [0.116, 0.089, 0.105], [0, s * 0.106, 0]);
+    // Reinforced toes, ankle strap, and a raised heel loop.
+    cord(b, bronze, 0.007, [
+        [-0.11, -0.062, 0.135],
+        [-0.083, -0.047, 0.178],
+        [0, -0.036, 0.203],
+        [0.083, -0.047, 0.178],
+        [0.11, -0.062, 0.135],
+    ]);
+    for (const k of sides) {
+        for (let j = 0; j < 4; j++) {
+            b.ellipsoid('#ffcf79', [k * 0.118, -0.081, 0.126 - 0.054 * j], [0.006, 0.004, 0.009]);
+        }
+        cord(b, leather, 0.012, [
+            [k * 0.11, 0.044, -0.048],
+            [k * 0.083, 0.064, 0.076],
+            [k * 0.064, 0.052, 0.124],
+        ]);
+    }
+    cord(b, leather, 0.013, [
+        [0, 0.036, -0.115],
+        [0, 0.139, -0.169],
+        [0, 0.142, -0.114],
+        [0, 0.092, -0.115],
+    ]);
     b.pole(deep, [0, 0.051, -0.021], 0.109, 0.113, 1.067, 28);
     b.pole(teal, [0, 0.076, -0.021], 0.117, 0.066, 1.08, 28);
     ring(b, brass, [0, 0.11, -0.021], 0.118, 0.005);
