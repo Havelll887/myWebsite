@@ -127,7 +127,7 @@ function Fascia({ label }: { label: string }) {
 
 function spar() {
     const b = new Batch();
-    b.pole('#784429', [0, 1.69, 0], 0.06, 2.33, 0.78, 16);
+    b.pole('#784429', [0, 1.38, 0], 0.06, 2.95, 0.78, 16);
     for (const y of [0.59, 1.81, 2.55, 2.71]) {
         b.pole('#344354', [0, y, 0], 0.076, 0.11);
         b.pole('#ebaa51', [0, y + 0.045, 0], 0.078, 0.022);
@@ -171,7 +171,7 @@ function Pennant({ label }: { label: string }) {
     }, [flag]);
     useEffect(() => () => reverse.dispose(), [reverse]);
     return (
-        <group position={[-15.58, pier.deck, pier.z + 1.21]} rotation-y={1.43}>
+        <group position={[-15.58, pier.deck + 0.62, pier.z - 1.21]} rotation-y={0.82}>
             <mesh geometry={pole} castShadow userData={dockHit}>
                 <meshLambertMaterial vertexColors />
             </mesh>
