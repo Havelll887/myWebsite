@@ -1,35 +1,25 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, useRoutes } from 'react-router-dom';
 import { RouteObject } from "./interface";
 
-// import MyLayout from "@/components/myLayout/index"
-// import Home from "@/views/home/index"
-import { IndexPage } from '@/views/indexPage';
+// BackCanvas preloads the moon at module evaluation. Keep that code out of the bay.
+const Classic = lazy(() => import('@/views/indexPage').then(({IndexPage}) => ({default: IndexPage})));
+const Bay = lazy(() => import('@/views/bay'));
 
 export const routerArray: RouteObject[] = [];
 
 export const rootRouter: RouteObject[] = [
-    {
-        path: "/",
-        element: <IndexPage />,
-        // element: <MyLayout />,
-        // children: [
-        //     {
-        //         path: "/",
-        //         element: <Home />,
-        //         meta: {
-        //             title: "首页",
-        //         },
-        //     }
-        // ]
-    },
+    { path: '/', element: <Classic /> },
+    { path: '/classic', element: <Classic /> },
+    { path: '/bay', element: <Bay /> },
     {
         path: "*",
-        element: <Navigate to="/404" />
+        element: <Navigate to="/" replace />
     }
 ]
 const Router = () => {
     const routes = useRoutes(rootRouter);
-    return routes;
+    return <Suspense fallback={<div role="status">加载中…</div>}>{routes}</Suspense>;
 };
 
 

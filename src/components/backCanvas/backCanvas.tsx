@@ -85,8 +85,8 @@ const CameraChange = (props: any) => {
     let cameraView = cameraViewList[activeValue]
     let orbPos = targetPosList[activeValue]
 
-    changeView()
-    function changeView() {
+    useEffect(() => {
+        const controller = controls.current;
 
         let tween: any
         let tweens: any
@@ -109,9 +109,9 @@ const CameraChange = (props: any) => {
                 camera.updateProjectionMatrix()
             })
             .start()
-        if (controls.current && controls.current.target) {
-            controls.enabled = false
-            tweens = new TWEEN.Tween(controls.current.target)
+        if (controller?.target) {
+            controller.enabled = false
+            tweens = new TWEEN.Tween(controller.target)
                 .to(
                     {
                         x: orbPos[0],
@@ -122,24 +122,30 @@ const CameraChange = (props: any) => {
                 )
                 .easing(TWEEN.Easing.Cubic.Out)
                 .onComplete(function () {
-                    controls.current.target.copy({
+                    controller.target.copy({
                         x: orbPos[0],
                         y: orbPos[1],
                         z: orbPos[2],
                     },);
-                    controls.enabled = true;
+                    controller.enabled = true;
                 })
                 .start()
 
         }
 
-        function animate(time = 10) {
-            tween?.update(time)
-            tweens?.update(time)
-            requestAnimationFrame(animate)
+        let frame = requestAnimationFrame(animate);
+        function animate(time: number) {
+            const moving = tween.update(time);
+            const targeting = tweens?.update(time);
+            if (moving || targeting) frame = requestAnimationFrame(animate);
         }
-        requestAnimationFrame(animate);
-    }
+        return () => {
+            cancelAnimationFrame(frame);
+            tween.stop();
+            tweens?.stop();
+            if (controller) controller.enabled = true;
+        };
+    }, [activeValue, camera, cameraView, controls, orbPos]);
 
 
     return (<></>);
@@ -202,4 +208,4 @@ const BackCanvasItem = (props: any) => {
     )
 }
 
-export const BackCanvas = React.memo(BackCanvasItem); 
+export const BackCanvas = React.memo(BackCanvasItem);
