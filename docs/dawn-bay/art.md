@@ -32,5 +32,13 @@ Art direction: match these references with exquisite high-budget hand-painted Ja
 [可编辑场景](../../assets/blender/bay_props.blend) · [生成脚本](../../assets/blender/bay_props.py) · [网页模型](../../public/models/bay-props.glb)
 
 - 使用 Blender 4.2 构建，单位为米。铭牌沿用站点 AY 字标，海蓝搪瓷信箱有黄铜搭边和信封封蜡，码头档案箱放入路线图、图纸和卷轴。场景中保留独立构件和倒角修改器。
-- 导出时将三组道具分别合并为 Nameplate、Postbox、Archive，统一原点、烘焙顶点色。GLB 共 585,100 字节。网页按 [位置表](../../src/experience/world/fixtures.ts) 放置。物件与对应的菱形标记共享交互。
+- 导出时将三组道具分别合并为 Nameplate、Postbox、Archive，统一原点、烘焙顶点色。GLB 共 585,100 字节。网页按 [位置表](../../src/experience/world/fixtures.ts) 放置。本轮沿用 Postbox 和 Archive。文件内的旧 Nameplate 保留为历史资产，运行时改用木匾。
 - 如需从脚本重新生成，在项目根目录另起后台进程运行 `blender --background --factory-startup --python-exit-code 1 --python assets/blender/bay_props.py`。脚本会重建并覆盖上述两个资产，先另存手工改动。不要将此脚本直接在已有工程的前台窗口中运行。
+
+## P4 探险机器人与场景字样
+
+[Ray 正面](./reviews/explorer/ray.jpg) · [背面奔跑](./reviews/explorer/run.jpg) · [工作室](./reviews/explorer/studio.jpg) · [码头](./reviews/explorer/dock.jpg)
+
+- 造型依据用户提供的三列正背面对照和场景背影图，均采用左列 A。用 [Three.js 几何](../../src/experience/player/explorer.ts) 构建宽檐、黄铜包边和铆钉、半球灯罩与三道弧肋、双片雨披、金属领环、机械手指、厚靴和带皮扣的横筒包。头部、肩、腿、靴分别按关节合批。铜绿漆磨损取样使用关节局部坐标。透光灯罩与眼灯用着色器模拟。
+- [动作](../../src/experience/player/model.ts) 由实走距离驱动。两条[红金飘带](../../src/experience/player/streamers.ts) 分别从圆筒包两端引出，长度约 1.11 和 1.26 米。每条沿长度分 32 段，用阻尼弹簧传递抬升和回落，转向时带尾保留上一段航向。按地形高度和工作室墙体轮廓限制带尾。细枝、草叶和缆绳暂未做逐三角形布料碰撞。
+- [入口实物](../../src/experience/world/BayFixtures.tsx) 共享日出纹。工作室使用沿横梁展开的木匾，码头使用红边米色双面燕尾旗。两面分别映射字样以保证背面正读。中文优先楷体，缺字时回退到宋体或系统衬线字体。英文优先 Georgia。字样由本地 Canvas 生成，跟随场景透视与深度，不随镜头旋转。
