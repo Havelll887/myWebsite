@@ -25,10 +25,10 @@ test('manual input cancels navigation, water and walls stop the car', () => {
     expect(car.speed).toBe(0);
     car.reset();
     car.x = 12.8;
-    car.z = -9;
+    car.z = -12;
     car.keys.add('KeyW');
     for (let i = 0; i < 180; i++) car.step(1 / 60);
-    expect(car.z).toBeGreaterThan(-13.4);
+    expect(car.z).toBeGreaterThan(-15.6);
     expect(car.speed).toBe(0);
     car.keys.clear();
     car.keys.add('KeyS');

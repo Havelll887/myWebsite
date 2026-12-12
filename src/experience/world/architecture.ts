@@ -1,4 +1,5 @@
-import { Batch } from './batch';
+import { Batch, XYZ } from './batch';
+import { furnish } from './furnish';
 import { ground, pier, randomSource, studio, tower, workshop } from './land';
 
 const timber = '#6e3d28',
@@ -40,13 +41,32 @@ function roof(
         }
         if (detail) {
             b.box(timber, [x + (k * w) / 2, y - 0.15, z], [0.15, 0.26, d]);
-            for (let i = 0; i < 22; i++)
+            for (let row = 0; row < 21; row++) {
+                const inset = (row + 0.5) / 21;
+                const px = x + k * (w / 2) * (1 - inset),
+                    py = y + rise * inset;
                 b.box(
-                    '#38546b',
-                    [x + (k * w) / 4, y + rise / 2 + 0.106, z + d * (i / 22 - 0.5)],
-                    [len, 0.063, 0.055],
+                    row % 2 ? '#375577' : '#324960',
+                    [px, py + 0.11, z],
+                    [len / 21 + 0.013, 0.085, d + 0.056],
+                    [0, 0, -k * (angle - 0.091)]
+                );
+                b.box('#1f334d', [px, py + 0.052, z], [len / 21 + 0.018, 0.061, d + 0.07], rotation);
+            }
+            for (let i = 0; i < 16; i++) {
+                b.box(
+                    '#643c2c',
+                    [x + (k * w) / 4, y + rise / 2 - 0.198, z + d * ((i + 0.5) / 16 - 0.5)],
+                    [len, 0.21, 0.13],
                     rotation
                 );
+                b.box(
+                    '#bd7240',
+                    [x + (k * w) / 2, y - 0.216, z + d * ((i + 0.5) / 16 - 0.5)],
+                    [0.09, 0.158, 0.13],
+                    rotation
+                );
+            }
         }
     }
     b.box('#35485a', [x, y + rise + 0.058, z], [0.23, 0.18, d + 0.35]);
@@ -66,7 +86,7 @@ export function cabin() {
             [10.41, 0.055, 0.181]
         );
     for (let i = 0; i < 3; i++) b.box(cedar, [x, y + 0.05 + i * 0.11, z + 5.9 - i * 0.24], [2.8, 0.12, 0.28]);
-    b.box('#73432e', [x, y + 1.91, z], [10, 3.18, 6.8]);
+    furnish(b);
     for (const k of [-1, 1]) {
         for (let i = 0; i < 12; i++)
             b.box(i % 2 ? '#94522d' : '#874728', [x + k * 5, y + 0.48 + i * 0.258, z], [0.1, 0.249, 6.87]);
@@ -79,6 +99,29 @@ export function cabin() {
         }
         for (let j = 0; j < 5; j++) {
             const px = x - 4 + j * 2;
+            if (k > 0) {
+                const mz = z + 3.46;
+                b.box(iron, [px, y + 1.88, mz], [0.062, 2.91, 0.092]);
+                for (const level of [0.44, 2.81, 3.215]) {
+                    b.box('#384053', [px, y + level, mz], [1.92, 0.08, 0.09]);
+                    b.box('#dc955a', [px, y + level + 0.042, mz + 0.05], [1.92, 0.017, 0.028]);
+                }
+                if (j === 2) {
+                    for (const s of [-1, 1]) {
+                        b.pole('#d6954c', [px + s * 0.125, y + 1.54, mz + 0.12], 0.031, 0.39);
+                        for (const dy of [-0.15, 0.15])
+                            b.box(iron, [px + s * 0.125, y + 1.54 + dy, mz + 0.067], [0.052, 0.04, 0.132]);
+                    }
+                } else {
+                    b.box(cedar, [px, y + 0.699, mz], [1.95, 0.59, 0.13]);
+                    b.box(trim, [px, y + 0.999, mz], [1.94, 0.065, 0.18]);
+                    for (const s of [-1, 1]) {
+                        b.box(timber, [px + s * 0.466, y + 0.716, mz + 0.067], [0.816, 0.402, 0.046]);
+                        b.box(cedar, [px + s * 0.466, y + 0.716, mz + 0.082], [0.765, 0.35, 0.054]);
+                    }
+                }
+                continue;
+            }
             b.box('#402c27', [px, y + 1.9, z + k * 3.42], [1.84, 2.94, 0.06]);
             for (let i = 0; i < 2; i++) {
                 b.box(
@@ -95,10 +138,13 @@ export function cabin() {
         b.box(cedar, [x, y + 3.42, z + k * 3.515], [10.2, 0.26, 0.21]);
         for (let j = 0; j < 32; j++) {
             const dx = j * 0.3125 - 4.84,
-                h = 2.51 * (1 - Math.abs(dx) / 5.3);
+                h = 2.71 * (1 - Math.abs(dx) / 5.65);
             b.box(j % 2 ? '#93502d' : '#a76032', [x + dx, y + 3.5 + h * 0.5, z + k * 3.38], [0.314, h, 0.12]);
         }
-        b.box('#ffd57c', [x, y + 4.15, z + k * 3.48], [2.15, 0.95, 0.1]);
+        b.box('#ffe899', [x, y + 4.15, z + k * 3.48], [2.15, 0.95, 0.1]);
+        for (let j = -3; j <= 3; j++)
+            b.box('#72442c', [x + j * 0.272, y + 4.15, z + k * 3.535], [0.04, 1, 0.07]);
+        b.box(timber, [x, y + 4.14, z + k * 3.54], [2.16, 0.05, 0.09]);
         for (let j = -1; j <= 1; j++)
             b.box(timber, [x + j * 1.07, y + 4.16, z + k * 3.59], [0.105, 1.13, 0.1]);
         b.box(timber, [x, y + 4.67, z + k * 3.56], [2.3, 0.12, 0.1]);
@@ -114,23 +160,71 @@ export function cabin() {
         b.box(cedar, [x + k * 3.3, y + 1.2, z + 5.18], [3.48, 0.1, 0.12]);
         for (let j = 0; j < 7; j++)
             b.box(timber, [x + k * (1.65 + j * 0.55), y + 0.74, z + 5.18], [0.098, 0.88, 0.098]);
-        b.box('#915135', [x + k * 2.1, y + 0.56, z + 4.64], [0.65, 0.49, 0.58]);
-        b.ellipsoid('#719044', [x + k * 2.1, y + 0.89, z + 4.64], [0.44, 0.33, 0.44]);
+        b.box('#e29b51', [x + k * 3.3, y + 1.261, z + 5.18], [3.5, 0.037, 0.16]);
+        for (const h of [0.52, 2.73, 3.29]) {
+            b.box(iron, [x + k * 4.88, y + h, z + 4.78], [0.27, 0.11, 0.27]);
+            b.ellipsoid(trim, [x + k * 4.88, y + h, z + 4.925], [0.029, 0.029, 0.021]);
+        }
+        b.beam(cedar, [x + k * 4.88, y + 2.7, z + 4.78], [x + k * 3.96, y + 3.55, z + 4.78], 0.136);
     }
     b.box(timber, [x, y + 3.61, z + 4.78], [10.72, 0.27, 0.21]);
+    b.box(trim, [x, y + 3.713, z + 4.897], [10.69, 0.029, 0.032]);
+    // Brass fasteners picked out along the timber truss.
+    for (let i = -4; i <= 4; i++) {
+        b.box(iron, [x + i * 1.19, y + 3.59, z + 4.902], [0.119, 0.165, 0.02]);
+        b.ellipsoid(trim, [x + i * 1.19, y + 3.59, z + 4.932], [0.034, 0.034, 0.028]);
+    }
+    for (const s of [-1, 1]) {
+        const end = x + s * 4.84;
+        rope(b, [x, y + 3.49, z + 4.72], [end, y + 3.49, z + 4.72], 0.324, 0.012);
+        for (let j = 1; j < 10; j++) {
+            const u = j * 0.1;
+            const bx = x + s * 4.84 * u,
+                by = y + 3.49 - 1.296 * u * (1 - u);
+            b.pole(iron, [bx, by - 0.046, z + 4.72], 0.023, 0.086);
+            b.ellipsoid('#ffefad', [bx, by - 0.11, z + 4.72], [0.048, 0.057, 0.048]);
+        }
+    }
     b.box(timber, [x, y + 4.74, z + 4.78], [0.2, 2.48, 0.22]);
     for (const k of [-1, 1])
         b.beam(cedar, [x + k * 0.65, y + 3.66, z + 4.8], [x + k * 2.51, y + 4.92, z + 4.8], 0.14);
     roof(b, x, y + 3.47, z + 0.51, 11.44, 9.35, 2.72, tile, true);
     b.box('#77655d', [x + 3.3, y + 5, z - 1.8], [0.93, 3.75, 0.87]);
     b.box(iron, [x + 3.3, y + 6.94, z - 1.8], [1.15, 0.2, 1.12]);
+    for (let row = 0; row < 11; row++) {
+        const cy = y + 4.96 + 0.179 * row;
+        for (const side of [-1, 1]) {
+            for (let j = 0; j < 3; j++) {
+                const color = ['#947568', '#c68b6c', '#b07a60', '#d69c74'][(row + j * 3) % 4];
+                b.box(color, [x + 3.3 + (j - 1) * 0.32, cy, z - 1.8 + side * 0.435], [0.305, 0.161, 0.048]);
+                b.box(color, [x + 3.3 + side * 0.47, cy, z - 1.8 + (j - 1) * 0.287], [0.048, 0.161, 0.27]);
+            }
+        }
+    }
+    for (const s of [-1, 1]) b.pole(iron, [x + 3.3 + s * 0.245, y + 7.23, z - 1.8], 0.164, 0.41);
     return b.geometry();
 }
+function rope(b: Batch, a: XYZ, c: XYZ, sag: number, thickness = 0.026) {
+    let prev = a;
+    for (let i = 1; i <= 12; i++) {
+        const u = i / 12;
+        const next: XYZ = [
+            a[0] + (c[0] - a[0]) * u,
+            a[1] + (c[1] - a[1]) * u - 4 * sag * u * (1 - u),
+            a[2] + (c[2] - a[2]) * u,
+        ];
+        b.branch('#d7af71', prev, next, thickness, 1);
+        prev = next;
+    }
+}
+
 export function dock() {
     const b = new Batch(),
         z = pier.z;
     const r = randomSource(99);
     for (let i = 0; i < 42; i++) {
+        for (const side of [-1, 1])
+            b.pole('#51413d', [-6.55 - i * 0.274, pier.deck, z + side * 0.975], 0.022, 0.01);
         b.box(
             ['#b17648', '#c69261', '#a76e45'][Math.floor(r() * 3)],
             [-6.55 - i * 0.274, pier.deck - 0.071, z],
@@ -141,11 +235,24 @@ export function dock() {
         b.box(timber, [-12.12, 0.49, z + side * 0.89], [11.51, 0.2, 0.21]);
         for (let j = 0; j < 6; j++) {
             const x = -7.1 - j * 2.12;
+            const pz = z + side * 1.21;
+            if (j !== 5) rope(b, [x, 1.19, pz], [x - 2.12, 1.19, pz], 0.235, 0.019);
+            for (let n = 0; n < 3; n++)
+                b.pole(n % 2 ? '#b28249' : '#eac787', [x, 1.09 + n * 0.036, pz], 0.127, 0.029);
+            b.pole(iron, [x, 0.89, pz], 0.121, 0.068);
             b.pole(timber, [x, 0.04, z + side * 1.21], 0.112, 2.47);
             b.pole('#d8b781', [x, 1.19, z + side * 1.21], 0.125, 0.1);
             b.pole('#c2965e', [x, 1.275, z + side * 1.21], 0.113, 0.025);
+            if (j === 0 || j === 5) {
+                b.pole(iron, [x, 1.32, pz], 0.125, 0.067);
+                b.pole('#fff7be', [x, 1.471, pz], 0.083, 0.245);
+                for (const dx of [-1, 1]) b.pole(iron, [x + dx * 0.087, 1.474, pz], 0.012, 0.246);
+                b.pole(iron, [x, 1.623, pz], 0.147, 0.11, 0.34);
+                b.pole(trim, [x, 1.692, pz], 0.031, 0.043);
+            }
         }
     }
+    rope(b, [-17.7, 1.16, z + 1.21], [-16.91, 0.69, z + 2.21], 0.26, 0.021);
     return b.geometry();
 }
 export function boat() {
@@ -158,7 +265,7 @@ export function boat() {
         for (let i = -10; i < 10; i++) {
             for (let j = 0; j < 5; j++) {
                 b.beam(
-                    j === 4 ? '#fac587' : j === 0 ? '#155263' : cedar,
+                    ['#155263', '#287776', '#9d542d', '#bd7140', '#fac587'][j],
                     profile(i, k, j * 0.126),
                     profile(i + 1, k, j * 0.126),
                     0.136,
@@ -167,7 +274,20 @@ export function boat() {
             }
         }
     b.box(timber, [0, 0.07, 0], [3.17, 0.12, 0.9]);
-    for (const dx of [-0.91, 0, 1.01]) b.box('#daa253', [dx, 0.34, 0], [0.34, 0.08, 1.26]);
+    for (let i = -3; i <= 3; i++)
+        b.box(i % 2 ? cedar : '#955732', [0, 0.125, i * 0.136], [2.64, 0.063, 0.123]);
+    for (const dx of [-0.91, 0, 1.01]) {
+        b.box('#daa253', [dx, 0.34, 0], [0.34, 0.08, 1.26]);
+        for (const s of [-1, 1]) {
+            b.box('#79412a', [dx, 0.233, 0.51 * s], [0.21, 0.22, 0.144]);
+            b.pole(iron, [dx, 0.38, 0.51 * s], 0.02, 0.011);
+        }
+    }
+    for (const s of [-1, 1]) {
+        b.branch('#d8a25e', [-1.25, 0.423, 0.12 * s], [0.83, 0.44, 0.29 * s], 0.036, 1);
+        b.box('#df9c58', [1.076, 0.442, 0.31 * s], [0.55, 0.054, 0.14], [0, -s * 0.08, 0]);
+        b.branch('#69402b', [-1.25, 0.423, 0.12 * s], [-1.01, 0.425, 0.14 * s], 0.044, 1);
+    }
     return b.geometry();
 }
 export function landmarks() {
@@ -177,12 +297,28 @@ export function landmarks() {
     b.pole('#80746a', [x, y + 0.3, z], 1.93, 0.64);
     b.pole('#fff4d8', [x, y + 4.4, z], 1.56, 8, 0.61, 24);
     b.pole('#a33423', [x, y + 7.8, z], 1.06, 0.68, 0.96, 24);
+    b.pole('#b64629', [x, y + 6.79, z], 1.162, 1.09, 0.936, 24);
+    b.pole('#923326', [x, y + 8.09, z], 1.35, 0.53, 1.13, 24);
+    for (let j = 0; j < 20; j++) {
+        const a = (Math.PI * j) / 10;
+        const p: XYZ = [x + 1.425 * Math.sin(a), y + 8.92, z + 1.425 * Math.cos(a)];
+        b.pole(iron, p, 0.024, 0.74);
+        for (const top of [8.87, 9.284]) {
+            b.beam(
+                iron,
+                [p[0], y + top, p[2]],
+                [x + 1.425 * Math.sin(a + Math.PI / 10), y + top, z + 1.425 * Math.cos(a + Math.PI / 10)],
+                0.042
+            );
+        }
+    }
     b.pole(iron, [x, y + 8.44, z], 1.51, 0.32);
-    b.pole('#ffe4a5', [x, y + 9.24, z], 0.83, 1.53);
+    b.pole('#fff1a5', [x, y + 9.24, z], 0.83, 1.53);
     for (let i = 0; i < 10; i++)
         b.pole(iron, [x + 0.86 * Math.sin(i * 0.628), y + 9.25, z + 0.86 * Math.cos(i * 0.628)], 0.055, 1.48);
     b.pole('#b43c26', [x, y + 10.55, z], 1.3, 1.2, 0.12);
     b.pole(iron, [x, y + 11.31, z], 0.06, 1.26);
+    b.ellipsoid(trim, [x, y + 11.98, z], [0.116, 0.116, 0.116]);
     b.box(timber, [x, y + 1.42, z + 1.5], [1, 1.93, 0.23]);
     for (let j = 0; j < 3; j++) b.box(iron, [x, y + 3.35 + j * 1.42, z + 1.34 - j * 0.1], [0.34, 0.63, 0.16]);
     const s = workshop;

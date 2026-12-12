@@ -11,6 +11,7 @@ import {
     Euler,
     SphereGeometry,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const box = new BoxGeometry();
 const ball = new SphereGeometry(1, 10, 7);
@@ -47,13 +48,29 @@ export class Batch {
     box(c: string, center: XYZ, size: XYZ, rotation?: XYZ) {
         this.add(box, c, center, size, rotation);
     }
+    cushion(c: string, center: XYZ, size: XYZ, rotation?: XYZ) {
+        const geo = new RoundedBoxGeometry(...size, 3, 0.085);
+        this.add(geo, c, center, [1, 1, 1], rotation);
+        geo.dispose();
+    }
     ellipsoid(c: string, center: XYZ, size: XYZ, rotation?: XYZ) {
         this.add(ball, c, center, size, rotation);
     }
     pole(c: string, center: XYZ, rad: number, height: number, top = 1, sides = 12) {
+        const cylinder = this.cylinder(top, sides);
+        this.add(cylinder, c, center, [rad, height, rad]);
+    }
+    private cylinder(top: number, sides: number) {
         const key = top + '/' + sides;
         if (!cylinders.has(key)) cylinders.set(key, new CylinderGeometry(top, 1, 1, sides));
-        this.add(cylinders.get(key)!, c, center, [rad, height, rad]);
+        return cylinders.get(key)!;
+    }
+    branch(c: string, a: XYZ, b: XYZ, r: number, taper = 0.72) {
+        const v = new Vector3(...a),
+            w = new Vector3(...b);
+        const length = v.distanceTo(w),
+            q = new Quaternion().setFromUnitVectors(up, w.clone().sub(v).normalize());
+        this.add(this.cylinder(taper, 9), c, v.lerp(w, 0.5).toArray() as XYZ, [r, length + 0.32 * r, r], q);
     }
     beam(c: string, a: XYZ, b: XYZ, width: number, depth = width) {
         const v = new Vector3(...a),

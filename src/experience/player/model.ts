@@ -390,6 +390,7 @@ export function buildRay() {
         buckets.forEach((parts, material) => {
             const merged = mergeGeometries(parts);
             const mesh = new T.Mesh(merged, material);
+            mesh.castShadow = !material.transparent;
             group.add(mesh);
             parts.forEach((part) => part.dispose());
         });

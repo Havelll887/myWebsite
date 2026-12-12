@@ -1,7 +1,11 @@
-import { useEffect, useMemo } from 'react';
-import { BufferGeometry } from 'three';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { BufferGeometry, Mesh } from 'three';
 import { boat, cabin, cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
+import { Ocean } from './Ocean';
+import { trailShader } from './Ground';
+import { timberShader, Windows } from './Workshop';
 
 export function useGeometry(build: () => BufferGeometry) {
     const geometry = useMemo(build, [build]);
@@ -10,6 +14,14 @@ export function useGeometry(build: () => BufferGeometry) {
 }
 
 export function Coast() {
+    const skiff = useRef<Mesh>(null);
+    useFrame(({ clock }) => {
+        if (!skiff.current) return;
+        const t = clock.elapsedTime;
+        skiff.current.position.y = 0.037 * Math.sin(t * 1.3);
+        skiff.current.rotation.x = 0.026 * Math.sin(1.25 * t + 0.31);
+        skiff.current.rotation.z = 0.012 * Math.sin(0.94 * t);
+    });
     const ground = useGeometry(terrain),
         studio = useGeometry(cabin);
     const pier = useGeometry(dock),
@@ -19,15 +31,16 @@ export function Coast() {
     return (
         <>
             <mesh geometry={ground} receiveShadow>
-                <meshLambertMaterial vertexColors />
+                <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
             <mesh geometry={studio} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors />
+                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
+            <Windows />
             <mesh geometry={pier} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors />
+                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
-            <mesh geometry={hull} position={[-15, 0, -13.4]} rotation-y={-0.22} castShadow>
+            <mesh ref={skiff} geometry={hull} position={[-15, 0, -13.4]} rotation-y={-0.22} castShadow>
                 <meshLambertMaterial vertexColors />
             </mesh>
             <mesh geometry={buildings} castShadow receiveShadow>
@@ -44,10 +57,7 @@ export function Coast() {
                     <meshLambertMaterial vertexColors />
                 </mesh>
             ))}
-            <mesh rotation-x={-Math.PI / 2}>
-                <planeGeometry args={[550, 550]} />
-                <meshBasicMaterial color="#29abc3" />
-            </mesh>
+            <Ocean />
         </>
     );
 }

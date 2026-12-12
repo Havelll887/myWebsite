@@ -1,0 +1,335 @@
+import { useFrame, useLoader } from '@react-three/fiber';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { useEffect, useMemo } from 'react';
+import {
+    DoubleSide,
+    Float32BufferAttribute,
+    IcosahedronGeometry,
+    InstancedBufferAttribute,
+    InstancedBufferGeometry,
+    SRGBColorSpace,
+    TextureLoader,
+} from 'three';
+import { Batch, XYZ } from './batch';
+import { cover, ground, randomSource, roadDistance, shore, stones, trees, walls, intersects } from './land';
+import { stoneShader, barkShader } from './Ground';
+
+function outcrop() {
+    const shape = new IcosahedronGeometry(1, 3);
+    const v = shape.attributes.position;
+    for (let i = 0; i < v.count; i++) {
+        const x = v.getX(i),
+            y = v.getY(i),
+            z = v.getZ(i);
+        const f =
+            1 +
+            0.106 * Math.sin(3 * x + 4 * z + y) +
+            0.033 * Math.cos(11 * x - 5 * y) +
+            0.032 * Math.sin(11 * z + y);
+        v.setXYZ(i, f * (x + 0.32 * y), Math.min(0.73 + 0.15 * x, y * f), z * f);
+    }
+    shape.deleteAttribute('uv');
+    shape.deleteAttribute('normal');
+    const smoothed = mergeVertices(shape);
+    smoothed.computeVertexNormals();
+    shape.dispose();
+    return smoothed;
+}
+
+// Unit quads carry a world position, size, texture tile and tint for each tuft.
+function grove() {
+    const r = randomSource(1997),
+        b = new Batch(),
+        origins: number[] = [],
+        info: number[] = [],
+        tints: number[] = [];
+    const rock = outcrop(),
+        minerals = new Batch();
+    const pebble = new IcosahedronGeometry(1, 0);
+    const frond = (
+        tile: number,
+        x: number,
+        y: number,
+        z: number,
+        width: number,
+        height: number,
+        shade: number
+    ) => {
+        origins.push(x, y, z);
+        info.push(width, height, tile, r() * 6.28);
+        const c = tile > 1 ? cover(x, z) : 0;
+        tints.push(
+            shade * (0.94 + r() * 0.21) * (1 - 0.73 * c),
+            shade * (0.86 + r() * 0.13) * (1 - 0.48 * c),
+            shade * (0.78 + r() * 0.18 + 0.36 * c)
+        );
+    };
+    for (let i = 0; i < trees.length; i++) {
+        const [x, z] = trees[i];
+        const y = ground(x, z),
+            pine = i === 0 || i % 3 === 0;
+        const h = i === 0 ? 7.55 : 3.9 + r() * 3.5,
+            k = i % 2 ? -1 : 1;
+        const lean = i === 0 ? 1.48 : 0;
+        const trunk: XYZ[] = [
+            [x, y - 0.27, z],
+            [x - 0.27 * k - lean * 0.28, y + 0.24 * h, z + 0.13],
+            [x + 0.27 * k - lean * 0.58, y + h * 0.54, z - 0.17],
+            [x + 0.04 * k - lean * 0.4, y + h * 0.8, z - 0.33],
+            [x + 0.32 * k, y + h * 0.97, z - 0.47],
+        ];
+        for (let j = 0; j < 4; j++) {
+            const w = h * (0.049 - 0.0085 * j);
+            b.branch('#56392d', trunk[j], trunk[j + 1], w * 1.055);
+            b.ellipsoid('#533931', trunk[j + 1], [w * 0.81, w * 1.4, w * 0.76]);
+        }
+        for (let j = 0; j < 10; j++) {
+            const angle = j * 2.4,
+                horiz = (0.54 - j * 0.034) * h * (0.69 + r() * 0.38);
+            let tx = x + Math.cos(angle) * horiz - lean * 0.8,
+                tz = z + Math.sin(angle) * horiz;
+            const level = 0.49 + j * 0.052;
+            const ty = y + h * level;
+            const w = (pine ? 0.58 : 0.41) * h * (0.72 + 0.42 * r());
+            // Keep the whole rotating leaf cluster outside the facade.
+            const house = walls[0];
+            if (intersects(tx, tz, house, w * 0.54)) {
+                const dx = tx - house.x,
+                    dz = tz - house.z;
+                if (Math.abs(dx) - house.rx > Math.abs(dz) - house.rz) {
+                    tx = house.x + Math.sign(x - house.x) * (house.rx + w * 0.54);
+                } else {
+                    tz = house.z + Math.sign(z - house.z) * (house.rz + w * 0.54);
+                }
+            }
+            const origin = trunk[j < 3 ? 1 : j < 7 ? 2 : 3];
+            const elbow: XYZ = [(tx + origin[0]) * 0.5, ty - h * 0.06, (tz + origin[2]) * 0.5];
+            b.branch('#593c31', origin, elbow, h * 0.021, 0.56);
+            b.branch('#60422d', elbow, [tx, ty + 0.11, tz], h * 0.012, 0.44);
+            b.branch('#593c2c', elbow, [tx * 0.58 + elbow[0] * 0.42, ty + 0.24, tz - 0.34], h * 0.01, 0.41);
+            frond(pine ? 0 : 1, tx, ty - h * 0.057, tz, w, pine ? w * 0.47 : w * 0.91, 0.82 + 0.23 * r());
+            frond(
+                pine ? 0 : 1,
+                tx + (x - tx) * 0.24,
+                ty + h * 0.04,
+                tz + (z - tz) * 0.24,
+                w * 0.72,
+                pine ? w * 0.36 : w * 0.71,
+                1.04
+            );
+        }
+        frond(pine ? 0 : 1, x, y + h * 0.9, z, 0.55 * h, pine ? 0.29 * h : 0.52 * h, 1.14);
+        for (let j = 0; j < 5; j++) {
+            const a = j * 1.27;
+            b.branch(
+                '#58392d',
+                [x, y + 0.36, z],
+                [x + 0.77 * Math.cos(a), y - 0.08, z + 0.7 * Math.sin(a)],
+                0.18,
+                0.27
+            );
+        }
+    }
+    // Coastal outcrops around the headland. Cluster large blocks and smaller fallen rocks.
+    for (let j = 0; j < 240; j++) {
+        const z = -30 - r() * 65;
+        const x = shore(z) + r() * 4.8 - 2;
+        const y = ground(x, z),
+            h = 0.26 + r() ** 2 * 1.35;
+        if (y > 0.16) continue;
+        minerals.add(
+            rock,
+            r() > 0.5 ? '#857873' : '#636277',
+            [x, y - 0.2, z],
+            [1.5 * h, h, h * 1.3],
+            [0.31 * r(), r() * 6.28, r() * 0.25]
+        );
+    }
+    // Overlapping strata follow the steep side of the lighthouse terrace.
+    const stoneRng = randomSource(346);
+    for (let i = 0; i < 36; i++) {
+        const a = i * 2.4;
+        const x = -26 + (4.2 + stoneRng() * 2) * Math.cos(a);
+        const z = -65 + (4.4 + stoneRng() * 2.4) * Math.sin(a);
+        if (x > -24 || z < -70 || roadDistance(x, z) < 1.95) continue;
+        const h = ground(x, z);
+        minerals.add(
+            rock,
+            ['#8b8395', '#776580', '#615f76'][i % 3],
+            [x, h - 2.24, z],
+            [1.9, 3.24, 1.56],
+            [0.12, stoneRng() * 3, 0.23]
+        );
+        minerals.add(
+            rock,
+            '#807980',
+            [x - 1.2, 0.035, z + 1.24],
+            [2.25, 0.56 + stoneRng(), 1.12],
+            [0.12, a, 0.21]
+        );
+    }
+    for (const [x, z] of stones) {
+        const h = 0.31 + r() * 0.44;
+        for (let i = 0; i < 8; i++) {
+            const dx = i === 0 ? 0 : r() * 1.65 - 0.82,
+                dz = i === 0 ? 0 : r() * 1.4 - 0.7;
+            const radius = i === 0 ? h : 0.14 + h * r() * 0.48;
+            minerals.add(
+                rock,
+                ['#7a7271', '#766968', '#999281'][i % 3],
+                [x + dx, ground(x + dx, z + dz) + radius * 0.11, z + dz],
+                [radius * 1.27, radius * 0.82, radius],
+                [r() * 0.44, r() * 6, r() * 0.5]
+            );
+        }
+    }
+    for (let j = 0; j < 820; j++) {
+        const x = r() * 44 - 9,
+            z = 6 - r() * 66;
+        if (x - shore(z) < 4.2 || roadDistance(x, z) < 2.25 || walls.some((w) => intersects(x, z, w, 1.02)))
+            continue;
+        const h = 0.2 + 0.63 * r() ** 2;
+        frond(1, x, ground(x, z) - 0.16, z, h * 1.65, h, 0.97);
+    }
+    for (let i = 0; i < 740; i++) {
+        const x = r() * 110 - 38,
+            z = 16 - r() * 121;
+        if ((x < 34 && x > -35 && z < 15 && z > -43) || x - shore(z) < 5 || roadDistance(x, z) < 1.8)
+            continue;
+        const h = 1.3 + 3.8 * r() ** 2;
+        frond(r() > 0.5 ? 1 : 0, x, ground(x, z) - 0.55, z, h * 1.3, h, 0.72 + 0.36 * r());
+    }
+    for (let j = 0; j < 8000; j++) {
+        const near = j < 2600;
+        const x = near ? r() * 21 - 7.5 : r() * 48 - 13;
+        const z = near ? 5 - r() * 24 : 13 - r() * 67;
+        const side = roadDistance(x, z);
+        if (
+            x - shore(z) < 4.04 + 0.41 * r() ||
+            side < 1.12 + 0.38 * r() ||
+            walls.slice(0, 3).some((w) => intersects(x, z, w, 0.1))
+        )
+            continue;
+        const patch = Math.sin(x * 2.4 + z * 0.8) + Math.cos(z * 2.7 + x * 0.45);
+        const y = ground(x, z);
+        const w = (near ? 0.21 : 0.36) + r() ** 2 * (near ? 0.42 : 0.56);
+        if (r() > 0.74 || patch > 0.74 || !near) {
+            frond(patch > 1.18 ? 3 : 2, x, y - 0.082, z, w, w * (0.54 + 0.39 * r()), 0.81 + 0.41 * r());
+        }
+    }
+    for (let i = 0; i < 1250; i++) {
+        const x = r() * 13 - 5,
+            z = 4 - r() * 23;
+        const d = roadDistance(x, z);
+        if (d > 1.85 || r() > 0.11 + d * 0.44) continue;
+        const w = 0.012 + r() ** 3 * 0.075;
+        minerals.add(
+            pebble,
+            r() > 0.5 ? '#b88255' : '#d7b480',
+            [x, ground(x, z) + 0.002, z],
+            [w, 0.34 * w, 0.7 * w],
+            [0, r() * 6, 0.12]
+        );
+    }
+    const quads = new InstancedBufferGeometry();
+    // Taller flowering verges on the two sides of the fork.
+    for (let j = 0; j < 680; j++) {
+        const x = (j % 2 === 0 ? -1 : 1) * (1.37 + r() * 2.14);
+        const z = 3.95 - r() * 11.5;
+        if (roadDistance(x, z) < 1.31 || x - shore(z) < 4.45) continue;
+        const s = 0.18 + r() ** 1.6 * 0.43;
+        const h = 0.68 + 0.31 * r();
+        frond(
+            Math.sin(4 * x - z * 0.77) > 0.83 ? 3 : 2,
+            x,
+            ground(x, z) - 0.071,
+            z,
+            s,
+            h * s,
+            0.86 + r() * 0.36
+        );
+    }
+    quads.setIndex([0, 1, 2, 2, 1, 3]);
+    quads.setAttribute(
+        'position',
+        new Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)
+    );
+    quads.setAttribute('anchor', new InstancedBufferAttribute(new Float32Array(origins), 3));
+    quads.setAttribute('tile', new InstancedBufferAttribute(new Float32Array(info), 4));
+    quads.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(tints), 3));
+    quads.instanceCount = origins.length / 3;
+    return { quads, wood: b.geometry(), rocks: minerals.geometry() };
+}
+
+export function Grove() {
+    const atlas = useLoader(TextureLoader, process.env.PUBLIC_URL + '/textures/coast-foliage.webp');
+    atlas.colorSpace = SRGBColorSpace;
+    const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 } }), [atlas]);
+    const { quads, wood, rocks } = useMemo(grove, []);
+    useEffect(
+        () => () => {
+            quads.dispose();
+            wood.dispose();
+            rocks.dispose();
+        },
+        [quads, wood, rocks]
+    );
+    useFrame(({ clock }) => {
+        uniforms.time.value = clock.elapsedTime;
+    });
+    return (
+        <>
+            <mesh geometry={wood} castShadow receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={barkShader} />
+            </mesh>
+            <mesh geometry={rocks} castShadow receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={stoneShader} />
+            </mesh>
+            <mesh geometry={quads} frustumCulled={false}>
+                <shaderMaterial
+                    uniforms={uniforms}
+                    side={DoubleSide}
+                    vertexShader={`
+            attribute vec3 anchor;
+            attribute vec3 tint;
+            attribute vec4 tile;
+            uniform float time;
+            varying vec2 vUv;
+            varying vec3 vTint;
+            varying float haze;
+            void main(){
+                vec3 local=position;
+                float wind=.044*sin(anchor.x*1.7+anchor.z*.68+time*1.8)+.023*sin(time*3.35-anchor.z);
+                vec3 right=normalize(vec3(viewMatrix[0].x,0.,viewMatrix[2].x));
+                vec3 offset=right*local.x*tile.x;
+                offset.y=local.y*tile.y;
+                offset.x+=wind*local.y*min(tile.y,1.);
+                offset.z+=sin(tile.w)*tile.x*.11*local.y;
+                vec4 eye=viewMatrix*vec4(anchor+offset,1.);
+                gl_Position=projectionMatrix*eye;
+                vTint=tint*mix(.61,1.22,local.y);
+                haze=smoothstep(16.,108.,-eye.z);
+                vec2 uv=vec2(position.x+.5,position.y);
+                if(tile.w>3.14)uv.x=1.-uv.x;
+                if(tile.z<.5)vUv=mix(vec2(.006,.596),vec2(.491,.89),uv);
+                else if(tile.z<1.5)vUv=mix(vec2(.506,.542),vec2(.996,.956),uv);
+                else if(tile.z<2.5)vUv=mix(vec2(.02,.115),vec2(.484,.402),uv);
+                else vUv=mix(vec2(.515,.115),vec2(.984,.467),uv);
+            }`}
+                    fragmentShader={`
+                uniform sampler2D atlas;
+                varying vec2 vUv;
+                varying vec3 vTint;
+                varying float haze;
+                void main(){
+                    vec4 tex=texture2D(atlas,vUv);
+                    if(tex.a<.47) discard;
+                    vec3 leaf=tex.rgb*vTint;
+                    gl_FragColor=vec4(mix(leaf,vec3(.417,.545,.702),haze),1.);
+                    #include <colorspace_fragment>
+                }`}
+                />
+            </mesh>
+        </>
+    );
+}

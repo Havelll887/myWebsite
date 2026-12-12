@@ -26,13 +26,16 @@ export function Sky() {
                 varying vec3 dir;
                 void main(){
                     vec3 v=normalize(dir);
-                    float x=fract(.377+atan(v.x,-v.z)/6.283185);
-                    float y=clamp(.217 + asin(v.y)*.54, .04,.995);
+                    float az=atan(v.x,-v.z);
+                    float x=fract(.496+az/6.283185+.154*sin(az)+.022*sin(az*2.));
+                    float y=clamp(.21+asin(v.y)*1.22,.04,.993);
+                    // Keep the disc round where the wide-angle camera stretches the edge.
+                    x+=.012*tanh((x-.2703)*66.)*(1.-smoothstep(.04,.18,abs(x-.2703)));
                     vec3 rgb=texture2D(panorama,vec2(x,y)).rgb;
                     // Blend the seam behind the arrival point.
                     float seam=smoothstep(.0,.055,min(x,1.-x));
                     rgb=mix(.5*(texture2D(panorama,vec2(.999,y)).rgb+texture2D(panorama,vec2(.001,y)).rgb),rgb,seam);
-                    gl_FragColor=vec4(rgb,1.);
+                    gl_FragColor=vec4(rgb*vec3(1.06,1.07,1.12),1.);
                     #include <colorspace_fragment>
                 }
             `}

@@ -1,8 +1,8 @@
-import { barriers, clamp, ground, intersects, pier, roadDistance, surface, XZ } from '../world/land';
+import { barriers, clamp, ground, intersects, pier, roadDistance, studio, surface, XZ } from '../world/land';
 
 export const places = {
     dock: { label: '码头', x: -15, z: -16 },
-    studio: { label: '工作室', x: 12.8, z: -9.65 },
+    studio: { label: '工作室', x: studio.x, z: studio.z + 7.3 },
 };
 export type Destination = keyof typeof places;
 export const ids: Destination[] = ['dock', 'studio'];

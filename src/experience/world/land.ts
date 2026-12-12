@@ -13,25 +13,25 @@ export function randomSource(seed: number) {
 }
 
 export const pier = { x: -15, z: -16, deck: 0.72 };
-export const studio = { x: 12.8, z: -17, floor: 2.88 };
+export const studio = { x: 11.9, z: -21.7, floor: 2.78 };
 export const workshop = { x: 19, z: -35, floor: 4.1 };
 export const tower = { x: -26, z: -65 };
 export const fork: XZ = [0, -5];
 export const paths: XZ[][] = [
     [[-1, 19], [0, 3], [0, 0], fork],
     [fork, [-1.7, -7.6], [-4.5, -10.2], [-6.3, -13], [-6.9, -15.7], [-7.85, -16]],
-    [fork, [2, -7.3], [5.2, -8.8], [9, -9.5], [11.8, -10.6], [12.8, -12.3]],
+    [fork, [2, -7.3], [5.2, -9.8], [9, -11.5], [11.4, -13.4], [studio.x, studio.z + 5.2]],
     [
-        [5.2, -8.8],
-        [4.8, -16],
-        [5.6, -21],
-        [8, -26],
+        [5.2, -9.8],
+        [3.8, -16],
+        [3.6, -21],
+        [4.3, -26],
         [13, -29],
         [18, -30],
         [19, -31.3],
     ],
     [
-        [4.8, -16],
+        [3.8, -16],
         [1, -23],
         [-1, -34],
         [-4, -43],
@@ -101,14 +101,46 @@ export function roadDistance(x: number, z: number) {
     }
     return Math.sqrt(result);
 }
+// Broad canopy shadows are baked into the ground and the grass, independent of billboard orientation.
+export function cover(x: number, z: number) {
+    let shade = 0;
+    for (const [tx, tz] of trees) {
+        const dx = x - tx,
+            dz = z - tz;
+        if (dx < -3 || dx > 10 || dz < -3 || dz > 10) continue;
+        const spot = 0.45 * sin(x * 4.27 + z * 0.6) + 0.31 * cos(z * 3.7 - x);
+        const canopy = ((dx - dz) * 0.21) ** 2 + ((dx + dz - 6.5) * 0.115) ** 2;
+        shade = Math.max(
+            shade,
+            0.68 * (1 - smooth(canopy + 0.32 * spot, 0.43, 1.38)),
+            1 - smooth(dx * dx + dz * dz, 0, 2)
+        );
+    }
+    for (const [sx, sz] of stones) {
+        const dx = x - sx,
+            dz = z - sz;
+        if (dx * dx + dz * dz < 4) shade = Math.max(shade, 0.89 * (1 - smooth(dx * dx + dz * dz, 0.29, 1.9)));
+    }
+    shade = Math.max(
+        shade,
+        0.9 *
+            (1 -
+                smooth(
+                    Math.max(Math.abs(x - studio.x) - 5.05, Math.abs(z - studio.z - 0.88) - 4.31),
+                    0,
+                    1.15
+                ))
+    );
+    return shade;
+}
 export function terrain() {
     const grid = new PlaneGeometry(120, 144, 304, 360);
     grid.rotateX(-Math.PI / 2);
     grid.translate(9, 0, -31);
     const position = grid.attributes.position;
     const colors = new Float32Array(position.count * 3);
-    const lawn = new Color('#779043'),
-        sun = new Color('#c6c45c'),
+    const lawn = new Color('#517539'),
+        sun = new Color('#aac745'),
         dirt = new Color('#d89b64');
     const sand = new Color('#f4c786'),
         shallows = new Color('#53bfc2'),
@@ -135,6 +167,10 @@ export function terrain() {
         color.lerp(dirt, 1 - paint).lerp(track, (1 - paint) * (0.57 - 0.43 * wheel + 0.08 * f));
         color.lerp(sand, 1 - grass).lerp(shallows, 1 - smooth(y, -0.88, 0.04));
         color.multiplyScalar(0.94 + rng() * 0.095);
+        const shade = cover(x, z);
+        color.r *= 1 - 0.75 * shade;
+        color.g *= 1 - 0.53 * shade;
+        color.b += shade * 0.048;
         color.toArray(colors, i * 3);
         position.setY(i, y + (0.024 * f * paint - 0.024 * wheel) * grass);
     }
@@ -145,12 +181,12 @@ export function terrain() {
 
 export type Barrier = { x: number; z: number; rx: number; rz: number };
 export const walls: Barrier[] = [
-    { x:studio.x,z:studio.z+.9, rx: 5.22, rz: 4.50 },
-    { x:studio.x,z:studio.z+5.76, rx: 1.44, rz: .34 },
+    { x: studio.x, z: studio.z + 0.9, rx: 5.22, rz: 4.5 },
+    { x: studio.x, z: studio.z + 5.76, rx: 1.44, rz: 0.34 },
     { ...workshop, rx: 4.8, rz: 3.4 },
     { ...tower, rx: 1.55, rz: 1.55 },
-    { x: 7.4, z: -13.5, rx: 0.43, rz: 0.43 },
-    { x: 17.9, z: -11.85, rx: 0.55, rz: 0.55 },
+    { x: 5.96, z: -19.9, rx: 0.43, rz: 0.43 },
+    { x: 17.9, z: -15.85, rx: 0.55, rz: 0.55 },
 ];
 export const hamlet = Array.from({ length: 17 }, (_, i) => {
     const x = (i % 5) * 7 + 8 + 3.1 * sin(i * 56),
@@ -162,10 +198,10 @@ export function intersects(x: number, z: number, b: Barrier, r: number) {
 }
 
 export const trees: XZ[] = [
-    [7.4, -13.5],
-    [17.9, -11.85],
+    [5.96, -19.9],
+    [17.9, -15.85],
     [17.7, -24.4],
-    [6.8, -20.9],
+    [8.3, -27.9],
     [23, -7],
     [12, 4],
     [-5, 7],
@@ -185,7 +221,7 @@ export const stones: XZ[] = [
     [-5.45, -20],
     [-3, -19.75],
     [-2, -22],
-    [7.2, -11.7],
+    [6.7, -14.7],
     [15.3, -10.9],
     [17.7, -9.6],
     [3, -31],

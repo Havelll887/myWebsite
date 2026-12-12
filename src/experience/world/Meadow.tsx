@@ -1,0 +1,110 @@
+import { useMemo, useEffect } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
+import { ground, roadDistance, randomSource, shore, walls, intersects, cover } from './land';
+
+// One instanced fan of tapered, bent blades. Only the tips flutter.
+function meadow() {
+    const grass = new InstancedBufferGeometry();
+    const r = randomSource(1976),
+        blades: number[] = [],
+        indices: number[] = [],
+        tufts: number[] = [],
+        paint: number[] = [];
+    for (let i = 0; i < 8; i++) {
+        const cx = (r() - 0.5) * 1.52,
+            cz = r() - 0.5;
+        const w = 0.024 + 0.044 * r(),
+            h = 0.54 + 0.6 * r(),
+            lean = cx * 0.33 + 0.37 * r(),
+            rz = 0.28 * r() - 0.14;
+        const j = i * 5;
+        blades.push(
+            cx - w,
+            0,
+            cz,
+            cx + w,
+            0,
+            cz,
+            cx - w * 0.58 + lean * 0.37,
+            0.59 * h,
+            cz + rz * 0.35,
+            cx + w * 0.58 + lean * 0.37,
+            0.59 * h,
+            cz + rz * 0.35,
+            cx + lean,
+            h,
+            cz + rz
+        );
+        indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3, j + 2, j + 3, j + 4);
+    }
+    for (let i = 0; i < 22500; i++) {
+        const near = i < 14000;
+        const x = near ? r() * 16 - 6 : r() * 36 - 11;
+        const z = near ? r() * 15 - 11 : r() * 42 - 35;
+        const dist = roadDistance(x, z);
+        if (
+            x - shore(z) < 4.16 + r() * 0.39 ||
+            dist < 0.91 + r() * 0.65 ||
+            walls.slice(0, 3).some((w) => intersects(x, z, w, 0.09))
+        )
+            continue;
+        const patch = Math.sin(x * 2.7 + z * 0.5) + Math.cos(z * 2.46 + x * 0.98) + Math.cos(z * 0.62 - x);
+        const size =
+            (0.18 + 0.19 * r() + 0.035 * patch) *
+            (near ? 1 : 1.44) *
+            Math.min(1, 0.55 + dist * 0.19) *
+            Math.min(1, dist - 0.32);
+        tufts.push(x, ground(x, z) - 0.058, z, size);
+        paint.push(0.36 + 0.36 * r() + 0.16 * patch, cover(x, z), r() * 0.94 - 0.47);
+    }
+    grass.setIndex(indices);
+    grass.setAttribute('position', new Float32BufferAttribute(blades, 3));
+    grass.setAttribute('tuft', new InstancedBufferAttribute(new Float32Array(tufts), 4));
+    grass.setAttribute('paint', new InstancedBufferAttribute(new Float32Array(paint), 3));
+    grass.instanceCount = tufts.length / 4;
+    return grass;
+}
+
+export function Meadow() {
+    const blades = useMemo(meadow, []);
+    const uniforms = useMemo(() => ({ time: { value: 0 } }), []);
+    useEffect(() => () => blades.dispose(), [blades]);
+    useFrame(({ clock }) => {
+        uniforms.time.value = clock.elapsedTime;
+    });
+    return (
+        <mesh geometry={blades} frustumCulled={false}>
+            <shaderMaterial
+                side={DoubleSide}
+                uniforms={uniforms}
+                vertexShader={`
+            attribute vec4 tuft;
+            attribute vec3 paint;
+            uniform float time;
+            varying vec3 rgb;
+            void main(){
+                vec3 local=position;
+                float phase=tuft.x*1.04+tuft.z*.63;
+                float wind=.09*sin(phase+time*2.)+.05*sin(tuft.z*2.7-time*3.3);
+                local.z+=local.x*paint.z;
+                local.x+=(paint.z*.36+wind)*local.y*local.y;
+                vec4 eye=viewMatrix*vec4(tuft.xyz+local*tuft.w,1.);
+                gl_Position=projectionMatrix*eye;
+                vec3 tip=mix(vec3(.20,.32,.034),vec3(.83,.81,.147),clamp(paint.x,0.,1.));
+                vec3 root=vec3(.065,.14,.027);
+                rgb=mix(root,tip,smoothstep(.04,1.21,local.y));
+                rgb+=vec3(.21,.117,.033)*smoothstep(.8,.9,local.y);
+                rgb=mix(rgb,rgb*vec3(.29,.49,.81)+vec3(.01,.02,.04),paint.y);
+                rgb=mix(rgb,vec3(.38,.49,.72),smoothstep(18.,108.,-eye.z));
+            }`}
+                fragmentShader={`
+            varying vec3 rgb;
+            void main(){
+                gl_FragColor=vec4(rgb,1.);
+                #include <colorspace_fragment>
+            }`}
+            />
+        </mesh>
+    );
+}

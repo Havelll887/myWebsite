@@ -7,17 +7,18 @@ import { barriers, clamp, ground, intersects, surface, walls } from '../world/la
 const scenery = barriers.slice(walls.length);
 
 export class DriveSession {
+    portrait = false;
     car = new Rover();
     paused = false;
     cameraYaw = 0;
-    pitch = 0.51;
-    zoom = 5.1;
+    pitch = 0.465;
+    zoom = 4.85;
     pins: Partial<Record<Destination, HTMLButtonElement | null>> = {};
     reset() {
         this.car.reset();
-        this.cameraYaw = 0;
-        this.pitch = 0.51;
-        this.zoom = 5.1;
+        this.cameraYaw = this.portrait ? 0.32 : 0;
+        this.pitch = 0.465;
+        this.zoom = this.portrait ? 5.65 : 4.85;
     }
 }
 export type DriveProps = {
@@ -53,7 +54,15 @@ function pose(car: Rover) {
 }
 function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number) {
     const { x, z, yaw, speed } = s.car;
-    if (Math.abs(speed) > 0.01) s.cameraYaw += wrap(yaw - s.cameraYaw) * (1 - Math.exp(-dt * 3.9));
+    if (Math.abs(speed) > 0.01) {
+        // Align with the entrance on the final approach, leaving free orbit available at rest.
+        const approach =
+            s.car.goal === 'studio'
+                ? clamp(1 - Math.hypot(x - places.studio.x, z - places.studio.z) / 3.9, 0, 1)
+                : 0;
+        const facing = yaw + wrap(-yaw) * approach;
+        s.cameraYaw += wrap(facing - s.cameraYaw) * (1 - Math.exp(-dt * 3.9));
+    }
     const az = s.cameraYaw,
         el = s.pitch,
         dx = Math.sin(az) * Math.cos(el),
@@ -78,18 +87,31 @@ function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number
     }
     const px = x + dx * dist,
         pz = z + dz * dist;
-    const py = Math.max(aimY + dy * dist, surface(px, pz) + 0.46, aimY + 2.03 - dist * .61);
+    const py = Math.max(aimY + dy * dist, surface(px, pz) + 0.46, aimY + 2.03 - dist * 0.61);
     const tilt = Math.atan2(py - aimY, dist * Math.cos(el));
     camera.position.set(px, py, pz);
     camera.rotation.set(-tilt + Math.min(0.3, dist * 0.088), az, 0, 'YXZ');
     camera.updateMatrixWorld();
 }
 export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
-    const { gl } = useThree();
+    const { gl, camera, size } = useThree();
     const model = useMemo(buildRay, []);
     const projected = useMemo(() => new Vector3(), []);
     const last = useRef('init');
     const loaded = useRef(false);
+    useEffect(() => {
+        if (!(camera instanceof PerspectiveCamera)) return;
+        const aspect = size.width / size.height;
+        const portrait = aspect < 1.01;
+        if (portrait !== s.portrait) {
+            const atStart =
+                s.car.x === 0 && s.car.z === 0 && !s.car.goal && s.cameraYaw === (s.portrait ? 0.32 : 0);
+            s.portrait = portrait;
+            if (atStart) s.reset();
+        }
+        camera.fov = 62 + 12 * clamp((1.59 - aspect) / 0.48, 0, 1);
+        camera.updateProjectionMatrix();
+    }, [camera, size.width, size.height, s]);
     useEffect(() => () => model.dispose(), [model]);
     useEffect(() => {
         const canvas = gl.domElement,
