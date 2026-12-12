@@ -1,4 +1,5 @@
 import {
+    DoubleSide,
     EqualStencilFunc,
     GreaterDepth,
     IncrementStencilOp,
@@ -14,6 +15,8 @@ export function createSilhouette() {
     const amber = new MeshBasicMaterial({
         color: '#ffdf89',
         fog: false,
+        side: DoubleSide,
+        forceSinglePass: true,
         transparent: true,
         opacity: 0.58,
         depthWrite: false,
