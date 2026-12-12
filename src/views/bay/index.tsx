@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import './bay.scss';
+
+const Experience=lazy(()=>import('@/experience/Experience'));
+const webgl = !!document.createElement('canvas').getContext('webgl2');
 
 function Portfolio({ close }: { close: () => void }) {
     const dialog = useRef<HTMLDialogElement>(null);
@@ -39,6 +42,8 @@ export default function Bay() {
     }, []);
 
     return <main className="bay" aria-label="曦光海湾">
+        {webgl ? <Suspense fallback={null}><Experience/></Suspense>
+            : <p className="bay-notice">浏览器未启用 WebGL 2，可以直接浏览作品索引。</p>}
         <header className="bay-header">
             <button className="bay-brand" onClick={() => setShowWork(true)} aria-label="敖越，个人经历">
                 <svg viewBox="0 0 56 36" aria-hidden="true"><path d="M2 31 18 4l15 27M11 31l7-12 6.9 12M27 4l11.5 19L50 4M38.5 23v8"/><circle cx="50" cy="29" r="2.25" stroke="none" fill="#f5c582"/></svg>

@@ -24,6 +24,8 @@
     button:focus-visible,a:focus-visible { outline:2px solid var(--gold);outline-offset:4px; }
     svg { fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round; }
 }
+.bay-world {position:absolute;inset:0;touch-action:none;}
+.bay-notice {position:absolute;bottom:12%;inset-inline:16px;text-align:center;z-index:2;text-shadow:0 1px 6px #000;}
 .bay-header {
     display:flex;
     align-items:center;
