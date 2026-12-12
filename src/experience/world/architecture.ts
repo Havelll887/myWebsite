@@ -1,5 +1,6 @@
 import { TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { roseWindow, exterior } from './exterior';
 import { Batch, XYZ } from './batch';
 import { ground, pier, randomSource, studio, tower, workshop } from './land';
 
@@ -155,13 +156,16 @@ export function cabin() {
                 h = 2.71 * (1 - Math.abs(dx) / 5.65);
             b.box(j % 2 ? '#93502d' : '#a76032', [x + dx, y + 3.5 + h * 0.5, z + k * 3.38], [0.314, h, 0.12]);
         }
-        b.box('#ffe899', [x, y + 4.15, z + k * 3.48], [2.15, 0.95, 0.1]);
-        for (let j = -3; j <= 3; j++)
-            b.box('#72442c', [x + j * 0.272, y + 4.15, z + k * 3.535], [0.04, 1, 0.07]);
-        b.box(timber, [x, y + 4.14, z + k * 3.54], [2.16, 0.05, 0.09]);
-        for (let j = -1; j <= 1; j++)
-            b.box(timber, [x + j * 1.07, y + 4.16, z + k * 3.59], [0.105, 1.13, 0.1]);
-        b.box(timber, [x, y + 4.67, z + k * 3.56], [2.3, 0.12, 0.1]);
+        if (k > 0) roseWindow(b);
+        else {
+            b.box('#ffe899', [x, y + 4.15, z + k * 3.48], [2.15, 0.95, 0.1]);
+            for (let j = -3; j <= 3; j++)
+                b.box('#72442c', [x + j * 0.272, y + 4.15, z + k * 3.535], [0.04, 1, 0.07]);
+            b.box(timber, [x, y + 4.14, z + k * 3.54], [2.16, 0.05, 0.09]);
+            for (let j = -1; j <= 1; j++)
+                b.box(timber, [x + j * 1.07, y + 4.16, z + k * 3.59], [0.105, 1.13, 0.1]);
+            b.box(timber, [x, y + 4.67, z + k * 3.56], [2.3, 0.12, 0.1]);
+        }
         // Handrails and angled roof braces
         for (const side of [-1, 1])
             b.beam(
@@ -199,11 +203,9 @@ export function cabin() {
             b.ellipsoid('#ffefad', [bx, by - 0.11, z + 4.72], [0.048, 0.057, 0.048]);
         }
     }
-    b.box(timber, [x, y + 4.74, z + 4.78], [0.2, 2.48, 0.22]);
-    for (const k of [-1, 1])
-        b.beam(cedar, [x + k * 0.65, y + 3.66, z + 4.8], [x + k * 2.51, y + 4.92, z + 4.8], 0.14);
+    exterior(b);
     roof(b, x, y + 3.47, z + 0.51, 11.44, 9.35, 2.72, tile, true);
-    b.box('#77655d', [x + 3.3, y + 5, z - 1.8], [0.93, 3.75, 0.87]);
+    b.box('#77655d', [x + 3.3, y + 5.225, z - 1.8], [0.93, 3.3, 0.87]);
     b.box(iron, [x + 3.3, y + 6.94, z - 1.8], [1.15, 0.2, 1.12]);
     for (let row = 0; row < 11; row++) {
         const cy = y + 4.96 + 0.179 * row;
