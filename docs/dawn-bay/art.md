@@ -32,10 +32,12 @@ Art direction: match these references with exquisite high-budget hand-painted Ja
 [可编辑场景](../../assets/blender/bay_props.blend) · [生成脚本](../../assets/blender/bay_props.py) · [网页模型](../../public/models/bay-props.glb)
 
 - 使用 Blender 4.2 构建，单位为米。铭牌沿用站点 AY 字标，海蓝搪瓷信箱有黄铜搭边和信封封蜡，码头档案箱放入路线图、图纸和卷轴。场景中保留独立构件和倒角修改器。
-- 导出时将三组道具分别合并为 Nameplate、Postbox、Archive，统一原点、烘焙顶点色。GLB 共 585,100 字节。网页按 [位置表](../../src/experience/world/fixtures.ts) 放置。本轮沿用 Postbox 和 Archive。文件内的旧 Nameplate 保留为历史资产，运行时改用木匾。
+- 导出时将三组道具分别合并为 Nameplate、Postbox、Archive，统一原点、烘焙顶点色。GLB 共 585,100 字节。网页按 [位置表](../../src/experience/world/fixtures.ts) 放置。当前使用 Nameplate、Postbox 和 Archive。
 - 如需从脚本重新生成，在项目根目录另起后台进程运行 `blender --background --factory-startup --python-exit-code 1 --python assets/blender/bay_props.py`。脚本会重建并覆盖上述两个资产，先另存手工改动。不要将此脚本直接在已有工程的前台窗口中运行。
 
 ## P4 探险机器人与场景字样
+
+入口标识已恢复为 AY 铭牌下的蓝色字牌与档案箱上方的书本气泡。下方木匾和燕尾旗为历史方案。
 
 [Ray 正面](./reviews/explorer/ray.jpg) · [背面奔跑](./reviews/explorer/run.jpg) · [工作室](./reviews/explorer/studio.jpg) · [码头](./reviews/explorer/dock.jpg)
 
