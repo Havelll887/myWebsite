@@ -24,10 +24,9 @@ export function pick(
     scene.traverseVisible((obj) => {
         if (obj.visible && obj.userData.bayHit) solids.push(obj);
     });
-    const hit = ray.intersectObjects(solids, false).find(({ object, point }) => {
-        const cut = object.userData.clearance;
-        return !cut || -point.clone().applyMatrix4(camera.matrixWorldInverse).z >= cut.value;
-    });
+    const hits = ray.intersectObjects(solids, false);
+    // The occluded silhouette is visible and can still stop navigation.
+    const hit = hits.find(({ object }) => object.userData.bayHit === 'halt') ?? hits[0];
     if (!hit) return null;
     const { x, z } = hit.point;
     const kind = hit.object.userData.bayHit;

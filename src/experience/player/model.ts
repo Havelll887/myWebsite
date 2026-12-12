@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { createSilhouette } from '../world/occlusion';
 import { Batch, type XYZ } from '../world/batch';
 
 // Bake rigid details per joint. Local +Z is the visor, -Z the field pack.
 export function buildRay() {
+    const silhouette = createSilhouette();
     const rig = new T.Group();
     const enamel = new T.MeshPhongMaterial({
         vertexColors: true,
@@ -32,6 +34,7 @@ export function buildRay() {
         const mesh = new T.Mesh(g, mat);
         mesh.castShadow = mat === enamel;
         mesh.userData.bayHit = 'halt';
+        silhouette.outline(mesh);
         geometries.push(g);
         parent.add(mesh);
         return mesh;
@@ -205,7 +208,7 @@ export function buildRay() {
         }
     }
     function dispose() {
-        for (const resource of [...geometries, enamel, led, screen, shadow.geometry, shadowMaterial])
+        for (const resource of [...geometries, silhouette, enamel, led, screen, shadow.geometry, shadowMaterial])
             resource.dispose();
     }
     return { rig, animate, footfall, dispose };

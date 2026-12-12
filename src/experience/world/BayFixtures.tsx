@@ -1,8 +1,7 @@
 import { useFrame, useLoader } from '@react-three/fiber';
-import { CanvasTexture, Mesh, SRGBColorSpace, Sprite, Group, Vector3 } from 'three';
+import { CanvasTexture, Mesh, SRGBColorSpace, Sprite } from 'three';
 import { useMemo, useEffect, useRef } from 'react';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { Clearance } from './occlusion';
 import { fixtures, fixtureIds } from './fixtures';
 
 export type Signs = { studio: string; dock: string };
@@ -118,18 +117,7 @@ function ArchiveSign({ label }: { label: string }) {
         </sprite>
     );
 }
-export function BayFixtures({ signs, clearance }: { signs: Signs; clearance: Clearance }) {
-    const studio = useRef<Group>(null);
-    const mail = useRef<Group>(null);
-    const position = useMemo(() => new Vector3(), []);
-    useFrame(({ camera }) => {
-        // The studio plaque and box should leave with the cut-away wall.
-        for (const ref of [studio, mail]) {
-            if (!ref.current) continue;
-            position.copy(ref.current.position).applyMatrix4(camera.matrixWorldInverse);
-            ref.current.visible = -position.z > clearance.value;
-        }
-    });
+export function BayFixtures({ signs }: { signs: Signs }) {
     const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-props.glb');
     return (
         <>
@@ -140,7 +128,6 @@ export function BayFixtures({ signs, clearance }: { signs: Signs; clearance: Cle
                 return (
                     <group
                         key={name}
-                        ref={id === 'dock' ? undefined : id === 'mail' ? mail : studio}
                         position={position}
                         rotation-y={yaw}
                     >

@@ -3,7 +3,6 @@ import { useFrame } from '@react-three/fiber';
 import { BufferGeometry, Mesh } from 'three';
 import { boat, cabin, cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
-import { withClearance, type Clearance } from './occlusion';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
 import { timberShader, Windows } from './Workshop';
@@ -14,7 +13,7 @@ export function useGeometry(build: () => BufferGeometry) {
     return geometry;
 }
 
-export function Coast({ clearance }: { clearance: Clearance }) {
+export function Coast() {
     const skiff = useRef<Mesh>(null);
     useFrame(({ clock }) => {
         if (!skiff.current) return;
@@ -34,14 +33,13 @@ export function Coast({ clearance }: { clearance: Clearance }) {
             <mesh geometry={ground} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
-            <mesh geometry={studio} userData={{ bayHit: 'studio', clearance }} castShadow receiveShadow>
+            <mesh geometry={studio} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
                 <meshLambertMaterial
                     vertexColors
-                    onBeforeCompile={withClearance(timberShader, clearance)}
-                    customProgramCacheKey={() => 'studio'}
+                    onBeforeCompile={timberShader}
                 />
             </mesh>
-            <Windows clearance={clearance} />
+            <Windows />
             <mesh geometry={pier} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>

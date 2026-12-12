@@ -13,6 +13,7 @@ export default function Experience({ signs, ...props }: DriveProps & { signs: Si
             <Canvas
                 flat
                 shadows
+                gl={{ stencil: true }}
                 dpr={[1, 1.5]}
                 camera={{ position: [0, 4.55, 5.15], fov: 62, near: 0.085, far: 380 }}
             >
@@ -33,10 +34,10 @@ export default function Experience({ signs, ...props }: DriveProps & { signs: Si
                     shadow-camera-far={110}
                 />
                 <Sky />
-                <Coast clearance={props.session.clearance} />
-                <BayFixtures signs={signs} clearance={props.session.clearance} />
+                <Coast />
+                <BayFixtures signs={signs} />
                 <Waypoint ray={props.session.ray} />
-                <Grove clearance={props.session.clearance} />
+                <Grove />
                 <Meadow />
                 <Driver {...props} />
             </Canvas>

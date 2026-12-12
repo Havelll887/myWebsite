@@ -87,7 +87,11 @@ export function cabin() {
         );
     for (let i = 0; i < 3; i++) b.box(cedar, [x, y + 0.05 + i * 0.11, z + 5.9 - i * 0.24], [2.8, 0.12, 0.28]);
     furnish(b);
+    // Dark inner sheathing keeps the joints between weatherboards and rear
+    // window frames from leaking sky or light from the opposite wall.
+    b.box(timber, [x, y + 1.89, z - 3.355], [10, 3.23, 0.06]);
     for (const k of [-1, 1]) {
+        b.box(timber, [x + k * 4.92, y + 1.89, z], [0.07, 3.23, 6.87]);
         for (let i = 0; i < 12; i++)
             b.box(i % 2 ? '#94522d' : '#874728', [x + k * 5, y + 0.48 + i * 0.258, z], [0.1, 0.249, 6.87]);
         for (const iz of [-2, 0, 2]) {

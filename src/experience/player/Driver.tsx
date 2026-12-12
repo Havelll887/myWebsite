@@ -14,7 +14,6 @@ const landscapeAngle = 0.052;
 export class DriveSession {
     portrait = false;
     ray = new Companion();
-    readonly clearance = { value: 0 };
     paused = false;
     cameraYaw = landscapeAngle;
     pitch = 0.465;
@@ -59,7 +58,6 @@ function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt:
         z + radius * Math.cos(yaw)
     );
     camera.rotation.set(-pitch + Math.min(0.275, zoom * 0.074), yaw, 0, 'YXZ');
-    s.clearance.value = zoom * 0.96 - 0.79;
     camera.updateMatrixWorld();
 }
 export function Driver({ sound, session: s, onReady, onVisit, onPick, onBoundary }: DriveProps) {
