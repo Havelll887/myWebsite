@@ -4,18 +4,24 @@ import { BackSide, Mesh, SRGBColorSpace, TextureLoader } from 'three';
 
 export function Sky() {
     const shell = useRef<Mesh>(null);
-    const map=useLoader(TextureLoader,process.env.PUBLIC_URL+'/environments/bay-sky.webp');
-    map.colorSpace=SRGBColorSpace;
-    const uniform=useMemo(()=>({panorama:{value:map}}),[map]);
-    useFrame(({camera})=>{shell.current?.position.copy(camera.position)});
-    return <mesh ref={shell} frustumCulled={false} renderOrder={-10}>
-        <sphereGeometry args={[320,48,24]}/>
-        <shaderMaterial side={BackSide} depthWrite={false} uniforms={uniform}
-            vertexShader={`
+    const map = useLoader(TextureLoader, process.env.PUBLIC_URL + '/environments/bay-sky.webp');
+    map.colorSpace = SRGBColorSpace;
+    const uniform = useMemo(() => ({ panorama: { value: map } }), [map]);
+    useFrame(({ camera }) => {
+        shell.current?.position.copy(camera.position);
+    });
+    return (
+        <mesh ref={shell} frustumCulled={false} renderOrder={-10}>
+            <sphereGeometry args={[320, 48, 24]} />
+            <shaderMaterial
+                side={BackSide}
+                depthWrite={false}
+                uniforms={uniform}
+                vertexShader={`
                 varying vec3 dir;
                 void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
             `}
-            fragmentShader={`
+                fragmentShader={`
                 uniform sampler2D panorama;
                 varying vec3 dir;
                 void main(){
@@ -29,6 +35,8 @@ export function Sky() {
                     gl_FragColor=vec4(rgb,1.);
                     #include <colorspace_fragment>
                 }
-            `}/>
-    </mesh>;
+            `}
+            />
+        </mesh>
+    );
 }
