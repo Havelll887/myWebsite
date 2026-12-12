@@ -371,4 +371,3 @@ for name,collection in assets.items():
     print(name,len(obj.data.vertices))
 bpy.ops.export_scene.gltf(filepath=str(root/'public/models/bay-studio.glb'),export_format='GLB',
     export_vertex_color='ACTIVE',export_materials='EXPORT',export_texcoords=False)
-

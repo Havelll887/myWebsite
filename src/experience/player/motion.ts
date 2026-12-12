@@ -11,7 +11,7 @@ import {
     XZ,
 } from '../world/land';
 
-import { exhibits, type Fixture } from '../world/fixtures';
+import { displays, exhibits, type Fixture } from '../world/fixtures';
 
 export const places = {
     dock: { x: -15, z: -16 },
@@ -35,10 +35,7 @@ export function nearby(x: number, z: number): Fixture | null {
     let best: Fixture | null = null,
         distance = 2.78;
     for (const id of exhibits) {
-        const d = Math.hypot(
-            u - { work: 0, scan: -2.96, robot: 2.96 }[id],
-            v + (id === 'work' ? 2.05 : 1.06)
-        );
+        const d = Math.hypot(u - displays[id].x, v - displays[id].z);
         if (d < distance) {
             best = id;
             distance = d;

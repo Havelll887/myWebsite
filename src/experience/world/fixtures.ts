@@ -18,10 +18,20 @@ export const exhibits = ['work', 'scan', 'robot'] as const;
 export type Exhibit = (typeof exhibits)[number];
 export type Fixture = keyof typeof fixtures | Exhibit;
 
+// Local position, elevation of the prompt, and orientation of each exhibit.
+export const displays = {
+    work: { name: 'Computer', x: 0, z: -2.05, angle: 0, height: 2.294 },
+    scan: { name: 'Scanner', x: -2.96, z: -1.06, angle: 0.18, height: 2.456 },
+    robot: { name: 'Rover', x: 2.96, z: -1.06, angle: -0.22, height: 2.444 },
+};
+function anchor(id: Exhibit): XYZ {
+    const { x, z, height } = displays[id];
+    return [studio.x + x, studio.floor + height, studio.z + z];
+}
 export const promptAnchors: Record<Fixture, XYZ> = {
     studio: [studio.x, studio.floor + 2.52, studio.z + 3.67],
     mail: [fixtures.mail.position[0], studio.floor + 1.76, fixtures.mail.position[2]],
-    work: [studio.x, studio.floor + 2.294, studio.z - 2.1],
-    scan: [studio.x - 2.96, studio.floor + 2.456, studio.z - 1.06],
-    robot: [studio.x + 2.96, studio.floor + 2.444, studio.z - 1.06],
+    work: anchor('work'),
+    scan: anchor('scan'),
+    robot: anchor('robot'),
 };

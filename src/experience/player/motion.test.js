@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import { TapPair } from './taps';
-import { clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
+import { nearby, clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { roomCamera } from './roomCamera';
 import { studio, pier, onPier, surface } from '../world/land';
 
@@ -224,4 +224,15 @@ test('indoor orbit stays under the ceiling and behind the solid parts of the wal
         }
     }
     expect(roomCamera(0, 0, 0, 0.4, 5)).toBeNull();
+});
+
+test('prompts appear only within reach of the door or an exhibit and never on the pier', () => {
+    const local = (x, z) => nearby(studio.x + x, studio.z + z);
+    expect(local(0, 7.2)).toBeNull();
+    expect(local(0, 5.58)).toBe('studio');
+    expect(local(0, 2.45)).toBeNull();
+    expect(local(0, 0.54)).toBe('work');
+    expect(local(-2.18, 0.57)).toBe('scan');
+    expect(local(1.93, 0.18)).toBe('robot');
+    expect(nearby(-15, pier.z)).toBeNull();
 });

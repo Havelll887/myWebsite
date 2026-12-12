@@ -1,10 +1,11 @@
 import { useMemo, useEffect } from 'react';
 import { CanvasTexture, Mesh, SRGBColorSpace, Group } from 'three';
+import { displays, exhibits } from './fixtures';
 import { studio } from './land';
 import { timberShader } from './Workshop';
 
 // The display is a physical screen on the desk. A hand-drawn coastal
-// elevation shares its colours and sunrise motif with the wall relief.
+// elevation echoes the sunrise on Ray's pack.
 function desktop(label: string) {
     const canvas = document.createElement('canvas');
     canvas.width = 960;
@@ -128,31 +129,28 @@ export function Studio({ assets, label }: { assets: Group; label: string }) {
                 <planeGeometry args={[2.27, 2.08]} />
                 <meshBasicMaterial map={survey} />
             </mesh>
-            {(
-                [
-                    ['Computer', 'work', 0, -2.05, 0],
-                    ['Scanner', 'scan', -2.96, -1.06, 0.18],
-                    ['Rover', 'robot', 2.96, -1.06, -0.22],
-                ] as const
-            ).map(([name, id, x, z, angle]) => (
-                <group key={name} position={[x, 0, z]} rotation-y={angle}>
-                    <mesh
-                        name={name}
-                        geometry={(assets.getObjectByName(name) as Mesh).geometry}
-                        castShadow
-                        receiveShadow
-                        userData={{ bayHit: id }}
-                    >
-                        <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
-                    </mesh>
-                    {id === 'work' && (
-                        <mesh position={[0, 1.479, -0.175]} userData={{ bayHit: id }}>
-                            <planeGeometry args={[1.542, 0.826]} />
-                            <meshBasicMaterial map={map} />
+            {exhibits.map((id) => {
+                const { name, x, z, angle } = displays[id];
+                return (
+                    <group key={name} position={[x, 0, z]} rotation-y={angle}>
+                        <mesh
+                            name={name}
+                            geometry={(assets.getObjectByName(name) as Mesh).geometry}
+                            castShadow
+                            receiveShadow
+                            userData={{ bayHit: id }}
+                        >
+                            <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
                         </mesh>
-                    )}
-                </group>
-            ))}
+                        {id === 'work' && (
+                            <mesh position={[0, 1.479, -0.175]} userData={{ bayHit: id }}>
+                                <planeGeometry args={[1.542, 0.826]} />
+                                <meshBasicMaterial map={map} />
+                            </mesh>
+                        )}
+                    </group>
+                );
+            })}
         </group>
     );
 }
