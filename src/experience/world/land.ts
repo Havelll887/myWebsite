@@ -187,6 +187,7 @@ export const walls: Barrier[] = [
     { ...tower, rx: 1.55, rz: 1.55 },
     { x: 5.96, z: -19.9, rx: 0.43, rz: 0.43 },
     { x: 17.9, z: -15.85, rx: 0.55, rz: 0.55 },
+    { x: studio.x + 1.975, z: studio.z + 5.63, rx: 0.27, rz: 0.22 },
 ];
 export const hamlet = Array.from({ length: 17 }, (_, i) => {
     const x = (i % 5) * 7 + 8 + 3.1 * sin(i * 56),

@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { buildRay } from './model';
-import { Rover, wrap, ids, places, Destination } from './motion';
+import { Rover, wrap, places, Destination } from './motion';
+import { Fixture, fixtures, fixtureIds } from '../world/fixtures';
 import { barriers, clamp, ground, intersects, surface, walls } from '../world/land';
 const scenery = barriers.slice(walls.length);
+const portraitAngle = 0.576;
 
 export class DriveSession {
     portrait = false;
@@ -13,12 +15,20 @@ export class DriveSession {
     cameraYaw = 0;
     pitch = 0.465;
     zoom = 4.85;
-    pins: Partial<Record<Destination, HTMLButtonElement | null>> = {};
+    pins: Partial<Record<Fixture, HTMLButtonElement | null>> = {};
+    cameraHold = 0;
+    orbiting = false;
+    cameraDistance = this.zoom;
+    cameraHeight: number | null = null;
     reset() {
         this.car.reset();
-        this.cameraYaw = this.portrait ? 0.32 : 0;
+        this.cameraYaw = this.portrait ? portraitAngle : 0;
         this.pitch = 0.465;
         this.zoom = this.portrait ? 5.65 : 4.85;
+        this.cameraDistance = this.zoom;
+        this.cameraHeight = null;
+        this.cameraHold = 0;
+        this.orbiting = false;
     }
 }
 export type DriveProps = {
@@ -26,6 +36,7 @@ export type DriveProps = {
     onReady: () => void;
     onVisit: (id: Destination) => void;
     onChange: (id: Destination | null, goal: Destination | null) => void;
+    onBoundary: () => void;
 };
 const directions: Record<string, string> = {
     ArrowUp: 'KeyW',
@@ -54,21 +65,24 @@ function pose(car: Rover) {
 }
 function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number) {
     const { x, z, yaw, speed } = s.car;
-    if (Math.abs(speed) > 0.01) {
+    s.cameraHold = Math.max(0, s.cameraHold - dt);
+    if (!s.orbiting && s.cameraHold <= 0 && (Math.abs(speed) > 0.08 || s.car.goal)) {
         // Align with the entrance on the final approach, leaving free orbit available at rest.
         const approach =
             s.car.goal === 'studio'
                 ? clamp(1 - Math.hypot(x - places.studio.x, z - places.studio.z) / 3.9, 0, 1)
                 : 0;
         const facing = yaw + wrap(-yaw) * approach;
-        s.cameraYaw += wrap(facing - s.cameraYaw) * (1 - Math.exp(-dt * 3.9));
+        const turn = wrap(facing - s.cameraYaw) * (1 - Math.exp(-dt * 5.4));
+        s.cameraYaw += clamp(turn, -dt * 2.65, dt * 2.65);
     }
     const az = s.cameraYaw,
         el = s.pitch,
         dx = Math.sin(az) * Math.cos(el),
         dz = Math.cos(az) * Math.cos(el),
         dy = Math.sin(el);
-    const aimY = y + 0.35;
+    s.cameraHeight = (s.cameraHeight ?? y) + (y - (s.cameraHeight ?? y)) * (1 - Math.exp(-dt * 10));
+    const aimY = s.cameraHeight + 0.35;
     let dist = s.zoom;
     for (let d = 0.35; d <= s.zoom; d += 0.16) {
         const px = x + d * dx,
@@ -85,6 +99,9 @@ function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number
             break;
         }
     }
+    // Retract immediately for a solid wall, ease out again once the sightline clears.
+    s.cameraDistance = Math.min(dist, s.cameraDistance + (dist - s.cameraDistance) * (1 - Math.exp(-dt * 7)));
+    dist = s.cameraDistance;
     const px = x + dx * dist,
         pz = z + dz * dist;
     const py = Math.max(aimY + dy * dist, surface(px, pz) + 0.46, aimY + 2.03 - dist * 0.61);
@@ -93,7 +110,7 @@ function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number
     camera.rotation.set(-tilt + Math.min(0.3, dist * 0.088), az, 0, 'YXZ');
     camera.updateMatrixWorld();
 }
-export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
+export function Driver({ session: s, onReady, onVisit, onChange, onBoundary }: DriveProps) {
     const { gl, camera, size } = useThree();
     const model = useMemo(buildRay, []);
     const projected = useMemo(() => new Vector3(), []);
@@ -105,7 +122,10 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
         const portrait = aspect < 1.01;
         if (portrait !== s.portrait) {
             const atStart =
-                s.car.x === 0 && s.car.z === 0 && !s.car.goal && s.cameraYaw === (s.portrait ? 0.32 : 0);
+                s.car.x === 0 &&
+                s.car.z === 0 &&
+                !s.car.goal &&
+                s.cameraYaw === (s.portrait ? portraitAngle : 0);
             s.portrait = portrait;
             if (atStart) s.reset();
         }
@@ -125,10 +145,12 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
             if (s.paused || e.button !== 0) return;
             canvas.setPointerCapture(e.pointerId);
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            s.orbiting = true;
         };
         const move = (e: PointerEvent) => {
             const a = pointers.get(e.pointerId);
             if (!a || s.paused) return;
+            s.cameraHold = 1.3;
             const pinch = pointers.size === 2 ? separation() : 0;
             if (pointers.size === 1) {
                 s.cameraYaw -= (e.clientX - a.x) * 0.006;
@@ -140,6 +162,7 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
         };
         const up = (e: PointerEvent) => {
             pointers.delete(e.pointerId);
+            s.orbiting = pointers.size > 0;
         };
         const wheel = (e: WheelEvent) => {
             if (s.paused || e.ctrlKey) return;
@@ -149,7 +172,13 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
         const key = (e: KeyboardEvent) => {
             if (s.paused || e.ctrlKey || e.altKey || e.metaKey) return;
             const code = directions[e.code] || e.code;
-            if (['KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(code)) {
+            if (
+                code === 'Space' &&
+                e.target instanceof HTMLButtonElement &&
+                e.target.matches(':focus-visible')
+            )
+                return;
+            if (['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'].includes(code)) {
                 e.preventDefault();
                 if (e.type === 'keydown') {
                     car.cancel();
@@ -168,6 +197,7 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
         const release = () => {
             car.brake();
             pointers.clear();
+            s.orbiting = false;
         };
         window.addEventListener('keydown', key);
         window.addEventListener('keyup', key);
@@ -191,7 +221,9 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
         if (s.paused && loaded.current) return;
         const dt = Math.min(delta, 0.1);
         const car = s.car;
+        const hits = car.boundaryHits;
         for (let time = dt; time > 0; time -= 1 / 90) car.step(Math.min(time, 1 / 90));
+        if (car.boundaryHits !== hits) onBoundary();
         const { y, roll, pitch, contacts } = pose(car);
         const { rig, wheels, lamp } = model;
         rig.scale.setScalar(scale);
@@ -214,28 +246,37 @@ export function Driver({ session: s, onReady, onVisit, onChange }: DriveProps) {
             last.current = status;
             onChange(near, car.goal);
         }
-        const points = ids.map((id) => {
-            const { x, z } = places[id];
-            projected.set(x, surface(x, z) + (id === 'dock' ? 1.2 : 2.3), z).project(camera);
-            const behind = projected.z > 1;
-            const screenX = (1 + (behind ? -1 : 1) * projected.x) * size.width * 0.5;
-            const edge = behind || screenX < 56 || screenX > size.width - 56;
-            const left = edge ? (screenX < size.width / 2 ? 58 : size.width - 58) : screenX;
-            const top = edge
-                ? size.height * 0.48
-                : clamp((1 - projected.y) * size.height * 0.5, 127, size.height * 0.68);
-            return { left, top, edge, id };
-        });
-        if (Math.abs(points[0].left - points[1].left) < 108 && Math.abs(points[0].top - points[1].top) < 80)
-            points[1].top = Math.max(92, points[0].top - 80);
-        points.forEach(({ id, left, top, edge }) => {
+        for (const id of fixtureIds) {
             const button = s.pins[id];
-            if (!button) return;
+            if (!button) continue;
+            const {
+                position: [x, y, z],
+                offset,
+            } = fixtures[id];
+            projected.set(x, y + offset, z).project(camera);
+            const screenX = (projected.x + 1) * size.width * 0.5;
+            const screenY = (1 - projected.y) * size.height * 0.5;
+            const edge = projected.z > 1 || screenX < 28 || screenX > size.width - 28;
+            const active = id === near || id === car.goal;
+            const visible =
+                id === 'mail'
+                    ? !edge && Math.hypot(car.x - x, car.z - z) < 5.6 && car.z > z - 0.5
+                    : active || !edge;
+            if (button.hidden === visible) button.hidden = !visible;
+            if (!visible) continue;
+            let left = clamp(screenX, 48, size.width - 48);
+            let top = clamp(screenY, 108, size.height - 76);
+            if (edge) {
+                left = (projected.z > 1 ? screenX > size.width * 0.5 : screenX < size.width * 0.5)
+                    ? 52
+                    : size.width - 52;
+                top = size.height * 0.49;
+            }
+            const alignment = left < 95 ? 'left' : left > size.width - 95 ? 'right' : 'center';
+            if (button.dataset.align !== alignment) button.dataset.align = alignment;
             button.style.transform =
-                'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0) translate(-50%,-100%)';
-            const arrow = edge ? (left < size.width * 0.5 ? 'left' : 'right') : '';
-            if (button.dataset.edge !== arrow) button.dataset.edge = arrow;
-        });
+                'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0) translate(-50%,-50%)';
+        }
         if (!loaded.current) {
             loaded.current = true;
             onReady();

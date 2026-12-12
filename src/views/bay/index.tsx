@@ -1,101 +1,231 @@
-import { lazy, Suspense, useEffect, useRef, useState, useCallback } from 'react';
-import type { Destination } from '@/experience/player/motion';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { copy, initialLanguage, languageKey, type Language, type Panel, type Copy } from './copy';
+import type { DriveActions } from './BayWorld';
 import './bay.scss';
 
 const BayWorld = lazy(() => import('./BayWorld'));
 const webgl = !!document.createElement('canvas').getContext('webgl2');
+const email = 'aoyue1122@outlook.com';
 
-function Portfolio({ close, at }: { close: () => void; at: Destination }) {
-    const dialog = useRef<HTMLDialogElement>(null);
+function Switch({ lang, toggle }: { lang: Language; toggle: () => void }) {
+    return (
+        <button
+            className="bay-language"
+            aria-label={copy[lang].lang}
+            onClick={toggle}
+            title={copy[lang].lang}
+        >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="4.1" ry="9" />
+                <path d="M3 12h18" />
+            </svg>
+            <span lang={lang === 'zh' ? 'en' : 'zh'}>{lang === 'zh' ? 'EN' : '中文'}</span>
+        </button>
+    );
+}
+
+function Guide({ t }: { t: Copy }) {
+    return (
+        <section className="bay-guide">
+            <h2>{t.controls}</h2>
+            <p>{t.help}</p>
+            <p className="bay-touch">{t.touch}</p>
+            <div className="bay-keys">
+                {[
+                    [t.drive, 'W / S'],
+                    [t.turn, 'A / D'],
+                    [t.brake, 'Space'],
+                    [t.use, 'E'],
+                    [t.reset, 'R'],
+                ].map(([action, key]) => (
+                    <div key={key}>
+                        <span>{action}</span>
+                        <kbd>{key}</kbd>
+                    </div>
+                ))}
+                <p>{t.view}</p>
+            </div>
+        </section>
+    );
+}
+
+function Sheet({
+    panel,
+    open,
+    actions,
+    lang,
+    toggle,
+}: {
+    panel: Panel;
+    open: (panel: Panel | null) => void;
+    actions: React.MutableRefObject<DriveActions | null>;
+    lang: Language;
+    toggle: () => void;
+}) {
+    const sheet = useRef<HTMLDialogElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const t = copy[lang];
+    const title = { menu: t.title, studio: t.name, dock: t.work, mail: t.mail }[panel];
     useEffect(() => {
-        const sheet = dialog.current!;
-        sheet.showModal();
-        return () => sheet.close();
+        const dialog = sheet.current!;
+        dialog.showModal();
+        return () => dialog.close();
     }, []);
+    useEffect(() => {
+        heading.current?.focus({ preventScroll: true });
+        sheet.current?.scrollTo(0, 0);
+    }, [panel]);
+    function travel(action: 'studio' | 'dock' | 'reset') {
+        actions.current?.(action);
+        open(null);
+    }
     return (
         <dialog
             className="bay-sheet"
-            ref={dialog}
-            onCancel={close}
-            onClick={(e) => {
-                if (e.target === dialog.current && e.clientX < dialog.current.getBoundingClientRect().left)
-                    close();
+            ref={sheet}
+            aria-labelledby="bay-heading"
+            onCancel={(e) => {
+                e.preventDefault();
+                open(null);
             }}
-            aria-label="敖越的作品索引"
+            onClick={(e) => {
+                if (e.target === sheet.current && e.clientX < e.currentTarget.getBoundingClientRect().left)
+                    open(null);
+            }}
         >
-            <button onClick={close} className="bay-close" aria-label="返回海湾">
-                ×
-            </button>
-            <small>AO YUE　/　软件开发者</small>
-            {at === 'studio' ? (
+            <div className="bay-sheet-bar">
+                <button className="bay-menu-link" onClick={() => open(panel === 'menu' ? null : 'menu')}>
+                    ‹　{panel === 'menu' ? t.back : t.menu}
+                </button>
+                <Switch lang={lang} toggle={toggle} />
+                <button className="bay-close" onClick={() => open(null)} aria-label={t.close}>
+                    ×
+                </button>
+            </div>
+            <small>AO YUE　/　{panel === 'menu' ? t.menu : t.role}</small>
+            <h1 id="bay-heading" tabIndex={-1} ref={heading}>
+                {title}
+            </h1>
+            {panel === 'studio' && (
                 <>
-                    <h1>你好，我是敖越。</h1>
-                    <p>从 Web 3D 前端走到全栈开发，现在做手持扫描设备软件和 3DGS 三维重建。</p>
-                    <h2>R3D Core</h2>
+                    <p>{t.bio}</p>
+                    <h2>{t.future}</h2>
+                    <p>{t.ambition}</p>
                 </>
-            ) : (
-                <h1>R3D Core</h1>
             )}
-            <small>2026 至今　·　扫描设备与桌面工具</small>
-            <p>
-                我在 Jetson 上接入 ROS 2
-                雷达数据，参与设备联调、相机与雷达标定，负责桌面工具的交互、架构和开发，让分次采集的模型能在同一空间里对齐、编辑。
-            </p>
-            <h2>慧航云</h2>
-            <small>2025 至今　·　BIM / GIS</small>
-            <p>
-                我开发 Web 3D SDK
-                和服务端接口。模型合并绘制后，用户仍能选中一扇窗，在模型树中找到对应的构件和属性。
-            </p>
-            <h2>江西省社区警务平台</h2>
-            <small>2022 — 2025　·　三维地图</small>
-            <p>用 Cesium 展示城市三维数据，主导微前端架构改造，提取团队可以复用的地图交互和组件。</p>
-            <h2>下一步，机器人感知</h2>
-            <p>我想把手持扫描设备上的经验用到移动机器人上。Ray 是我为海湾设计的虚拟向导。</p>
-            <a href="mailto:aoyue1122@outlook.com">aoyue1122@outlook.com ↗</a>
+            {panel === 'dock' &&
+                t.projects.map((project) => (
+                    <article key={project.title}>
+                        <h2>{project.title}</h2>
+                        <small>{project.meta}</small>
+                        <p>{project.body}</p>
+                    </article>
+                ))}
+            {panel === 'mail' && (
+                <>
+                    <p>{t.contact}</p>
+                    <a className="bay-email" href={'mailto:' + email}>
+                        {email} ↗
+                    </a>
+                </>
+            )}
+            <div className="bay-links">
+                {panel !== 'studio' && (
+                    <button onClick={() => open('studio')}>
+                        {t.profile}
+                        <span>↗</span>
+                    </button>
+                )}
+                {panel !== 'dock' && (
+                    <button onClick={() => open('dock')}>
+                        {t.work}
+                        <span>↗</span>
+                    </button>
+                )}
+                {panel === 'studio' && (
+                    <button onClick={() => open('mail')}>
+                        {t.mail}
+                        <span>↗</span>
+                    </button>
+                )}
+            </div>
+            {panel === 'menu' && webgl && (
+                <>
+                    {actions.current && (
+                        <section className="bay-travel">
+                            <h2>{t.explore}</h2>
+                            <button onClick={() => travel('dock')}>{t.go.dock}</button>
+                            <button onClick={() => travel('studio')}>{t.go.studio}</button>
+                            <button onClick={() => travel('reset')}>{t.reset}</button>
+                        </section>
+                    )}
+                    <Guide t={t} />
+                </>
+            )}
         </dialog>
     );
 }
 
 export default function Bay() {
-    const [showWork, setShowWork] = useState(false);
-    const [at, setAt] = useState<Destination>('studio');
-    const visit = useCallback((place: Destination) => {
-        setAt(place);
-        setShowWork(true);
-    }, []);
+    const [lang, setLang] = useState<Language>(initialLanguage);
+    const [panel, open] = useState<Panel | null>(null);
+    const actions = useRef<DriveActions | null>(null);
+    const t = copy[lang];
+    const toggle = () => setLang((value) => (value === 'zh' ? 'en' : 'zh'));
+    const visit = useCallback((at: Panel) => open(at), []);
     useEffect(() => {
-        const title = document.title;
-        document.title = '曦光海湾 · 敖越 AO YUE';
+        const title = document.title,
+            language = document.documentElement.lang;
+        document.title = t.title + ' · ' + (lang === 'zh' ? '敖越 AO YUE' : 'Ao Yue');
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        try {
+            localStorage.setItem(languageKey, lang);
+        } catch {
+            /* Retain in-memory selection. */
+        }
         return () => {
             document.title = title;
+            document.documentElement.lang = language;
         };
-    }, []);
-
+    }, [lang, t]);
     return (
-        <main className="bay" aria-label="曦光海湾">
+        <main className="bay" aria-label={t.title} lang={lang}>
             {webgl ? (
                 <Suspense fallback={null}>
-                    <BayWorld paused={showWork} onVisit={visit} />
+                    <BayWorld t={t} paused={!!panel} onVisit={visit} actions={actions} />
                 </Suspense>
             ) : (
-                <p className="bay-notice">浏览器未启用 WebGL 2，可以直接浏览作品索引。</p>
+                <div className="bay-notice">
+                    <p>{t.fallback}</p>
+                    <button onClick={() => visit('dock')}>{t.work} ↗</button>
+                </div>
             )}
             <header className="bay-header">
-                <button className="bay-brand" onClick={() => visit('studio')} aria-label="敖越，个人经历">
+                <button className="bay-brand" onClick={() => visit('studio')} aria-label={t.identity}>
                     <svg viewBox="0 0 56 36" aria-hidden="true">
                         <path d="M2 31 18 4l15 27M11 31l7-12 6.9 12M27 4l11.5 19L50 4M38.5 23v8" />
                         <circle cx="50" cy="29" r="2.25" stroke="none" fill="#f5c582" />
                     </svg>
                     AO YUE
                 </button>
-                <span>敖越　软件开发者</span>
                 <nav>
-                    <button onClick={() => visit('studio')}>作品索引</button>
-                    <a href="mailto:aoyue1122@outlook.com">联系我 ↗</a>
+                    <Switch lang={lang} toggle={toggle} />
+                    <button
+                        className="bay-menu"
+                        onClick={() => visit('menu')}
+                        aria-label={t.menu}
+                        title={t.menu}
+                        aria-haspopup="dialog"
+                    >
+                        <svg viewBox="0 0 32 32" aria-hidden="true">
+                            <path d="M4 11h24M12 21h16" />
+                            <path d="M5 19l2 2-2 2-2-2z" fill="currentColor" stroke="none" />
+                        </svg>
+                    </button>
                 </nav>
             </header>
-            {showWork && <Portfolio at={at} close={() => setShowWork(false)} />}
+            {panel && <Sheet panel={panel} open={open} actions={actions} lang={lang} toggle={toggle} />}
         </main>
     );
 }

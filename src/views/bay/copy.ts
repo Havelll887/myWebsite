@@ -1,0 +1,120 @@
+export type Language = 'zh' | 'en';
+export type Panel = 'menu' | 'studio' | 'dock' | 'mail';
+export const languageKey = 'dawn-bay.language';
+export function initialLanguage(): Language {
+    try {
+        const saved = localStorage.getItem(languageKey);
+        if (saved === 'zh' || saved === 'en') return saved;
+    } catch {
+        /* Storage may be disabled in private mode. */
+    }
+    return navigator.language.toLowerCase().startsWith('en') ? 'en' : 'zh';
+}
+
+const zh = {
+    title: '曦光海湾',
+    lang: '切换至英文',
+    menu: '海湾菜单',
+    back: '回到海湾',
+    close: '关闭',
+    identity: '敖越的工作室',
+    name: '你好，我是敖越。',
+    role: '软件开发者',
+    bio: '从 Web 3D 前端走到全栈开发，现在做手持扫描设备软件和 3DGS 三维重建。',
+    future: '下一步，机器人感知',
+    ambition: '我想把手持扫描设备上的经验用到移动机器人上。Ray 是我为海湾设计的虚拟向导。',
+    work: '作品索引',
+    profile: '认识敖越',
+    mail: '工作室信箱',
+    write: '写封邮件',
+    studio: '工作室',
+    dock: '码头',
+    contact: '想聊聊 Web 3D、空间重建或机器人？可以写信给我。',
+    projects: [
+        {
+            title: 'R3D Core',
+            meta: '2026 至今　·　扫描设备与桌面工具',
+            body: '我在 Jetson 上接入 ROS 2 雷达数据，参与设备联调、相机与雷达标定，负责桌面工具的交互、架构和开发，让分次采集的模型能在同一空间里对齐、编辑。',
+        },
+        {
+            title: '慧航云',
+            meta: '2025 至今　·　BIM / GIS',
+            body: '我开发 Web 3D SDK 和服务端接口。模型合并绘制后，用户仍能选中一扇窗，在模型树中找到对应的构件和属性。',
+        },
+        {
+            title: '江西省社区警务平台',
+            meta: '2022 — 2025　·　三维地图',
+            body: '用 Cesium 展示城市三维数据，主导微前端架构改造，提取团队可以复用的地图交互和组件。',
+        },
+    ],
+    explore: '自动驾驶',
+    go: { studio: '前往工作室', dock: '前往码头' },
+    stop: '停止导航',
+    reset: '回到岔路口',
+    controls: '驾驶指南',
+    drive: '前进与倒车',
+    turn: '左右转向',
+    brake: '刹车',
+    view: '拖动环视，滚轮缩放',
+    use: '与附近的物件互动',
+    touch: '用左下角摇杆驾驶。拖动画面环视，双指捏合缩放。',
+    help: '点亮起的菱形，让 Ray 带你到达目的地。再点一次可以停下。',
+    edge: '前面的区域，留到下次再探索吧。',
+    blocked: '这里暂时过不去。可以从菜单回到岔路口。',
+    fallback: '浏览器未启用 WebGL 2，仍可直接查看作品和个人介绍。',
+};
+const en: typeof zh = {
+    title: 'Dawn Bay',
+    lang: 'Switch to Chinese',
+    menu: 'Bay menu',
+    back: 'Back to the bay',
+    close: 'Close',
+    identity: 'Ao Yue’s studio',
+    name: 'Hi, I’m Ao Yue.',
+    role: 'Software developer',
+    bio: 'I started in Web 3D front-end development, then moved into full-stack engineering. I now build software for handheld scanners and work on 3D Gaussian Splatting (3DGS) reconstruction.',
+    future: 'Next up, robot perception',
+    ambition:
+        'I want to apply what I’ve learned from handheld scanners to mobile robots. Ray is the virtual guide I designed for this bay.',
+    work: 'Selected work',
+    profile: 'Meet Ao Yue',
+    mail: 'Studio mailbox',
+    write: 'Send an email',
+    studio: 'Studio',
+    dock: 'Pier',
+    contact: 'Interested in Web 3D, spatial reconstruction or robotics? I’d love to hear from you.',
+    projects: [
+        {
+            title: 'R3D Core',
+            meta: '2026 – present · Scanning devices and desktop tools',
+            body: 'I integrated ROS 2 LiDAR data on Jetson and helped test the device and calibrate the camera and LiDAR. I designed and built the desktop tools that let users align and edit models from separate scans in one space.',
+        },
+        {
+            title: 'Huihang Cloud',
+            meta: '2025 – present · BIM / GIS',
+            body: 'I develop the Web 3D SDK and server APIs. Even after meshes are merged for rendering, users can pick a window and find that component and its properties in the model tree.',
+        },
+        {
+            title: 'Jiangxi Community Policing Platform',
+            meta: '2022 – 2025 · 3D maps',
+            body: 'I visualized city data in Cesium, led the transition to a micro-frontend architecture and built reusable map interactions and components for the team.',
+        },
+    ],
+    explore: 'Autopilot',
+    go: { studio: 'Drive to the studio', dock: 'Drive to the pier' },
+    stop: 'Stop navigation',
+    reset: 'Back to the fork',
+    controls: 'Driving guide',
+    drive: 'Forward and reverse',
+    turn: 'Steer left and right',
+    brake: 'Brake',
+    view: 'Drag to look around. Scroll to zoom.',
+    use: 'Interact with a nearby object',
+    touch: 'Use the joystick to drive. Drag to look around and pinch to zoom.',
+    help: 'Select a glowing diamond to let Ray drive you there. Select it again to stop.',
+    edge: 'Let’s save the path ahead for another day.',
+    blocked: 'No clear path here. Use the menu to return to the fork.',
+    fallback: 'WebGL 2 is unavailable. You can still explore my work and profile.',
+};
+export const copy = { zh, en };
+export type Copy = typeof zh;
