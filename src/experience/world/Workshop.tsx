@@ -1,3 +1,4 @@
+import { clearView, type Clearance } from './occlusion';
 import { useMemo } from 'react';
 import { AdditiveBlending, MeshLambertMaterial } from 'three';
 import { studio } from './land';
@@ -63,7 +64,8 @@ const vertex = `
         vEye=normalize(cameraPosition-w.xyz);
         gl_Position=projectionMatrix*viewMatrix*w;
     }`;
-export function Windows() {
+export function Windows({ clearance }: { clearance: Clearance }) {
+    const uniforms = useMemo(() => ({ clearance }), [clearance]);
     const { x, z, floor: y } = studio;
     const lights = useMemo(() => lanterns.map(([lx, ly, lz]) => [lx, ly, lz + 0.14] as const), []);
     return (
@@ -74,10 +76,13 @@ export function Windows() {
                     transparent
                     depthWrite={false}
                     vertexShader={vertex}
+                    uniforms={uniforms}
                     fragmentShader={`
+                ${clearView}
                 varying vec2 vUv;
                 varying vec3 vEye;
                 void main(){
+                    hideForeground();
                     vec3 eye=normalize(vEye);
                     float incidence=1.-max(0.,eye.z);
                     float band=vUv.x+eye.x*.21-vUv.y*.17;
@@ -97,9 +102,12 @@ export function Windows() {
                         depthWrite={false}
                         blending={AdditiveBlending}
                         vertexShader={vertex}
+                        uniforms={uniforms}
                         fragmentShader={`
+                ${clearView}
                 varying vec2 vUv;
                 void main(){
+                    hideForeground();
                     float r=length(vUv-.5);
                     float glow=pow(max(0.,1.-2.*r),3.);
                     gl_FragColor=vec4(1.,.52,.133,glow*.72);

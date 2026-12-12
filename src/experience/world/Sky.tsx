@@ -35,7 +35,11 @@ export function Sky() {
                     // Blend the seam behind the arrival point.
                     float seam=smoothstep(.0,.055,min(x,1.-x));
                     rgb=mix(.5*(texture2D(panorama,vec2(.999,y)).rgb+texture2D(panorama,vec2(.001,y)).rgb),rgb,seam);
-                    gl_FragColor=vec4(rgb*vec3(1.06,1.07,1.12),1.);
+                    rgb*=vec3(1.06,1.07,1.12);
+                    // Continue the distant sea up to the true horizon at every camera height.
+                    float glint=exp(-235.*dot(normalize(v.xz)+vec2(.643,.766),normalize(v.xz)+vec2(.643,.766)));
+                    vec3 haze=vec3(.24,.39,.70)+vec3(1.,.49,.18)*glint*.434;
+                    gl_FragColor=vec4(mix(rgb,haze,1.-smoothstep(-.004,.001,v.y)),1.);
                     #include <colorspace_fragment>
                 }
             `}

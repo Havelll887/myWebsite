@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three';
-import { Rover, goalPoint } from './motion';
+import { Companion, goalPoint } from './motion';
 import { onPier, roadDistance, shore, surface } from '../world/land';
 
 const capacity = 150;
@@ -12,8 +12,8 @@ function markerHeight(x: number, z: number) {
 }
 
 // Reuse the validated waypoints for the ground trace. Markers are depth-tested
-// so they disappear behind a hill, a wheel or an obstacle.
-export function Waypoint({ car }: { car: Rover }) {
+// so they disappear behind a hill, Ray or an obstacle.
+export function Waypoint({ ray }: { ray: Companion }) {
     const trace = useRef<InstancedMesh>(null);
     const end = useRef<Group>(null);
     const wave = useRef<Mesh>(null);
@@ -23,9 +23,9 @@ export function Waypoint({ car }: { car: Rover }) {
         if (!trace.current || !end.current || !wave.current) return;
         const dots = trace.current,
             ring = end.current;
-        ring.visible = dots.visible = !!car.goal;
-        if (!car.goal) return;
-        const [x, z] = goalPoint(car.goal);
+        ring.visible = dots.visible = !!ray.goal;
+        if (!ray.goal) return;
+        const [x, z] = goalPoint(ray.goal);
         ring.position.set(x, markerHeight(x, z), z);
         normal
             .set(
@@ -35,22 +35,22 @@ export function Waypoint({ car }: { car: Rover }) {
             )
             .normalize();
         ring.quaternion.setFromUnitVectors(up, normal);
-        const phase = clock.elapsedTime * 3.7;
+        const phase = clock.elapsedTime * 1.8;
         wave.current.scale.setScalar(1.17 + 0.17 * Math.sin(phase));
         let count = 0;
         // Step backwards from the destination to keep each dot fixed as Ray advances.
         let px = x,
             pz = z,
             offset = 0.54;
-        for (let i = car.path.length - 2; i >= -1 && count < capacity; i--) {
-            const [nx, nz] = i < 0 ? [car.x, car.z] : car.path[i];
+        for (let i = ray.path.length - 2; i >= -1 && count < capacity; i--) {
+            const [nx, nz] = i < 0 ? [ray.x, ray.z] : ray.path[i];
             const len = Math.hypot(nx - px, nz - pz);
             while (offset < len && count < capacity) {
                 const a = px + ((nx - px) * offset) / len,
                     b = pz + ((nz - pz) * offset) / len;
-                if (Math.hypot(car.x - a, car.z - b) > 0.94) {
+                if (Math.hypot(ray.x - a, ray.z - b) > 0.94) {
                     bead.position.set(a, markerHeight(a, b), b);
-                    bead.scale.setScalar(0.062 + 0.017 * Math.cos(phase + count * 0.56));
+                    bead.scale.setScalar(0.044 + 0.007 * Math.cos(phase + count * 0.56));
                     bead.updateMatrix();
                     dots.setMatrixAt(count++, bead.matrix);
                 }

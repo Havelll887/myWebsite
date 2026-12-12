@@ -33,10 +33,10 @@ export default function Experience({ signs, ...props }: DriveProps & { signs: Si
                     shadow-camera-far={110}
                 />
                 <Sky />
-                <Coast />
-                <BayFixtures signs={signs} />
-                <Waypoint car={props.session.car} />
-                <Grove />
+                <Coast clearance={props.session.clearance} />
+                <BayFixtures signs={signs} clearance={props.session.clearance} />
+                <Waypoint ray={props.session.ray} />
+                <Grove clearance={props.session.clearance} />
                 <Meadow />
                 <Driver {...props} />
             </Canvas>

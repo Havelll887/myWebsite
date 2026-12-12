@@ -2,42 +2,40 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
 import { buildRay } from './model';
-import { Rover, wrap, places } from './motion';
+import { TapPair } from './taps';
+import { Companion } from './motion';
 import type { Fixture } from '../world/fixtures';
 import { pick, type Selection } from './picking';
-import { barriers, clamp, ground, intersects, surface, walls } from '../world/land';
-const scenery = barriers.slice(walls.length);
-const portraitAngle = 0.576;
+import type { BaySound } from '../sound';
+import { clamp, surface, onPier } from '../world/land';
+const portraitAngle = 0.632;
+const landscapeAngle = 0.052;
 
 export class DriveSession {
     portrait = false;
-    car = new Rover();
+    ray = new Companion();
+    readonly clearance = { value: 0 };
     paused = false;
-    cameraYaw = 0;
+    cameraYaw = landscapeAngle;
     pitch = 0.465;
     zoom = 4.85;
     visitOnArrival: Fixture | null = null;
-    cameraHold = 0;
-    orbiting = false;
-    cameraDistance = this.zoom;
     cameraHeight: number | null = null;
     reset() {
         this.visitOnArrival = null;
-        this.car.reset();
-        this.cameraYaw = this.portrait ? portraitAngle : 0;
+        this.ray.reset();
+        this.cameraYaw = this.portrait ? portraitAngle : landscapeAngle;
         this.pitch = 0.465;
         this.zoom = this.portrait ? 5.65 : 4.85;
-        this.cameraDistance = this.zoom;
         this.cameraHeight = null;
-        this.cameraHold = 0;
-        this.orbiting = false;
     }
 }
 export type DriveProps = {
+    sound: BaySound;
     session: DriveSession;
     onReady: () => void;
     onVisit: (id: Fixture) => void;
-    onPick: (selection: Selection) => void;
+    onPick: (selection: Selection, confirmed: boolean) => void;
     onBoundary: () => void;
 };
 const directions: Record<string, string> = {
@@ -47,72 +45,24 @@ const directions: Record<string, string> = {
     ArrowRight: 'KeyD',
 };
 
-const scale = 0.75;
-function pose(car: Rover) {
-    const sx = Math.sin(car.yaw),
-        cz = Math.cos(car.yaw);
-    const H = (x: number, z: number) => surface(car.x + cz * x + sx * z, car.z - sx * x + cz * z);
-    const dx = 0.72 * scale,
-        dz = 0.632 * scale;
-    const fl = H(-dx, -dz),
-        fr = H(dx, -dz),
-        bl = H(-dx, dz),
-        br = H(dx, dz);
-    return {
-        y: (fl + fr + bl + br) / 4,
-        roll: Math.atan((fr + br - fl - bl) / (4 * dx)),
-        pitch: Math.atan((fl + fr - bl - br) / (4 * dz)),
-        contacts: [fl, bl, fr, br],
-    };
-}
-function orbit(camera: PerspectiveCamera, s: DriveSession, y: number, dt: number) {
-    const { x, z, yaw, speed } = s.car;
-    s.cameraHold = Math.max(0, s.cameraHold - dt);
-    if (!s.orbiting && s.cameraHold <= 0 && (Math.abs(speed) > 0.08 || s.car.goal)) {
-        // Align with the entrance on the final approach, leaving free orbit available at rest.
-        const approach =
-            s.car.goal === 'studio'
-                ? clamp(1 - Math.hypot(x - places.studio.x, z - places.studio.z) / 3.9, 0, 1)
-                : 0;
-        const facing = yaw + wrap(-yaw) * approach;
-        const turn = wrap(facing - s.cameraYaw) * (1 - Math.exp(-dt * 5.4));
-        s.cameraYaw += clamp(turn, -dt * 2.65, dt * 2.65);
-    }
-    const az = s.cameraYaw,
-        el = s.pitch,
-        dx = Math.sin(az) * Math.cos(el),
-        dz = Math.cos(az) * Math.cos(el),
-        dy = Math.sin(el);
-    s.cameraHeight = (s.cameraHeight ?? y) + (y - (s.cameraHeight ?? y)) * (1 - Math.exp(-dt * 10));
-    const aimY = s.cameraHeight + 0.35;
-    let dist = s.zoom;
-    for (let d = 0.35; d <= s.zoom; d += 0.16) {
-        const px = x + d * dx,
-            pz = z + d * dz;
-        if (
-            walls.some((b) => intersects(px, pz, b, 0.31) && aimY + dy * d < ground(b.x, b.z) + 6.8) ||
-            scenery.some(
-                (b) =>
-                    intersects(px, pz, b, 0.14) &&
-                    aimY + dy * d < ground(b.x, b.z) + (b.rx > 1 ? 5 : b.rx > 0.5 ? 0.78 : 4.5)
-            )
-        ) {
-            dist = Math.max(0.45, d - 0.18);
-            break;
-        }
-    }
-    // Retract immediately for a solid wall, ease out again once the sightline clears.
-    s.cameraDistance = Math.min(dist, s.cameraDistance + (dist - s.cameraDistance) * (1 - Math.exp(-dt * 7)));
-    dist = s.cameraDistance;
-    const px = x + dx * dist,
-        pz = z + dz * dist;
-    const py = Math.max(aimY + dy * dist, surface(px, pz) + 0.46, aimY + 2.03 - dist * 0.61);
-    const tilt = Math.atan2(py - aimY, dist * Math.cos(el));
-    camera.position.set(px, py, pz);
-    camera.rotation.set(-tilt + Math.min(0.3, dist * 0.088), az, 0, 'YXZ');
+// Orbit angles and distance belong to the visitor. Never steer the camera with
+// the character or drive the camera from an animated bone.
+function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt: number) {
+    const { x, z } = s.ray;
+    const { cameraYaw: yaw, pitch, zoom } = s;
+    const radius = zoom * Math.cos(pitch);
+    const y = s.cameraHeight ?? groundY;
+    s.cameraHeight = y + (groundY - y) * (1 - Math.exp(-dt * 7));
+    camera.position.set(
+        x + radius * Math.sin(yaw),
+        s.cameraHeight + 0.55 + zoom * Math.sin(pitch),
+        z + radius * Math.cos(yaw)
+    );
+    camera.rotation.set(-pitch + Math.min(0.275, zoom * 0.074), yaw, 0, 'YXZ');
+    s.clearance.value = zoom * 0.96 - 0.79;
     camera.updateMatrixWorld();
 }
-export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: DriveProps) {
+export function Driver({ sound, session: s, onReady, onVisit, onPick, onBoundary }: DriveProps) {
     const { gl, camera, size, scene } = useThree();
     const model = useMemo(buildRay, []);
     const drawn = useRef(false);
@@ -123,10 +73,10 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
         const portrait = aspect < 1.01;
         if (portrait !== s.portrait) {
             const atStart =
-                s.car.x === 0 &&
-                s.car.z === 0 &&
-                !s.car.goal &&
-                s.cameraYaw === (s.portrait ? portraitAngle : 0);
+                s.ray.x === 0 &&
+                s.ray.z === 0 &&
+                !s.ray.goal &&
+                s.cameraYaw === (s.portrait ? portraitAngle : landscapeAngle);
             s.portrait = portrait;
             if (atStart) s.reset();
         }
@@ -136,9 +86,13 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
     useEffect(() => () => model.dispose(), [model]);
     useEffect(() => {
         const canvas = gl.domElement,
-            car = s.car;
+            ray = s.ray;
         const pointers = new Map<number, { x: number; y: number }>();
         let tap: { x: number; y: number; id: number } | null = null;
+        const taps = new TapPair();
+        const interrupt = (e: PointerEvent) => {
+            if (e.target !== canvas || e.button !== 0) taps.clear();
+        };
         const separation = () => {
             const [a, b] = Array.from(pointers.values());
             return Math.hypot(a.x - b.x, a.y - b.y);
@@ -148,14 +102,14 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
             canvas.setPointerCapture(e.pointerId);
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
-            s.orbiting = true;
+            if (!tap) taps.clear();
         };
         const move = (e: PointerEvent) => {
             const a = pointers.get(e.pointerId);
             if (!a || s.paused) return;
             if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6) return;
             tap = null;
-            s.cameraHold = 1.3;
+            taps.clear();
             const pinch = pointers.size === 2 ? separation() : 0;
             if (pointers.size === 1) {
                 s.cameraYaw -= (e.clientX - a.x) * 0.006;
@@ -166,6 +120,7 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
             if (pinch) s.zoom = clamp((s.zoom * pinch) / Math.max(1, separation()), 2.35, 11);
         };
         const up = (e: PointerEvent) => {
+            if (!pointers.has(e.pointerId)) return;
             const click =
                 tap &&
                 tap.id === e.pointerId &&
@@ -173,19 +128,25 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
                 Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6;
             tap = null;
             pointers.delete(e.pointerId);
-            s.orbiting = pointers.size > 0;
-            if (click && !s.paused) {
-                const hit = pick(scene, camera, canvas, e);
-                if (hit) onPick(hit);
+            if (!click || s.paused) {
+                taps.clear();
+                return;
             }
+            const confirmed = taps.confirm(e);
+            // A single press may stop Ray or open something already within reach.
+            if (!confirmed && !ray.goal && !ray.near) return;
+            const hit = pick(scene, camera, canvas, e);
+            if (hit) onPick(hit, confirmed);
         };
         const wheel = (e: WheelEvent) => {
             if (s.paused || e.ctrlKey) return;
             e.preventDefault();
+            taps.clear();
             s.zoom = clamp(s.zoom * Math.exp(e.deltaY * 0.001), 2.35, 11);
         };
         const key = (e: KeyboardEvent) => {
             if (s.paused || e.ctrlKey || e.altKey || e.metaKey) return;
+            taps.clear();
             const code = directions[e.code] || e.code;
             if (
                 code === 'Space' &&
@@ -197,30 +158,31 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
                 e.preventDefault();
                 if (e.type === 'keydown') {
                     s.visitOnArrival = null;
-                    car.cancel();
-                    car.keys.add(code);
-                } else car.keys.delete(code);
+                    ray.cancel();
+                    ray.keys.add(code);
+                } else ray.keys.delete(code);
             }
             if (e.type === 'keydown' && !e.repeat) {
                 if (code === 'KeyR') s.reset();
-                if (code === 'KeyE' && car.near) {
+                if (code === 'KeyE' && ray.near) {
                     s.visitOnArrival = null;
-                    car.cancel();
-                    onVisit(car.near);
+                    ray.cancel();
+                    onVisit(ray.near);
                 }
                 if (code === 'Escape') {
                     s.visitOnArrival = null;
-                    car.cancel();
-                    car.brake();
+                    ray.cancel();
+                    ray.brake();
                 }
             }
         };
         const release = () => {
-            car.brake();
+            ray.brake();
             tap = null;
             pointers.clear();
-            s.orbiting = false;
+            taps.clear();
         };
+        window.addEventListener('pointerdown', interrupt, true);
         window.addEventListener('keydown', key);
         window.addEventListener('keyup', key);
         window.addEventListener('blur', release);
@@ -232,6 +194,7 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
         canvas.addEventListener('wheel', wheel, { passive: false });
         return () => {
             release();
+            window.removeEventListener('pointerdown', interrupt, true);
             window.removeEventListener('keydown', key);
             window.removeEventListener('keyup', key);
             window.removeEventListener('blur', release);
@@ -246,32 +209,25 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
     useFrame(({ camera }, delta) => {
         if (s.paused && loaded.current) return;
         const dt = Math.min(delta, 0.1);
-        const car = s.car;
-        const goal = car.goal;
-        const hits = car.boundaryHits;
-        for (let time = dt; time > 0; time -= 1 / 90) car.step(Math.min(time, 1 / 90));
-        if (car.boundaryHits !== hits) onBoundary();
-        if (goal && !car.goal && s.visitOnArrival) {
+        const ray = s.ray;
+        ray.viewYaw = s.cameraYaw;
+        const goal = ray.goal;
+        const hits = ray.boundaryHits;
+        const step = model.footfall(ray.distance);
+        for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
+        if (step !== model.footfall(ray.distance)) sound.step(onPier(ray.x, ray.z));
+        if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
+        if (ray.boundaryHits !== hits) onBoundary();
+        if (goal && !ray.goal && s.visitOnArrival) {
             const at = s.visitOnArrival;
             s.visitOnArrival = null;
-            if (car.near === goal) onVisit(at);
+            if (ray.near === goal) onVisit(at);
         }
-        const { y, roll, pitch, contacts } = pose(car);
-        const { rig, wheels, lamp } = model;
-        rig.scale.setScalar(scale);
-        rig.position.set(car.x, y + 0.016, car.z);
-        rig.rotation.set(pitch, car.yaw, roll, 'YXZ');
-        wheels.forEach(({ mount, u, end }, i) => {
-            u.rotation.x = -car.roll / (scale * 0.318);
-            mount.rotation.y = end < 0 ? car.steering : 0;
-            const gap =
-                (contacts[i] - y) / scale -
-                mount.position.x * Math.sin(roll) +
-                mount.position.z * Math.sin(pitch);
-            mount.position.y = 0.316 + clamp(gap, -0.12, 0.12);
-        });
-        lamp.material.opacity = 0.8 * Math.max(0, Math.cos(car.yaw - s.cameraYaw));
-        orbit(camera as PerspectiveCamera, s, y, dt);
+        const y = surface(ray.x, ray.z);
+        model.rig.position.set(ray.x, y + 0.013, ray.z);
+        model.rig.rotation.y = ray.yaw + Math.PI;
+        model.animate(dt, ray.distance, ray.speed);
+        follow(camera as PerspectiveCamera, s, y, dt);
         // Reveal only after a complete frame with the sky, terrain and props has been rendered.
         if (!drawn.current) {
             drawn.current = true;
@@ -281,6 +237,6 @@ export function Driver({ session: s, onReady, onVisit, onPick, onBoundary }: Dri
             loaded.current = true;
             onReady();
         }
-    });
+    }, -1);
     return <primitive object={model.rig} />;
 }

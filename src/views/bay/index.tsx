@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { copy, initialLanguage, languageKey, type Language, type Panel, type Copy } from './copy';
+import { BaySound } from '@/experience/sound';
 import type { DriveActions } from './BayWorld';
 import './bay.scss';
 
@@ -206,6 +207,23 @@ function Sheet({
 }
 
 export default function Bay() {
+    const [sound] = useState(() => new BaySound());
+    const [muted, setMuted] = useState(sound.muted);
+    useEffect(() => {
+        const unlock = (e: Event) => {
+            if (e.target instanceof Element && e.target.closest('.bay-audio')) return;
+            sound.unlock();
+        };
+        window.addEventListener('pointerup', unlock, true);
+        window.addEventListener('keydown', unlock, true);
+        document.addEventListener('visibilitychange', sound.sync);
+        return () => {
+            window.removeEventListener('pointerup', unlock, true);
+            window.removeEventListener('keydown', unlock, true);
+            document.removeEventListener('visibilitychange', sound.sync);
+            sound.dispose();
+        };
+    }, [sound]);
     const [lang, setLang] = useState<Language>(initialLanguage);
     const [panel, open] = useState<Panel | null>(null);
     const [phase, setPhase] = useState<'loading' | 'reveal' | 'ready' | 'static' | 'failed'>(
@@ -215,7 +233,13 @@ export default function Bay() {
     const actions = useRef<DriveActions | null>(null);
     const t = copy[lang];
     const toggle = () => setLang((value) => (value === 'zh' ? 'en' : 'zh'));
-    const visit = useCallback((at: Panel) => open(at), []);
+    const visit = useCallback(
+        (at: Panel) => {
+            sound.cue('open');
+            open(at);
+        },
+        [sound]
+    );
     useEffect(() => {
         const title = document.title,
             language = document.documentElement.lang;
@@ -246,6 +270,7 @@ export default function Bay() {
                             <Suspense fallback={null}>
                                 <BayWorld
                                     t={t}
+                                    sound={sound}
                                     paused={!!panel}
                                     onVisit={visit}
                                     actions={actions}
@@ -275,6 +300,21 @@ export default function Bay() {
                     AO YUE
                 </button>
                 <nav>
+                    <button
+                        className="bay-audio"
+                        aria-label={muted ? t.unmute : t.mute}
+                        title={muted ? t.unmute : t.mute}
+                        onClick={() => setMuted(sound.toggle())}
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3 9h4l5-4v14l-5-4H3Z" />
+                            {muted ? (
+                                <path d="m16 10 5 5m-5 0 5-5" />
+                            ) : (
+                                <path d="M15.5 8.5a5 5 0 0 1 0 7 M18 5.5a8.5 8.5 0 0 1 0 13" />
+                            )}
+                        </svg>
+                    </button>
                     <Switch lang={lang} toggle={toggle} />
                     <button
                         className="bay-menu"

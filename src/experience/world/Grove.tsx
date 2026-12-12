@@ -1,3 +1,4 @@
+import { clearView, withClearance, type Clearance } from './occlusion';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useEffect, useMemo } from 'react';
@@ -261,10 +262,13 @@ function grove() {
     return { quads, wood: b.geometry(), rocks: minerals.geometry() };
 }
 
-export function Grove() {
+export function Grove({ clearance }: { clearance: Clearance }) {
     const atlas = useLoader(TextureLoader, process.env.PUBLIC_URL + '/textures/coast-foliage.webp');
     atlas.colorSpace = SRGBColorSpace;
-    const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 } }), [atlas]);
+    const uniforms = useMemo(
+        () => ({ clearance, atlas: { value: atlas }, time: { value: 0 } }),
+        [atlas, clearance]
+    );
     const { quads, wood, rocks } = useMemo(grove, []);
     useEffect(
         () => () => {
@@ -279,8 +283,12 @@ export function Grove() {
     });
     return (
         <>
-            <mesh geometry={wood} userData={{ bayHit: 'land' }} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={barkShader} />
+            <mesh geometry={wood} userData={{ bayHit: 'land', clearance }} castShadow receiveShadow>
+                <meshLambertMaterial
+                    vertexColors
+                    onBeforeCompile={withClearance(barkShader, clearance)}
+                    customProgramCacheKey={() => 'trees'}
+                />
             </mesh>
             <mesh geometry={rocks} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={stoneShader} />
@@ -317,11 +325,13 @@ export function Grove() {
                 else vUv=mix(vec2(.515,.115),vec2(.984,.467),uv);
             }`}
                     fragmentShader={`
+                ${clearView}
                 uniform sampler2D atlas;
                 varying vec2 vUv;
                 varying vec3 vTint;
                 varying float haze;
                 void main(){
+                    hideForeground();
                     vec4 tex=texture2D(atlas,vUv);
                     if(tex.a<.47) discard;
                     vec3 leaf=tex.rgb*vTint;

@@ -1,88 +1,90 @@
 /* eslint-env jest */
-import { clearance, passable, Rover, walkingTarget, dockLimits } from './motion';
+import { TapPair } from './taps';
+import { clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { pier, onPier, surface } from '../world/land';
 
 test('Ray can navigate to either landmark and back from the other', () => {
-    const car = new Rover();
+    const ray = new Companion();
     for (const name of ['dock', 'studio', 'dock']) {
-        expect(car.go(name)).toBe(true);
-        for (let i = 0; i < 1200 && car.goal; i++) {
-            car.step(1 / 60);
-            expect(passable(car.x, car.z)).toBe(true);
+        expect(ray.go(name)).toBe(true);
+        for (let i = 0; i < 1200 && ray.goal; i++) {
+            ray.step(1 / 60);
+            expect(passable(ray.x, ray.z)).toBe(true);
         }
-        expect(car.goal).toBeNull();
-        expect(car.near).toEqual(name);
+        expect(ray.goal).toBeNull();
+        expect(ray.near).toEqual(name);
     }
 });
-test('manual input cancels navigation, water and walls stop the car', () => {
-    const car = new Rover();
-    car.go('studio');
-    car.keys.add('KeyW');
-    car.yaw = Math.PI / 2;
-    for (let i = 0; i < 210; i++) car.step(1 / 60);
-    expect(car.goal).toBeNull();
-    expect(car.x).toBeLessThan(-2);
-    expect(car.x).toBeGreaterThan(-10);
-    expect(car.speed).toBe(0);
-    car.reset();
-    car.x = 12.8;
-    car.z = -12;
-    car.keys.add('KeyW');
-    for (let i = 0; i < 180; i++) car.step(1 / 60);
-    expect(car.z).toBeGreaterThan(-15.6);
-    expect(car.speed).toBe(0);
-    car.keys.clear();
-    car.keys.add('KeyS');
-    car.step(0.016);
-    expect(car.speed).toBeLessThan(0);
+test('manual input cancels navigation, water and walls stop Ray', () => {
+    const ray = new Companion();
+    ray.go('studio');
+    ray.keys.add('KeyW');
+    ray.viewYaw = Math.PI / 2;
+    for (let i = 0; i < 210; i++) ray.step(1 / 60);
+    expect(ray.goal).toBeNull();
+    expect(ray.x).toBeLessThan(-2);
+    expect(ray.x).toBeGreaterThan(-10);
+    expect(ray.speed).toBe(0);
+    ray.reset();
+    ray.x = 12.8;
+    ray.z = -12;
+    ray.keys.add('KeyW');
+    for (let i = 0; i < 180; i++) ray.step(1 / 60);
+    expect(ray.z).toBeGreaterThan(-15.6);
+    expect(ray.speed).toBe(0);
+    ray.keys.clear();
+    ray.keys.add('KeyS');
+    const prev = ray.z;
+    ray.step(0.016);
+    expect(ray.z).toBeGreaterThan(prev);
 });
 
-const run = (car, seconds) => {
-    for (let i = 0; i < seconds * 90; i++) car.step(1 / 90);
+const run = (ray, seconds) => {
+    for (let i = 0; i < seconds * 90; i++) ray.step(1 / 90);
 };
-test('steer progressively, hold a heading at rest and brake faster with Space', () => {
-    const car = new Rover();
-    car.keys.add('KeyD');
-    run(car, 0.5);
-    expect(car.yaw).toBe(0);
-    expect(car.steering).toBeLessThan(-0.4);
-    car.keys.add('KeyW');
-    run(car, 0.4);
-    expect(car.x).toBeGreaterThan(0);
-    expect(car.yaw).toBeLessThan(0);
-    car.reset();
-    car.keys.add('KeyW');
-    run(car, 0.6);
-    const speed = car.speed;
-    car.keys.clear();
-    run(car, 0.15);
-    const coasting = car.speed;
-    car.speed = speed;
-    car.keys.add('Space');
-    run(car, 0.15);
-    expect(car.speed).toBeLessThan(coasting);
-    run(car, 0.4);
-    expect(car.speed).toBe(0);
+test('movement follows the selected view, diagonal speed stays bounded and Space stops quickly', () => {
+    const ray = new Companion();
+    ray.keys.add('KeyD');
+    run(ray, 0.5);
+    expect(ray.z).toBeCloseTo(0);
+    expect(ray.x).toBeGreaterThan(1);
+    ray.keys.add('KeyW');
+    run(ray, 0.5);
+    expect(ray.z).toBeLessThan(-1);
+    expect(ray.speed).toBeLessThanOrEqual(4.4);
+    ray.reset();
+    ray.keys.add('KeyW');
+    run(ray, 0.6);
+    const speed = ray.speed;
+    ray.keys.clear();
+    run(ray, 0.1);
+    const coasting = ray.speed;
+    ray.speed = speed;
+    ray.keys.add('Space');
+    run(ray, 0.1);
+    expect(ray.speed).toBeLessThan(coasting);
+    run(ray, 0.4);
+    expect(ray.speed).toBe(0);
 });
 test('northern road stops once per encounter and reversing lets Ray leave', () => {
-    const car = new Rover();
-    car.z = -21;
-    car.keys.add('KeyW');
-    run(car, 5);
-    expect(car.boundaryHits).toBe(1);
-    expect(clearance(car.x, car.z)).toBeGreaterThanOrEqual(0);
-    expect(car.z).toBeLessThan(-28);
-    expect(car.speed).toBe(0);
-    car.keys.clear();
-    car.keys.add('KeyS');
-    run(car, 1);
-    expect(car.z).toBeGreaterThan(-27);
-    car.keys.clear();
-    car.keys.add('KeyW');
-    run(car, 3);
-    expect(car.boundaryHits).toBe(2);
-    expect(car.go('studio')).toBe(true);
-    expect(car.path.every(([x, z]) => clearance(x, z) >= 0)).toBe(true);
+    const ray = new Companion();
+    ray.z = -21;
+    ray.keys.add('KeyW');
+    run(ray, 5);
+    expect(ray.boundaryHits).toBe(1);
+    expect(clearance(ray.x, ray.z)).toBeGreaterThanOrEqual(0);
+    expect(ray.z).toBeLessThan(-28);
+    expect(ray.speed).toBe(0);
+    ray.keys.clear();
+    ray.keys.add('KeyS');
+    run(ray, 1);
+    expect(ray.z).toBeGreaterThan(-27);
+    ray.keys.clear();
+    ray.keys.add('KeyW');
+    run(ray, 3);
+    expect(ray.boundaryHits).toBe(2);
+    expect(ray.go('studio')).toBe(true);
+    expect(ray.path.every(([x, z]) => clearance(x, z) >= 0)).toBe(true);
 });
 test('unfinished areas are sealed, ordinary contacts do not raise an exploration reminder', () => {
     for (const [x, z] of [
@@ -93,21 +95,21 @@ test('unfinished areas are sealed, ordinary contacts do not raise an exploration
         [0, 11],
     ])
         expect(passable(x, z)).toBe(false);
-    const car = new Rover();
-    car.x = 11.9;
-    car.z = -12;
-    car.keys.add('KeyW');
-    run(car, 2);
-    expect(car.speed).toBe(0);
-    expect(car.boundaryHits).toBe(0);
-    car.reset();
-    car.keys.add('KeyS');
-    run(car, 5);
-    expect(car.boundaryHits).toBe(1);
-    expect(car.z).toBeLessThanOrEqual(10);
+    const ray = new Companion();
+    ray.x = 11.9;
+    ray.z = -12;
+    ray.keys.add('KeyW');
+    run(ray, 2);
+    expect(ray.speed).toBe(0);
+    expect(ray.boundaryHits).toBe(0);
+    ray.reset();
+    ray.keys.add('KeyS');
+    run(ray, 5);
+    expect(ray.boundaryHits).toBe(1);
+    expect(ray.z).toBeLessThanOrEqual(10);
 });
 
-test('rotating near a rail or the end of the dock keeps all four contacts on the planks', () => {
+test('rotating near a rail or the end of the dock keeps the entire footprint on the planks', () => {
     expect(passable(-17.46, pier.z)).toBe(false);
     expect(passable(-15, pier.z + 0.57)).toBe(false);
     for (const side of [-1, 1]) {
@@ -124,37 +126,65 @@ test('rotating near a rail or the end of the dock keeps all four contacts on the
         }
     }
 });
-test('full throttle at the end, along either edge, and reverse cannot push Ray into the water', () => {
+test('sustained movement at the end, along either edge, and reverse cannot push Ray into the water', () => {
     for (const yaw of [Math.PI / 2, -Math.PI / 2, 0, Math.PI, 1.22, 1.97]) {
-        const car = new Rover();
-        car.x = -15;
-        car.z = pier.z;
-        car.yaw = yaw;
-        car.keys.add(yaw < 0 ? 'KeyS' : 'KeyW');
-        run(car, 4);
-        expect(car.x).toBeGreaterThanOrEqual(dockLimits.end);
-        expect(Math.abs(car.z - pier.z)).toBeLessThanOrEqual(dockLimits.halfLane);
-        expect(car.speed).toBe(0);
+        const ray = new Companion();
+        ray.x = -15;
+        ray.z = pier.z;
+        ray.viewYaw = yaw;
+        ray.keys.add(yaw < 0 ? 'KeyS' : 'KeyW');
+        run(ray, 4);
+        expect(ray.x).toBeGreaterThanOrEqual(dockLimits.end);
+        expect(Math.abs(ray.z - pier.z)).toBeLessThanOrEqual(dockLimits.halfLane);
+        expect(ray.speed).toBe(0);
     }
 });
 test('custom navigation reaches a clicked point, changes route, and can exit a tight pier', () => {
-    const car = new Rover();
+    const ray = new Companion();
     const tip = walkingTarget(pier.end + 0.02, pier.z + 0.96);
     expect(tip).toEqual([dockLimits.end, pier.z]);
     for (const point of [[1.6, -6.8], tip, [-5.7, -12], [10, -13], [1, -20], [0, 0]]) {
-        expect(car.go(point)).toBe(true);
-        for (let i = 0; i < 1500 && car.goal; i++) {
-            car.step(1 / 60);
-            expect(passable(car.x, car.z)).toBe(true);
+        expect(ray.go(point)).toBe(true);
+        for (let i = 0; i < 1500 && ray.goal; i++) {
+            ray.step(1 / 60);
+            expect(passable(ray.x, ray.z)).toBe(true);
         }
-        expect(car.goal).toBeNull();
-        expect(Math.hypot(car.x - point[0], car.z - point[1])).toBeLessThan(0.02);
+        expect(ray.goal).toBeNull();
+        expect(Math.hypot(ray.x - point[0], ray.z - point[1])).toBeLessThan(0.02);
     }
-    car.go([1, -9]);
-    run(car, 0.45);
-    car.go([0, 3]);
-    run(car, 4);
-    expect(car.z).toBeCloseTo(3, 1);
-    expect(car.go([-15, -7])).toBe(false);
+    ray.go([1, -9]);
+    run(ray, 0.45);
+    ray.go([0, 3]);
+    run(ray, 4);
+    expect(ray.z).toBeCloseTo(3, 1);
+    expect(ray.go([-15, -7])).toBe(false);
     expect(walkingTarget(1, -33)).toBeNull();
+});
+test('navigation needs two close taps of the same kind and consumes the pair', () => {
+    const taps = new TapPair();
+    const tap = (timeStamp, clientX = 1, pointerType = 'mouse') =>
+        taps.confirm({ timeStamp, clientX, clientY: 1, pointerType });
+    expect(tap(10)).toBe(false);
+    expect(tap(590)).toBe(false);
+    expect(tap(640, 24)).toBe(false);
+    expect(tap(760, 22)).toBe(true);
+    expect(tap(780, 22)).toBe(false);
+    expect(tap(850, 22, 'touch')).toBe(false);
+    expect(tap(1260, 41, 'touch')).toBe(true);
+    expect(tap(1300)).toBe(false);
+    taps.clear();
+    expect(tap(1420)).toBe(false);
+});
+test('joystick and keyboard move in the same world direction after rotating the view', () => {
+    const touch = new Companion(),
+        keys = new Companion();
+    touch.viewYaw = keys.viewYaw = 1.62;
+    touch.stick = { x: -1, y: 0 };
+    keys.keys.add('KeyA');
+    run(touch, 0.38);
+    run(keys, 0.38);
+    expect(touch.x).toBeCloseTo(keys.x);
+    expect(touch.z).toBeCloseTo(keys.z);
+    expect(touch.z).toBeGreaterThan(0.5);
+    expect(touch.viewYaw).toBe(1.62);
 });

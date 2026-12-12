@@ -7,6 +7,7 @@ import {
     type PointerEvent,
     type MutableRefObject,
 } from 'react';
+import type { BaySound } from '@/experience/sound';
 import Experience from '@/experience/Experience';
 import { DriveSession } from '@/experience/player/Driver';
 import type { Destination } from '@/experience/player/motion';
@@ -27,17 +28,14 @@ function Stick({ s }: { s: DriveSession }) {
         const radius = bounds.width * 0.34;
         const len = Math.max(radius, Math.hypot(x, y));
         const axis = (value: number) => Math.sign(value) * Math.max(0, (Math.abs(value / len) - 0.12) / 0.88);
-        const turn = axis(x);
-        const throttle = axis(-y);
-        // Sideways thumb movements should make a slow arc, even with little forward pressure.
-        s.car.stick = { x: turn, y: throttle < 0 ? throttle : Math.max(throttle, 0.41 * Math.abs(turn)) };
+        s.ray.stick = { x: axis(x), y: axis(-y) };
         el.style.setProperty('--dx', (radius * x) / len + 'px');
         el.style.setProperty('--dy', (radius * y) / len + 'px');
     }
     function release(e: PointerEvent<HTMLDivElement>) {
         if (active.current !== e.pointerId) return;
         active.current = null;
-        s.car.stick = { x: 0, y: 0 };
+        s.ray.stick = { x: 0, y: 0 };
         e.currentTarget.removeAttribute('style');
     }
     return (
@@ -48,7 +46,7 @@ function Stick({ s }: { s: DriveSession }) {
                 if (active.current !== null) return;
                 active.current = e.pointerId;
                 e.currentTarget.setPointerCapture(e.pointerId);
-                s.car.cancel();
+                s.ray.cancel();
                 move(e);
             }}
             onPointerMove={move}
@@ -62,12 +60,14 @@ function Stick({ s }: { s: DriveSession }) {
 }
 
 export default function BayWorld({
+    sound,
     paused,
     onVisit,
     onReady,
     t,
     actions,
 }: {
+    sound: BaySound;
     paused: boolean;
     onVisit: (id: Fixture) => void;
     onReady: () => void;
@@ -79,14 +79,17 @@ export default function BayWorld({
     const [notice, setNotice] = useState<'edge' | 'blocked' | 'water' | null>(null);
     useEffect(() => {
         session.paused = paused;
-        if (paused) session.car.brake();
+        if (paused) session.ray.brake();
     }, [session, paused]);
     useEffect(() => {
         if (!notice) return;
         const timer = window.setTimeout(() => setNotice(null), 3000);
         return () => window.clearTimeout(timer);
     }, [notice]);
-    const onBoundary = useCallback(() => setNotice('edge'), []);
+    const onBoundary = useCallback(() => {
+        sound.cue('edge');
+        setNotice('edge');
+    }, [sound]);
     const travel = useCallback<DriveActions>(
         (action) => {
             session.visitOnArrival = null;
@@ -95,48 +98,57 @@ export default function BayWorld({
                 session.reset();
                 return;
             }
-            session.cameraHold = 0;
-            if (!session.car.go(action)) setNotice('blocked');
+            if (!session.ray.go(action)) setNotice('blocked');
+            else sound.cue('go');
         },
-        [session]
+        [session, sound]
     );
     useImperativeHandle(actions, () => travel, [travel]);
     const select = useCallback(
-        (hit: Selection) => {
-            const car = session.car;
+        (hit: Selection, confirmed: boolean) => {
+            const ray = session.ray;
             if (session.paused) return;
+            if (
+                !confirmed &&
+                hit !== 'halt' &&
+                (ray.goal || !ray.near || (hit !== ray.near && !(hit === 'mail' && ray.near === 'studio')))
+            )
+                return;
             setNotice(null);
             if (hit === 'halt' || hit === 'water' || hit === 'edge' || hit === 'blocked') {
                 session.visitOnArrival = null;
-                car.cancel();
-                car.brake();
+                ray.cancel();
+                ray.brake();
+                sound.cue(hit === 'halt' ? 'stop' : 'edge');
                 if (hit !== 'halt') setNotice(hit);
                 return;
             }
-            session.cameraHold = 0;
             if (typeof hit !== 'string') {
                 session.visitOnArrival = null;
-                if (!car.go(hit)) setNotice('blocked');
+                if (!ray.go(hit)) setNotice('blocked');
+                else sound.cue('go');
                 return;
             }
             const destination = hit === 'mail' ? 'studio' : hit;
             const [mx, , mz] = fixtures.mail.position;
-            const atMail = hit === 'mail' && Math.hypot(car.x - mx, car.z - mz) < 5.6 && car.z > mz - 0.5;
-            if (atMail || car.near === destination) {
+            const atMail = hit === 'mail' && Math.hypot(ray.x - mx, ray.z - mz) < 5.6 && ray.z > mz - 0.5;
+            if (atMail || ray.near === destination) {
                 session.visitOnArrival = null;
-                car.cancel();
-                car.brake();
+                ray.cancel();
+                ray.brake();
                 onVisit(hit);
-            } else if (car.go(destination)) {
+            } else if (ray.go(destination)) {
+                sound.cue('go');
                 session.visitOnArrival = hit;
             } else setNotice('blocked');
         },
-        [session, onVisit]
+        [session, onVisit, sound]
     );
     return (
         <>
             <Experience
                 session={session}
+                sound={sound}
                 signs={{ studio: t.identity, dock: t.work }}
                 onReady={() => {
                     loaded(true);

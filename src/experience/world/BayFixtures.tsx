@@ -1,7 +1,8 @@
-import { useLoader } from '@react-three/fiber';
-import { CanvasTexture, Mesh, SRGBColorSpace } from 'three';
-import { useMemo, useEffect } from 'react';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { CanvasTexture, Mesh, SRGBColorSpace, Sprite, Group, Vector3 } from 'three';
+import { useMemo, useEffect, useRef } from 'react';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Clearance } from './occlusion';
 import { fixtures, fixtureIds } from './fixtures';
 
 export type Signs = { studio: string; dock: string };
@@ -65,7 +66,70 @@ function Sign({ id, label }: { id: keyof Signs; label: string }) {
         </>
     );
 }
-export function BayFixtures({ signs }: { signs: Signs }) {
+// The brass tip is fixed to the lid in model space. A camera-facing face keeps
+// the lettering legible edge-on, with ordinary depth testing and no screen clamp.
+function ArchiveSign({ label }: { label: string }) {
+    const sign = useRef<Sprite>(null);
+    const map = useMemo(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 768;
+        canvas.height = 320;
+        const c = canvas.getContext('2d')!;
+        c.lineJoin = 'round';
+        c.lineCap = 'round';
+        const brass = c.createLinearGradient(0, 0, 0, 300);
+        brass.addColorStop(0, '#fff2b8');
+        brass.addColorStop(0.57, '#ffca67');
+        brass.addColorStop(1, '#ffec9a');
+        const board = new Path2D('M68 18H700L746 64V177L700 223H423L384 275L345 223H68L22 177V64Z');
+        c.shadowColor = '#142037';
+        c.shadowBlur = 14;
+        c.shadowOffsetY = 6;
+        c.fillStyle = '#112e42';
+        c.fill(board);
+        c.shadowColor = 'transparent';
+        c.strokeStyle = brass;
+        c.lineWidth = 10;
+        c.stroke(board);
+        c.fillStyle = brass;
+        c.fill(new Path2D('M384 244L416 276L384 308L352 276Z'));
+        c.strokeStyle = brass;
+        c.lineWidth = 10;
+        c.stroke(new Path2D('M139 87Q111 64 76 72V155Q112 148 139 169Q166 148 202 155V72Q166 64 139 87V169'));
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = 'bold 104px "Segoe UI","Microsoft YaHei",sans-serif';
+        c.fillStyle = '#fff4d8';
+        c.fillText(label, 463, 118, 454);
+        const texture = new CanvasTexture(canvas);
+        texture.colorSpace = SRGBColorSpace;
+        return texture;
+    }, [label]);
+    useEffect(() => () => map.dispose(), [map]);
+    useFrame(({ camera, size }) => {
+        if (!sign.current) return;
+        const width = Math.min(184, Math.max(122, size.height * 0.154));
+        const scale = (width * 2) / (camera.projectionMatrix.elements[5] * size.height);
+        sign.current.scale.set(scale, (scale * 320) / 768, 1);
+    });
+    return (
+        <sprite ref={sign} center-y={0.04} position={[0, 1.025, -0.41]} userData={{ bayHit: 'dock' }}>
+            <spriteMaterial map={map} fog={false} sizeAttenuation={false} transparent depthWrite={false} />
+        </sprite>
+    );
+}
+export function BayFixtures({ signs, clearance }: { signs: Signs; clearance: Clearance }) {
+    const studio = useRef<Group>(null);
+    const mail = useRef<Group>(null);
+    const position = useMemo(() => new Vector3(), []);
+    useFrame(({ camera }) => {
+        // The studio plaque and box should leave with the cut-away wall.
+        for (const ref of [studio, mail]) {
+            if (!ref.current) continue;
+            position.copy(ref.current.position).applyMatrix4(camera.matrixWorldInverse);
+            ref.current.visible = -position.z > clearance.value;
+        }
+    });
     const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-props.glb');
     return (
         <>
@@ -74,7 +138,13 @@ export function BayFixtures({ signs }: { signs: Signs }) {
                 const mesh = scene.getObjectByName(name) as Mesh;
                 const size = id === 'studio' ? 0.096 : id === 'dock' ? 0.073 : 0.031;
                 return (
-                    <group key={name} position={position} rotation-y={yaw}>
+                    <group
+                        key={name}
+                        ref={id === 'dock' ? undefined : id === 'mail' ? mail : studio}
+                        position={position}
+                        rotation-y={yaw}
+                    >
+                        {id === 'dock' && <ArchiveSign label={signs.dock} />}
                         {id !== 'mail' && <Sign id={id} label={signs[id]} />}
                         <mesh
                             name={name}

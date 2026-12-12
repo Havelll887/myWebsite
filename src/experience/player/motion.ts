@@ -23,13 +23,13 @@ export function goalPoint(goal: Goal): XZ {
 export const ids: Destination[] = ['dock', 'studio'];
 
 // Keep the workshop, lighthouse and hamlet visible beyond the open coastline.
-// Both A* and manual driving use the same centre-of-vehicle limits.
+// A* and player input share the same clearance.
 const bayBounds = { west: -19, east: 22, north: -28.5, south: 10 };
 export function clearance(x: number, z: number) {
     return Math.min(x - bayBounds.west, bayBounds.east - x, z - bayBounds.north, bayBounds.south - z);
 }
 
-// Keep the outer tire and bumper on the planks for every yaw angle, including turnarounds.
+// Keep Ray clear of the ropes, lanterns and end of the pier.
 export const dockLimits = { end: pier.end + 1.09, halfLane: pier.halfWidth - 0.965 };
 export function passable(x: number, z: number) {
     if (clearance(x, z) < 0) return false;
@@ -142,14 +142,14 @@ export const wrap = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
 const approach = (current: number, target: number, rate: number, dt: number) =>
     current + clamp(target - current, -rate * dt, rate * dt);
 
-export class Rover {
+export class Companion {
     x = 0;
     z = 0;
-    yaw = 0;
+    yaw = Math.PI + 0.28;
+    viewYaw = 0;
     speed = 0;
-    roll = 0;
-    steering = 0;
-    private turnInput = 0;
+    distance = 0;
+    private direction = 0;
     private outside = false;
     boundaryHits = 0;
     goal: Goal | null = null;
@@ -166,14 +166,13 @@ export class Rover {
     }
     brake() {
         this.speed = 0;
-        this.turnInput = 0;
-        this.steering = 0;
         this.keys.clear();
         this.stick = { x: 0, y: 0 };
     }
     reset() {
         this.outside = false;
-        this.x = this.z = this.roll = this.yaw = this.steering = 0;
+        this.x = this.z = this.distance = this.viewYaw = 0;
+        this.yaw = Math.PI + 0.28;
         this.brake();
         this.cancel();
     }
@@ -182,63 +181,47 @@ export class Rover {
         if (!route.length) return false;
         this.keys.clear();
         this.stick = { x: 0, y: 0 };
-        this.speed = Math.max(0, this.speed);
-        this.turnInput = 0;
         this.path = route;
         this.goal = id;
         return true;
     }
-    private drive(throttle: number, steer: number, dt: number) {
-        // The front wheels can turn at rest. The chassis turns only as the wheels roll.
-        const changingSide = this.turnInput * steer < 0;
-        this.turnInput = approach(this.turnInput, steer, !steer || changingSide ? 9.8 : 6.4, dt);
-        const speed = Math.abs(this.speed);
-        const direction = Math.sign(throttle || this.speed);
-        const dx = -Math.sin(this.yaw),
-            dz = -Math.cos(this.yaw);
+    private walk(forward: number, left: number, dt: number) {
+        const input = Math.min(1, Math.hypot(forward, left));
+        if (input) this.direction = this.viewYaw + Math.atan2(left, forward);
+        if (!input && this.speed === 0) return;
+        const dx = -Math.sin(this.direction),
+            dz = -Math.cos(this.direction);
         const gap = clearance(this.x, this.z);
-        const towardsEdge = clearance(this.x + dx * direction, this.z + dz * direction) < gap - 0.01;
+        const towardsEdge = clearance(this.x + dx, this.z + dz) < gap - 0.01;
         if (towardsEdge && gap < 0.6 && !this.outside) {
             this.boundaryHits++;
             this.outside = true;
         }
-        const top = throttle < 0 ? 3.55 : 6.7;
-        const turnLimit = 1 - 0.19 * Math.abs(this.turnInput);
-        const target =
-            throttle *
-            Math.min(top * turnLimit, towardsEdge ? Math.sqrt(22 * Math.max(0, gap - 0.045)) : top);
-        const braking = throttle * this.speed < 0 || speed > Math.abs(target);
-        const rate = this.keys.has('Space') ? 25 : !throttle ? 12.8 : braking ? 18 : 11.4;
-        this.speed = approach(this.speed, target, rate, dt);
-        // Speed-sensitive steering preserves tight turns without twitch at cruising speed.
-        const yawRate = 2.29 / (1 + 0.057 * speed);
-        this.yaw += this.turnInput * yawRate * clamp(this.speed / 1.85, -1, 1) * dt;
-        const distance = this.speed * dt;
-        if (!distance) return;
-        const a = this.x - Math.sin(this.yaw) * distance,
-            b = this.z - Math.cos(this.yaw) * distance;
-        if (canCross(this.x, this.z, a, b)) {
-            this.x = a;
-            this.z = b;
-            this.roll += distance;
-        } else {
-            // Let a shallow contact glide along an edge, but never push through an obstacle.
-            const slideX = Math.abs(a - this.x) > Math.abs(distance) * 0.65;
-            const slideZ = Math.abs(b - this.z) > Math.abs(distance) * 0.65;
-            if (slideX && canCross(this.x, this.z, a, this.z)) {
-                this.roll += Math.sign(distance) * Math.abs(a - this.x);
-                this.x = a;
-            } else if (slideZ && canCross(this.x, this.z, this.x, b)) {
-                this.roll += Math.sign(distance) * Math.abs(b - this.z);
-                this.z = b;
-            } else this.speed = 0;
-        }
+        const pace = onPier(this.x, this.z) ? 3.15 : 4.4;
+        const target = Math.min(input * pace, towardsEdge ? Math.sqrt(26 * Math.max(0, gap - 0.045)) : pace);
+        this.speed = approach(this.speed, target, this.keys.has('Space') ? 50 : input ? 18 : 24, dt);
+        this.yaw += clamp(wrap(this.direction - this.yaw), -12 * dt, 12 * dt);
+        const length = this.speed * dt;
+        const a = this.x + dx * length,
+            b = this.z + dz * length;
+        const move = (x: number, z: number) => {
+            if (!canCross(this.x, this.z, x, z)) return false;
+            this.distance += Math.hypot(x - this.x, z - this.z);
+            this.x = x;
+            this.z = z;
+            return true;
+        };
+        if (move(a, b)) return;
+        // Slide alongside a rail or wall without clipping through it.
+        if (Math.abs(dx) > 0.3 && move(a, this.z)) return;
+        if (Math.abs(dz) > 0.3 && move(this.x, b)) return;
+        this.speed = 0;
     }
     step(dt: number) {
         const held = (key: string) => Number(this.keys.has(key));
-        const throttle = held('Space') ? 0 : clamp(held('KeyW') - held('KeyS') + this.stick.y, -1, 1);
-        let steer = clamp(held('KeyA') - held('KeyD') - this.stick.x, -1, 1);
-        if (this.goal && (throttle || steer || held('Space'))) this.cancel();
+        const forward = held('Space') ? 0 : clamp(held('KeyW') - held('KeyS') + this.stick.y, -1, 1);
+        const left = held('Space') ? 0 : clamp(held('KeyA') - held('KeyD') - this.stick.x, -1, 1);
+        if (this.goal && (forward || left || held('Space'))) this.cancel();
         if (clearance(this.x, this.z) > 1.65) this.outside = false;
         let move = 0;
         if (this.goal) {
@@ -261,9 +244,9 @@ export class Rover {
                 heading += bend * 0.48 * clamp(1 - dist / 1.45, 0, 1);
             }
             const turn = wrap(heading - this.yaw);
-            this.yaw += clamp(turn, -3.45 * dt, 3.45 * dt);
-            steer = clamp(turn * 2, -1, 1);
-            const limit = onPier(this.x, this.z) ? 4.35 : 6.35;
+            this.yaw += clamp(turn, -8 * dt, 8 * dt);
+            this.direction = heading;
+            const limit = onPier(this.x, this.z) ? 3.15 : 4.4;
             const targetSpeed =
                 this.path.length === 1
                     ? Math.sqrt(21 * dist)
@@ -271,13 +254,11 @@ export class Rover {
             const desired = Math.min(limit, targetSpeed) * Math.max(0, Math.cos(turn));
             this.speed = approach(this.speed, desired, desired > this.speed ? 10.2 : 17, dt);
             move = Math.min(dist, this.speed * dt * clamp(1.5 - Math.abs(turn), 0, 1));
-            this.roll += move;
+            this.distance += move;
             this.x += ((x - this.x) * move) / dist;
             this.z += ((z - this.z) * move) / dist;
         } else {
-            this.drive(throttle, steer, dt);
-            steer = this.turnInput;
+            this.walk(forward, left, dt);
         }
-        this.steering += (0.43 * steer - this.steering) * (1 - Math.exp(-dt * 21));
     }
 }

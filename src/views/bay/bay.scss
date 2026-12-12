@@ -186,6 +186,7 @@
     }
     nav,
     .bay-brand,
+    .bay-audio,
     .bay-menu {
         display: flex;
         align-items: center;
@@ -203,6 +204,11 @@
     nav {
         gap: 12px;
     }
+    .bay-audio svg {
+        width: 23px;
+        stroke-width: 1.65;
+    }
+    .bay-audio,
     .bay-menu {
         width: 44px;
         height: 44px;
