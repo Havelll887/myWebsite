@@ -1,163 +1,216 @@
-import { useFrame, useLoader } from '@react-three/fiber';
-import { CanvasTexture, Mesh, SRGBColorSpace, Sprite } from 'three';
-import { useMemo, useEffect, useRef } from 'react';
+import { useLoader } from '@react-three/fiber';
+import { useMemo, useEffect } from 'react';
+import { BackSide, CanvasTexture, FrontSide, Mesh, PlaneGeometry, Shape, SRGBColorSpace } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { fixtures, fixtureIds } from './fixtures';
+import { Batch } from './batch';
+import { fixtures } from './fixtures';
+import { pier } from './land';
+import { useGeometry } from './Coast';
 
 export type Signs = { studio: string; dock: string };
+const studioHit = { bayHit: 'studio' };
+const dockHit = { bayHit: 'dock' };
 
-// Lettering is painted onto the case and a second board below the AY crest.
-// These planes use local coordinates, never the camera projection or screen edges.
-function Sign({ id, label }: { id: keyof Signs; label: string }) {
+function sunrise(c: CanvasRenderingContext2D, x: number, y: number, ink: string) {
+    c.save();
+    c.translate(x, y);
+    c.strokeStyle = c.fillStyle = ink;
+    c.lineWidth = 8;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.arc(0, 0, 52, Math.PI, 2 * Math.PI);
+    c.fill();
+    for (let i = -3; i <= 3; i++) {
+        c.save();
+        c.rotate(i * 0.44);
+        c.beginPath();
+        c.moveTo(0, -69);
+        c.lineTo(0, i % 2 ? -84 : -100);
+        c.stroke();
+        c.restore();
+    }
+    c.stroke(new Path2D('M-96 14H96 M-57 33H44 M-14 51H25'));
+    c.restore();
+}
+
+function useLettering(label: string, sail = false) {
     const map = useMemo(() => {
         const canvas = document.createElement('canvas');
-        canvas.width = 768;
-        canvas.height = 184;
+        canvas.width = sail ? 1024 : 1536;
+        canvas.height = sail ? 384 : 256;
         const c = canvas.getContext('2d')!;
-        c.fillStyle = '#16384a';
-        c.fillRect(0, 0, 768, 184);
-        c.lineWidth = 5;
-        c.strokeStyle = '#d9a65c';
-        c.strokeRect(8, 8, 752, 168);
-        c.font = '600 102px "Segoe UI","Microsoft Yahei",sans-serif';
-        c.fillStyle = '#ffedc7';
+        if (sail) {
+            c.fillStyle = '#ffedbf';
+            c.fillRect(0, 0, 1024, 384);
+            c.fillStyle = '#c44929';
+            c.fillRect(0, 0, 48, 384);
+            c.fillRect(974, 0, 50, 384);
+            for (const y of [18, 359]) c.fillRect(0, y, 1024, 7);
+            for (const y of [35, 346]) c.fillRect(0, y, 1024, 3);
+            sunrise(c, 195, 213, '#ce5027');
+        } else {
+            sunrise(c, 185, 155, '#ffbf59');
+            c.shadowColor = '#2e1710';
+            c.shadowBlur = 6;
+            c.shadowOffsetY = 8;
+        }
+        const zh = /[\u4e00-\u9fff]/.test(label);
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText(label, 384, 90, 658);
+        c.fillStyle = sail ? '#153945' : '#fff1c4';
+        c.font = zh
+            ? 'bold 174px "STKaiti","KaiTi","Songti SC","SimSun",serif'
+            : sail
+              ? 'bold 126px Georgia,serif'
+              : 'bold 158px Georgia,serif';
+        const width = sail ? 620 : 1030;
+        const center = sail ? 629 : 856;
+        const y = sail ? 198 : 136;
+        if (zh) {
+            Array.from(label).forEach((ch, i) =>
+                c.fillText(ch, center + ((i + 0.5) / label.length - 0.5) * width, y, width / label.length)
+            );
+        } else c.fillText(label, center, y, width);
         const texture = new CanvasTexture(canvas);
         texture.colorSpace = SRGBColorSpace;
-        texture.anisotropy = 4;
+        texture.anisotropy = 8;
         return texture;
-    }, [label]);
+    }, [label, sail]);
     useEffect(() => () => map.dispose(), [map]);
-    if (id === 'studio')
-        return (
-            <group position={[0, -0.416, 0.03]}>
-                <mesh userData={{ bayHit: id }}>
-                    <boxGeometry args={[1.32, 0.317, 0.084]} />
-                    <meshLambertMaterial color="#9c673f" />
-                </mesh>
-                <mesh position-z={0.044} userData={{ bayHit: id }}>
-                    <planeGeometry args={[1.29, 0.299]} />
-                    <meshBasicMaterial map={map} />
-                </mesh>
-            </group>
-        );
+    return map;
+}
+
+// One carved wooden fascia spans the porch beam. Only the lettering is a decal.
+function Fascia({ label }: { label: string }) {
+    const map = useLettering(label);
+    const plank = useMemo(() => {
+        const profile = new Shape();
+        profile.moveTo(-1.52, 0.266);
+        profile.quadraticCurveTo(0, 0.372, 1.52, 0.266);
+        profile.quadraticCurveTo(1.52, 0.137, 1.696, 0.137);
+        profile.lineTo(1.696, -0.137);
+        profile.quadraticCurveTo(1.52, -0.137, 1.52, -0.266);
+        profile.quadraticCurveTo(0, -0.372, -1.52, -0.266);
+        profile.quadraticCurveTo(-1.52, -0.137, -1.696, -0.137);
+        profile.lineTo(-1.696, 0.137);
+        profile.quadraticCurveTo(-1.52, 0.137, -1.52, 0.266);
+        return profile;
+    }, []);
     return (
-        <>
+        <group position={fixtures.studio.position}>
+            <mesh position-z={-0.073} userData={studioHit} castShadow>
+                <extrudeGeometry
+                    args={[
+                        plank,
+                        { depth: 0.119, bevelSize: 0.033, bevelThickness: 0.027, bevelSegments: 3 },
+                    ]}
+                />
+                <meshStandardMaterial color="#914427" />
+            </mesh>
+            <mesh scale={[0.979, 0.91, 1]} position-z={0.074} userData={studioHit}>
+                <shapeGeometry args={[plank]} />
+                <meshBasicMaterial color="#46251f" />
+            </mesh>
             {[-1, 1].map((side) => (
-                <mesh
-                    key={side}
-                    position={[side * 0.522, 0.272, 0]}
-                    rotation-y={(side * Math.PI) / 2}
-                    userData={{ bayHit: id }}
-                >
-                    <planeGeometry args={[0.54, 0.153]} />
-                    <meshBasicMaterial map={map} />
+                <mesh key={side} position={[side * 1.536, 0, 0.079]} userData={studioHit}>
+                    <sphereGeometry args={[0.044, 12, 8]} />
+                    <meshStandardMaterial color="#ec9c49" />
                 </mesh>
             ))}
-            <group position={[0, 0.75, -0.345]} rotation-x={-0.23}>
-                <mesh position-z={-0.063} rotation-y={Math.PI} userData={{ bayHit: id }}>
-                    <planeGeometry args={[0.93, 0.24]} />
-                    <meshBasicMaterial map={map} />
-                </mesh>
-            </group>
-        </>
+            <mesh position-z={0.078} userData={studioHit}>
+                <planeGeometry args={[3, 0.5]} />
+                <meshBasicMaterial map={map} transparent depthWrite={false} />
+            </mesh>
+        </group>
     );
 }
-// The brass tip is fixed to the lid in model space. A camera-facing face keeps
-// the lettering legible edge-on, with ordinary depth testing and no screen clamp.
-function ArchiveSign({ label }: { label: string }) {
-    const sign = useRef<Sprite>(null);
-    const map = useMemo(() => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 768;
-        canvas.height = 320;
-        const c = canvas.getContext('2d')!;
-        c.lineJoin = 'round';
-        c.lineCap = 'round';
-        const brass = c.createLinearGradient(0, 0, 0, 300);
-        brass.addColorStop(0, '#fff2b8');
-        brass.addColorStop(0.57, '#ffca67');
-        brass.addColorStop(1, '#ffec9a');
-        const board = new Path2D('M68 18H700L746 64V177L700 223H423L384 275L345 223H68L22 177V64Z');
-        c.shadowColor = '#142037';
-        c.shadowBlur = 14;
-        c.shadowOffsetY = 6;
-        c.fillStyle = '#112e42';
-        c.fill(board);
-        c.shadowColor = 'transparent';
-        c.strokeStyle = brass;
-        c.lineWidth = 10;
-        c.stroke(board);
-        c.fillStyle = brass;
-        c.fill(new Path2D('M384 244L416 276L384 308L352 276Z'));
-        c.strokeStyle = brass;
-        c.lineWidth = 10;
-        c.stroke(new Path2D('M139 87Q111 64 76 72V155Q112 148 139 169Q166 148 202 155V72Q166 64 139 87V169'));
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.font = 'bold 104px "Segoe UI","Microsoft YaHei",sans-serif';
-        c.fillStyle = '#fff4d8';
-        c.fillText(label, 463, 118, 454);
-        const texture = new CanvasTexture(canvas);
-        texture.colorSpace = SRGBColorSpace;
-        return texture;
-    }, [label]);
-    useEffect(() => () => map.dispose(), [map]);
-    useFrame(({ camera, size }) => {
-        if (!sign.current) return;
-        const width = Math.min(184, Math.max(122, size.height * 0.154));
-        const scale = (width * 2) / (camera.projectionMatrix.elements[5] * size.height);
-        sign.current.scale.set(scale, (scale * 320) / 768, 1);
-    });
+
+function spar() {
+    const b = new Batch();
+    b.pole('#784429', [0, 1.69, 0], 0.06, 2.33, 0.78, 16);
+    for (const y of [0.59, 1.81, 2.55, 2.71]) {
+        b.pole('#344354', [0, y, 0], 0.076, 0.11);
+        b.pole('#ebaa51', [0, y + 0.045, 0], 0.078, 0.022);
+    }
+    for (const y of [1.88, 2.49]) {
+        for (const d of [-0.024, 0, 0.024]) b.pole('#ebc683', [0, y + d, 0], 0.073, 0.021);
+        b.beam('#dfac61', [0, y, 0], [-0.16, y, 0], 0.021);
+    }
+    b.ellipsoid('#ebaa51', [0, 2.847, 0], [0.088, 0.107, 0.088]);
+    return b.geometry();
+}
+
+// A curved, swallow-tailed signal flag. Its reverse has its own upright print.
+function canvasFlag() {
+    const g = new PlaneGeometry(1, 1, 40, 12);
+    const { position, uv } = g.attributes;
+    for (let i = 0; i < position.count; i++) {
+        const u = 1 - uv.getX(i),
+            v = uv.getY(i) - 0.5;
+        const notch = 0.175 * (1 - 2 * Math.abs(v)) * u ** 10;
+        position.setXYZ(
+            i,
+            -0.107 - u * 2.16 + notch,
+            2.185 + v * 0.805 - u * (0.14 + 0.074 * Math.sin(6 * u)),
+            u * 0.17 * Math.sin(9 * u + v * 0.49)
+        );
+    }
+    g.computeVertexNormals();
+    return g;
+}
+
+function Pennant({ label }: { label: string }) {
+    const map = useLettering(label, true);
+    const pole = useGeometry(spar);
+    const flag = useGeometry(canvasFlag);
+    const reverse = useMemo(() => {
+        const g = flag.clone();
+        const uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+        return g;
+    }, [flag]);
+    useEffect(() => () => reverse.dispose(), [reverse]);
     return (
-        <sprite ref={sign} center-y={0.04} position={[0, 1.025, -0.41]} userData={{ bayHit: 'dock' }}>
-            <spriteMaterial map={map} fog={false} sizeAttenuation={false} transparent depthWrite={false} />
-        </sprite>
+        <group position={[-15.58, pier.deck, pier.z + 1.21]} rotation-y={1.43}>
+            <mesh geometry={pole} castShadow userData={dockHit}>
+                <meshLambertMaterial vertexColors />
+            </mesh>
+            {[flag, reverse].map((geometry, i) => (
+                <mesh key={i} geometry={geometry} userData={dockHit} castShadow>
+                    <meshLambertMaterial
+                        map={map}
+                        side={i ? BackSide : FrontSide}
+                        emissive="#7c6751"
+                        emissiveMap={map}
+                    />
+                </mesh>
+            ))}
+        </group>
     );
 }
+
 export function BayFixtures({ signs }: { signs: Signs }) {
     const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-props.glb');
     return (
         <>
-            {fixtureIds.map((id) => {
-                const { name, position, yaw, marker } = fixtures[id];
+            <Fascia label={signs.studio} />
+            <Pennant label={signs.dock} />
+            {(['mail', 'dock'] as const).map((id) => {
+                const { name, position, yaw } = fixtures[id];
                 const mesh = scene.getObjectByName(name) as Mesh;
-                const size = id === 'studio' ? 0.096 : id === 'dock' ? 0.073 : 0.031;
                 return (
-                    <group
+                    <mesh
                         key={name}
+                        name={name}
                         position={position}
                         rotation-y={yaw}
+                        geometry={mesh.geometry}
+                        userData={{ bayHit: id }}
+                        castShadow
+                        receiveShadow
                     >
-                        {id === 'dock' && <ArchiveSign label={signs.dock} />}
-                        {id !== 'mail' && <Sign id={id} label={signs[id]} />}
-                        <mesh
-                            name={name}
-                            geometry={mesh.geometry}
-                            userData={{ bayHit: id }}
-                            castShadow
-                            receiveShadow
-                        >
-                            <meshLambertMaterial vertexColors emissive="#33251b" emissiveIntensity={0.4} />
-                        </mesh>
-                        {/* Enamel inlay on the actual face. It has the same transform and depth test as its host. */}
-                        <group position={marker} rotation-x={id === 'dock' ? -0.23 : 0}>
-                            <mesh rotation-z={Math.PI / 4} userData={{ bayHit: id }}>
-                                <boxGeometry args={[size * 1.42, size * 1.42, 0.012]} />
-                                <meshBasicMaterial color="#ffdc92" />
-                            </mesh>
-                            <mesh position-z={0.007} rotation-z={Math.PI / 4}>
-                                <planeGeometry args={[size * 1.12, size * 1.12]} />
-                                <meshBasicMaterial color="#173949" />
-                            </mesh>
-                            <mesh position-z={0.008} rotation-z={Math.PI / 4}>
-                                <planeGeometry args={[size * 0.62, size * 0.62]} />
-                                <meshBasicMaterial color="#fff4b7" />
-                            </mesh>
-                        </group>
-                    </group>
+                        <meshLambertMaterial vertexColors emissive="#33251b" emissiveIntensity={0.4} />
+                    </mesh>
                 );
             })}
         </>
