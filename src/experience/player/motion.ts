@@ -11,16 +11,41 @@ import {
     XZ,
 } from '../world/land';
 
+import { exhibits, type Fixture } from '../world/fixtures';
+
 export const places = {
     dock: { x: -15, z: -16 },
-    studio: { x: studio.x, z: studio.z + 7.3 },
+    studio: { x: studio.x, z: studio.z + 0.54 },
+    mail: { x: studio.x + 1.97, z: studio.z + 6.82 },
+    work: { x: studio.x - 0.76, z: studio.z - 0.15 },
+    scan: { x: studio.x - 2.18, z: studio.z + 0.57 },
+    robot: { x: studio.x + 1.93, z: studio.z + 0.18 },
 };
 export type Destination = keyof typeof places;
 export type Goal = Destination | XZ;
 export function goalPoint(goal: Goal): XZ {
     return typeof goal === 'string' ? [places[goal].x, places[goal].z] : goal;
 }
-export const ids: Destination[] = ['dock', 'studio'];
+export function nearby(x: number, z: number): Fixture | null {
+    const u = x - studio.x,
+        v = z - studio.z;
+    if (v > 4.95 && v < 7.5 && Math.abs(u - 1.97) < 1.21) return 'mail';
+    if (v > 3.12 && v < 6.83 && Math.abs(u) < 1.35) return 'studio';
+    if (v > 2.22 || v < -3.3 || Math.abs(u) > 4.92) return null;
+    let best: Fixture | null = null,
+        distance = 2.78;
+    for (const id of exhibits) {
+        const d = Math.hypot(
+            u - { work: 0, scan: -2.96, robot: 2.96 }[id],
+            v + (id === 'work' ? 2.05 : 1.06)
+        );
+        if (d < distance) {
+            best = id;
+            distance = d;
+        }
+    }
+    return best;
+}
 
 // Keep the workshop, lighthouse and hamlet visible beyond the open coastline.
 // A* and player input share the same clearance.
@@ -157,8 +182,13 @@ export class Companion {
     keys = new Set<string>();
     stick = { x: 0, y: 0 };
 
+    private get pace() {
+        if (Math.abs(this.x - studio.x) < 5.18 && this.z - studio.z < 6.15 && this.z - studio.z > -3.5)
+            return 2.55;
+        return onPier(this.x, this.z) ? 3.15 : 4.4;
+    }
     get near() {
-        return ids.find((k) => Math.hypot(this.x - places[k].x, this.z - places[k].z) < 1.75) ?? null;
+        return nearby(this.x, this.z);
     }
     cancel() {
         this.goal = null;
@@ -197,7 +227,7 @@ export class Companion {
             this.boundaryHits++;
             this.outside = true;
         }
-        const pace = onPier(this.x, this.z) ? 3.15 : 4.4;
+        const pace = this.pace;
         const target = Math.min(input * pace, towardsEdge ? Math.sqrt(26 * Math.max(0, gap - 0.045)) : pace);
         this.speed = approach(this.speed, target, this.keys.has('Space') ? 50 : input ? 18 : 24, dt);
         this.yaw += clamp(wrap(this.direction - this.yaw), -12 * dt, 12 * dt);
@@ -246,7 +276,7 @@ export class Companion {
             const turn = wrap(heading - this.yaw);
             this.yaw += clamp(turn, -8 * dt, 8 * dt);
             this.direction = heading;
-            const limit = onPier(this.x, this.z) ? 3.15 : 4.4;
+            const limit = this.pace;
             const targetSpeed =
                 this.path.length === 1
                     ? Math.sqrt(21 * dist)

@@ -2,12 +2,12 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three';
 import { Companion, goalPoint } from './motion';
-import { onPier, roadDistance, shore, surface } from '../world/land';
+import { onBoards, onPier, roadDistance, shore, surface } from '../world/land';
 
 const capacity = 150;
 const up = new Vector3(0, 0, 1);
 function markerHeight(x: number, z: number) {
-    const grass = !onPier(x, z) && x - shore(z) > 4 && roadDistance(x, z) > 1.18;
+    const grass = !onBoards(x, z) && !onPier(x, z) && x - shore(z) > 4 && roadDistance(x, z) > 1.18;
     return surface(x, z) + (grass ? 0.29 : 0.084);
 }
 

@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useLoader } from '@react-three/fiber';
 import { BufferGeometry, Mesh } from 'three';
-import { boat, cabin, cottage, dock, landmarks } from './architecture';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Studio } from './Studio';
+import { boards, furnish } from './furnish';
+import { cabin, cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
@@ -13,7 +17,10 @@ export function useGeometry(build: () => BufferGeometry) {
     return geometry;
 }
 
-export function Coast() {
+export function Coast({ work }: { work: string }) {
+    const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-studio.glb', (loader) =>
+        loader.setMeshoptDecoder(MeshoptDecoder)
+    );
     const skiff = useRef<Mesh>(null);
     useFrame(({ clock }) => {
         if (!skiff.current) return;
@@ -25,7 +32,9 @@ export function Coast() {
     const ground = useGeometry(terrain),
         studio = useGeometry(cabin);
     const pier = useGeometry(dock),
-        hull = useGeometry(boat);
+        hull = (scene.getObjectByName('Skiff') as Mesh).geometry;
+    const interior = useGeometry(furnish),
+        floor = useGeometry(boards);
     const village = useGeometry(cottage),
         buildings = useGeometry(landmarks);
     return (
@@ -34,11 +43,15 @@ export function Coast() {
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
             <mesh geometry={studio} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
-                <meshLambertMaterial
-                    vertexColors
-                    onBeforeCompile={timberShader}
-                />
+                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
+            <mesh geometry={floor} userData={{ bayHit: 'land' }} receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
+            </mesh>
+            <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
+            </mesh>
+            <Studio assets={scene} label={work} />
             <Windows />
             <mesh geometry={pier} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
@@ -51,7 +64,7 @@ export function Coast() {
                 rotation-y={-0.22}
                 castShadow
             >
-                <meshLambertMaterial vertexColors />
+                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
             <mesh geometry={buildings} userData={{ bayHit: 'edge' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors />

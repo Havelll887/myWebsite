@@ -4,8 +4,7 @@ import { studio, randomSource } from './land';
 const wood = '#7a4027',
     oak = '#c27a40',
     brass = '#edab4e',
-    metal = '#28334a',
-    ivory = '#ffe8a7';
+    metal = '#28334a';
 const at = (x: number, y: number, z: number): XYZ => [x + studio.x, y + studio.floor, z + studio.z];
 
 // Lamps are part of the mesh. Sunlit timber and the light pools share a material.
@@ -85,108 +84,155 @@ function bookshelf(b: Batch, x: number) {
                 const cx = x + off + dx + w * 0.5;
                 b.box(books[Math.floor(r() * books.length)], at(cx, y + 0.036 + h * 0.5, z), [w, h, 0.364]);
                 b.box('#e5bf8b', at(cx, y + 0.106, z + 0.184), [w * 0.8, 0.016, 0.008]);
+                b.box('#cca76d', at(cx, y + h - 0.016, z + 0.184), [w * 0.8, 0.012, 0.009]);
+                if (w > 0.117) b.box('#edd697', at(cx, y + h * 0.56, z + 0.184), [w * 0.39, h * 0.29, 0.011]);
                 dx += w + 0.018;
             }
         }
     }
 }
 
-function desk(b: Batch, x: number, z: number) {
-    for (const side of [-1, 1]) {
-        for (const end of [-1, 1])
-            b.box(wood, at(x + side * 1.12, 0.73, z + end * 0.36), [0.087, 0.81, 0.085]);
-        b.box(wood, at(x + side * 1.12, 0.52, z), [0.07, 0.071, 0.77]);
-    }
-    b.box(oak, at(x, 1.14, z), [2.55, 0.117, 0.99]);
-    b.box('#ebb171', at(x, 1.19, z), [2.6, 0.036, 1]);
-    b.box('#39465a', at(x, 1.23, z - 0.27), [0.67, 0.05, 0.33]);
-    b.box(metal, at(x, 1.42, z - 0.27), [0.098, 0.34, 0.087]);
-    b.box(metal, at(x, 1.8, z - 0.27), [1.32, 0.78, 0.07]);
-    b.box('#599cb5', at(x, 1.8, z - 0.231), [1.24, 0.7, 0.012]);
-    for (let i = 0; i < 6; i++)
-        b.box(i % 2 ? '#aee1d8' : '#ffe6b6', at(x - 0.31 + (i % 3) * 0.049, 2.036 - i * 0.078, z - 0.221), [
-            0.26 + 0.05 * i,
-            0.017,
-            0.009,
-        ]);
-    b.box('#28394a', at(x, 1.236, z + 0.24), [0.73, 0.048, 0.24]);
-    b.pole(ivory, at(x + 0.67, 1.318, z + 0.16), 0.09, 0.22);
-    b.pole('#462522', at(x + 0.67, 1.43, z + 0.16), 0.078, 0.005);
-    planter(b, x - 0.95, 1.21, z - 0.06, 0.67);
-    // Swivel chair opposite the desk
-    b.pole(metal, at(x, 0.57, z + 0.81), 0.055, 0.48);
+// Cork pinboard above the display. Tiny instant prints and drafting tools.
+function pinboard(b: Batch) {
+    b.box('#4c322d', at(0, 2.165, -3.16), [2.77, 1.49, 0.115]);
+    b.box('#d99147', at(0, 2.165, -3.084), [2.69, 1.42, 0.043]);
+    b.box('#28505a', at(0, 2.165, -3.053), [2.59, 1.33, 0.027]);
     for (let i = 0; i < 5; i++) {
-        const a = i * 1.2566;
-        b.beam(
-            metal,
-            at(x, 0.46, z + 0.81),
-            at(x + 0.32 * Math.sin(a), 0.36, z + 0.81 + 0.32 * Math.cos(a)),
-            0.054
+        const x = (i - 2) * 0.47,
+            y = 2.651 - 0.151 * Math.cos((i - 2) * 0.61);
+        if (i)
+            b.branch(
+                '#edbd75',
+                at(x - 0.47, 2.659 - 0.151 * Math.cos((i - 3) * 0.61), -3.006),
+                at(x, y + 0.008, -3.006),
+                0.008,
+                1
+            );
+        const a = 0.13 * Math.sin(4 * i + 0.65);
+        b.box('#f7daaa', at(x, y - 0.143, -2.992), [0.348, 0.357, 0.018], [0, 0, a]);
+        b.box(
+            ['#628f9c', '#d88552', '#5297a5', '#395576', '#846781'][i],
+            at(x, y - 0.12, -2.98),
+            [0.297, 0.249, 0.01],
+            [0, 0, a]
         );
+        b.ellipsoid('#ffe298', at(x + 0.06, y - 0.075, -2.969), [0.042, 0.042, 0.006]);
+        b.box('#e7a45b', at(x, y + 0.021, -2.963), [0.048, 0.117, 0.039], [0, 0, a]);
     }
-    b.cushion('#234c55', at(x, 0.832, z + 0.81), [0.68, 0.143, 0.62]);
-    b.cushion('#2c5961', at(x, 1.195, z + 1.144), [0.68, 0.78, 0.127], [0.13, 0, 0]);
-}
-
-// A layered wooden sunrise relief, echoing Ray's tail light.
-function relief(b: Batch) {
-    b.box('#482e2b', at(0, 2, -3.166), [2.68, 1.54, 0.091]);
-    b.box('#f0b862', at(0, 2, -3.108), [2.57, 1.44, 0.038]);
-    b.box('#31537a', at(0, 2, -3.083), [2.47, 1.34, 0.026]);
-    b.ellipsoid('#ffe4a4', at(0.28, 2.163, -3.061), [0.336, 0.336, 0.016]);
-    for (let j = 0; j < 2; j++) {
-        for (let i = 0; i < 58; i++) {
-            const dx = (i - 28.5) * 0.042;
-            const h = 0.39 + 0.13 * Math.cos(6 * dx + 1.67 * j) + 0.21 * Math.abs(dx) - j * 0.18;
-            b.box(j ? '#203956' : '#45949c', at(dx, 1.34 + h / 2, -3.036 + j * 0.031), [0.042, h, 0.025]);
+    for (const s of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+            const x = s * (0.977 + i * 0.112);
+            b.pole('#ffd898', at(x, 1.97, -2.974), 0.014, 0.406, 1, 12);
+            b.pole([metal, '#d07644', '#50a198'][i], at(x, 1.81, -2.974), 0.035, 0.163, 0.77, 12);
+            b.box(brass, at(x, 2.142, -3), [0.063, 0.029, 0.072]);
         }
     }
-    for (let j = 0; j < 5; j++)
-        b.box(brass, at(0.287, 1.51 + 0.06 * j, -2.98), [0.08 + 0.11 * j, 0.016, 0.016]);
 }
-
-export function furnish(b: Batch) {
-    relief(b);
+export function boards() {
+    const b = new Batch();
     for (let j = 0; j < 27; j++)
         b.box(j % 2 ? '#b57543' : '#b06a3e', at(0, 0.27, -3.22 + j * 0.25), [9.95, 0.089, 0.246]);
-    b.box('#e7a865', at(0, 1.91, -3.29), [9.98, 3.22, 0.13]);
+    // Crimson woven runner with gold binding and a geometric wave border.
+    b.box('#963d34', at(0, 0.337, 1.03), [2.66, 0.019, 3.74]);
+    for (const s of [-1, 1]) {
+        for (const u of [1.166, 1.27]) {
+            b.box('#efb75d', at(s * u, 0.348, 1.03), [0.016, 0.004, 3.64]);
+            b.box('#efb75d', at(0, 0.348, 1.03 + s * (u + 0.54)), [2.55, 0.004, 0.016]);
+        }
+        for (let i = 0; i < 13; i++) {
+            b.box(
+                '#ee9953',
+                at(s * 1.218, 0.35, -0.55 + i * 0.263),
+                [0.066, 0.004, 0.066],
+                [0, Math.PI / 4, 0]
+            );
+            b.box('#dcad7f', at(i * 0.202 - 1.21, 0.347, 1.03 + s * 1.891), [0.126, 0.012, 0.06]);
+        }
+    }
+    return b.geometry();
+}
+
+export function furnish() {
+    const b = new Batch();
+    pinboard(b);
+    b.box('#d9a473', at(0, 1.91, -3.29), [9.98, 3.22, 0.13]);
     b.box(wood, at(0, 3.49, 0), [10.08, 0.14, 6.94]);
     for (let j = -3; j <= 3; j++) b.box('#643928', at(j * 1.54, 3.318, 0), [0.163, 0.22, 6.81]);
-    bookshelf(b, -3.42);
+    // Rolled field chart to the left and a library to the right.
+    b.box('#432c29', at(-3.42, 1.897, -3.092), [2.406, 2.271, 0.08]);
+    b.box('#b07b4a', at(-3.42, 1.897, -3.036), [2.34, 2.207, 0.062]);
+    for (const h of [0.862, 2.934]) {
+        b.branch(wood, at(-4.628, h, -2.982), at(-2.211, h, -2.982), 0.057, 1);
+        for (const x of [-4.576, -2.263]) b.box(brass, at(x, h, -2.984), [0.066, 0.11, 0.11]);
+    }
     bookshelf(b, 3.42);
-    desk(b, -2.36, 1.02);
-    b.box('#ae4937', at(0.35, 0.328, -0.16), [3.58, 0.021, 4.1]);
+    // Walnut wainscot, recessed ceiling and a pair of framed window seats.
     for (const s of [-1, 1]) {
-        b.box('#efb75d', at(0.35 + 0.075 * s + 1.54 * s, 0.341, -0.16), [0.028, 0.008, 3.94]);
-        b.box('#efb75d', at(0.35, 0.341, -0.16 + 1.96 * s), [3.23, 0.008, 0.03]);
+        b.box('#b96d41', at(s * 4.865, 1.97, 0), [0.064, 3.04, 6.58]);
+        b.box('#603e34', at(s * 4.79, 0.793, 0), [0.086, 0.94, 6.58]);
+        for (let i = -3; i <= 3; i++) {
+            b.box('#955334', at(s * 4.73, 0.795, i * 0.925), [0.045, 0.777, 0.847]);
+            b.box('#e7a164', at(s * 4.806, 2.23, i * 0.925), [0.088, 1.933, 0.043]);
+        }
+        for (const level of [0.423, 1.26, 3.185]) {
+            b.box(oak, at(s * 4.717, level, 0), [0.15, 0.09, 6.64]);
+            b.box(wood, at(0, level, -3.146), [9.5, 0.11, 0.084]);
+        }
+        for (const x of [1.62, 2.05, 4.67]) b.box(wood, at(s * x, 1.907, -3.124), [0.102, 3.026, 0.137]);
+        // Pierced shelf trimmings and a shadow line beneath the cornice.
+        if (s < 0) continue;
+        b.box(wood, at(s * 3.42, 3.055, -2.917), [2.53, 0.127, 0.61]);
+        b.box(oak, at(s * 3.42, 3.135, -2.917), [2.59, 0.05, 0.659]);
+        b.box(brass, at(s * 3.42, 3.082, -2.605), [2.53, 0.018, 0.024]);
     }
-    // Reading nook, linen cushions, table and stacked journals
-    b.box(wood, at(2.79, 0.57, 0.44), [2.9, 0.45, 1.2]);
-    b.cushion('#36626b', at(2.79, 1.1, -0.076), [2.81, 1.11, 0.24], [-0.11, 0, 0]);
+    // A swivel chair rolled aside so the screen stays visible from the door.
+    for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 0.4;
+        const x = 1.04 + 0.334 * Math.sin(a),
+            z = -1.18 + 0.334 * Math.cos(a);
+        b.beam(metal, at(1.04, 0.469, -1.18), at(x, 0.399, z), 0.048);
+        b.ellipsoid(metal, at(x, 0.369, z), [0.041, 0.046, 0.048]);
+    }
+    b.pole(brass, at(1.04, 0.58, -1.18), 0.046, 0.34);
+    b.cushion('#285969', at(1.04, 0.797, -1.18), [0.656, 0.168, 0.606], [0, 0.27, 0]);
+    b.cushion('#285969', at(1.12, 1.163, -0.893), [0.657, 0.808, 0.134], [0.106, 0.27, 0]);
     for (const s of [-1, 1]) {
-        b.cushion('#448384', at(2.79 + s * 0.594, 0.86, 0.48), [1.17, 0.28, 1.025]);
-        b.cushion('#2f5a61', at(2.79 + s * 1.31, 0.929, 0.44), [0.24, 0.63, 1.22]);
+        b.beam(oak, at(1.044 + s * 0.272, 0.77, -1.18), at(1.044 + s * 0.272, 1.04, -1.18), 0.048);
+        b.cushion(wood, at(1.044 + s * 0.272, 1.04, -1.18), [0.075, 0.052, 0.342]);
+    }
+    // Button tufting and brass handhold.
+    for (const i of [-1, 0, 1])
+        b.ellipsoid(brass, at(1.132 + i * 0.152, 1.29, -0.822 - i * 0.043), [0.021, 0.021, 0.013]);
+    b.beam(brass, at(0.98, 1.481, -0.784), at(1.278, 1.481, -0.858), 0.021);
+    b.box(wood, at(3.68, 0.584, 1.12), [1.22, 0.45, 2.54]);
+    b.cushion('#234852', at(4.204, 1.099, 1.12), [0.24, 1.1, 2.54], [0, 0, -0.12]);
+    for (const s of [-1, 1]) {
+        b.cushion('#417575', at(3.641, 0.852, 1.12 + s * 0.544), [1.045, 0.28, 1.062]);
+        b.cushion('#2b565b', at(3.68, 0.98, 1.12 + s * 1.175), [1.21, 0.68, 0.226]);
         b.cushion(
-            s > 0 ? '#e7c27f' : '#d96443',
-            at(2.79 + s * 0.82, 1.24, 0.295),
-            [0.58, 0.56, 0.21],
-            [-0.22, 0, s * 0.23]
+            s > 0 ? '#df7856' : '#ffbf63',
+            at(3.886, 1.231, 1.12 + s * 0.705),
+            [0.244, 0.557, 0.58],
+            [s * 0.24, 0, -0.33]
         );
     }
-    b.pole(wood, at(2.76, 0.57, 1.88), 0.17, 0.52);
-    b.pole(oak, at(2.76, 0.85, 1.88), 0.61, 0.085, 1, 28);
-    for (let i = 0; i < 3; i++)
+    b.pole(wood, at(2.35, 0.578, 1.55), 0.135, 0.51);
+    b.pole(oak, at(2.35, 0.85, 1.55), 0.488, 0.076, 1, 40);
+    for (let i = 0; i < 3; i++) {
         b.box(
-            ['#376472', '#b54c34', '#ecd7a9'][i],
-            at(2.59, 0.939 + i * 0.081, 1.85),
-            [0.39, 0.08, 0.27],
-            [0, i * 0.13, 0]
+            ['#336477', '#cc5f33', '#e4b66d'][i],
+            at(2.287, 0.928 + i * 0.074, 1.62),
+            [0.34, 0.069, 0.241],
+            [0, 0.1 * i, 0]
         );
-    planter(b, 3.04, 0.9, 1.85, 0.45);
+        b.box('#edc795', at(2.287, 0.928 + i * 0.074, 1.62), [0.332, 0.053, 0.249], [0, 0.1 * i, 0]);
+    }
+    planter(b, 2.454, 0.887, 1.38, 0.37);
+    planter(b, -3.99, 0.32, 2.36, 1.72);
     for (const s of [-1, 1]) {
         planter(b, s * 1.94, 0.33, 4.55, 1.1);
         planter(b, s * 2.53, 0.33, 4.72, 0.72);
-        planter(b, s * 4.21, 0.32, 2.31, 1.58);
     }
     lanterns.forEach((l) => lamp(b, l));
+    return b.geometry();
 }

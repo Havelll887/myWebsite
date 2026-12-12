@@ -98,8 +98,19 @@ export function ground(x: number, z: number) {
 export function onPier(x: number, z: number) {
     return x >= pier.end && x <= pier.entry && Math.abs(z - pier.z) <= pier.halfWidth;
 }
+export function onBoards(x: number, z: number) {
+    const v = z - studio.z;
+    return (
+        v >= -3.48 && (v <= 5.34 ? Math.abs(x - studio.x) <= 5.15 : v < 6.06 && Math.abs(x - studio.x) <= 1.4)
+    );
+}
 export function surface(x: number, z: number) {
     const y = ground(x, z);
+    const u = Math.abs(x - studio.x),
+        v = z - studio.z;
+    if (u <= 5.15 && v >= -3.48 && v <= 5.34)
+        return studio.floor + (v < 2.7 ? (u < 1.32 && v > -0.85 ? 0.348 : 0.317) : 0.331);
+    if (u <= 1.4 && v > 5.34 && v < 6.06) return MathUtils.lerp(studio.floor + 0.331, y, (v - 5.34) / 0.72);
     return onPier(x, z) ? Math.max(y, pier.deck) : y;
 }
 export function roadDistance(x: number, z: number) {
@@ -245,8 +256,36 @@ export const stones: XZ[] = [
     [-6, -38],
     [-15, -54.9],
 ];
+// Keep the full footprint for scattering vegetation. Walking and cloth use the
+// actual walls, the stair stringers and the furniture, all in cabin coordinates.
+function obstacle(x: number, z: number, rx: number, rz: number) {
+    return { x: studio.x + x, z: studio.z + z, rx, rz };
+}
+export const studioShell = [
+    obstacle(0, -3.42, 5.12, 0.18),
+    ...[-1, 1].flatMap((s) => [
+        obstacle(5.03 * s, 0.92, 0.17, 4.41),
+        obstacle(3.03 * s, 3.46, 2.02, 0.12),
+        obstacle(3.32 * s, 5.19, 1.79, 0.13),
+        obstacle(1.39 * s, 5.67, 0.076, 0.42),
+    ]),
+];
+export const furniture = [
+    obstacle(0, -2.05, 1.36, 0.55),
+    obstacle(1.04, -1.18, 0.34, 0.35),
+    obstacle(3.68, 1.12, 0.65, 1.34),
+    obstacle(2.35, 1.55, 0.46, 0.46),
+    obstacle(-3.99, 2.36, 0.41, 0.44),
+    ...[-1, 1].flatMap((s) => [
+        obstacle(s * 3.42, -2.9, 1.23, 0.29),
+        obstacle(s * 2.96, -1.06, 0.73, 0.55),
+        obstacle(s * 2.26, 4.61, 0.63, 0.34),
+    ]),
+];
 export const barriers: Barrier[] = [
-    ...walls,
+    ...studioShell,
+    ...furniture,
+    ...walls.slice(2),
     ...trees.slice(2).map(([x, z]) => ({ x, z, rx: 0.38, rz: 0.38 })),
     ...stones.map(([x, z]) => ({ x, z, rx: 0.62, rz: 0.5 })),
     ...hamlet.map(({ x, z, size }) => ({ x, z, rx: 2.56 * size, rz: 2.55 * size })),

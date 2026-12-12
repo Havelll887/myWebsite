@@ -11,7 +11,7 @@ import type { BaySound } from '@/experience/sound';
 import Experience from '@/experience/Experience';
 import { DriveSession } from '@/experience/player/Driver';
 import type { Destination } from '@/experience/player/motion';
-import { fixtures, type Fixture } from '@/experience/world/fixtures';
+import { type Fixture } from '@/experience/world/fixtures';
 import type { Selection } from '@/experience/player/picking';
 import type { Copy } from './copy';
 
@@ -75,6 +75,8 @@ export default function BayWorld({
     actions: MutableRefObject<DriveActions | null>;
 }) {
     const [session] = useState(() => new DriveSession());
+    const prompt = useRef<HTMLButtonElement>(null);
+    const [near, setNear] = useState<Fixture | null>(null);
     const [ready, loaded] = useState(false);
     const [notice, setNotice] = useState<'edge' | 'blocked' | 'water' | null>(null);
     useEffect(() => {
@@ -108,12 +110,7 @@ export default function BayWorld({
         (hit: Selection, confirmed: boolean) => {
             const ray = session.ray;
             if (session.paused) return;
-            if (
-                !confirmed &&
-                hit !== 'halt' &&
-                (ray.goal || !ray.near || (hit !== ray.near && !(hit === 'mail' && ray.near === 'studio')))
-            )
-                return;
+            if (!confirmed && hit !== 'halt' && (ray.goal || !ray.near || hit !== ray.near)) return;
             setNotice(null);
             if (hit === 'halt' || hit === 'water' || hit === 'edge' || hit === 'blocked') {
                 session.visitOnArrival = null;
@@ -129,27 +126,30 @@ export default function BayWorld({
                 else sound.cue('go');
                 return;
             }
-            const destination = hit === 'mail' ? 'studio' : hit;
-            const [mx, , mz] = fixtures.mail.position;
-            const atMail = hit === 'mail' && Math.hypot(ray.x - mx, ray.z - mz) < 5.6 && ray.z > mz - 0.5;
-            if (atMail || ray.near === destination) {
+            if (hit === 'dock' || hit === 'studio') {
+                // A landmark is a route. Only things inside the room and the mailbox open panels.
+                travel(hit);
+            } else if (ray.near === hit) {
                 session.visitOnArrival = null;
                 ray.cancel();
                 ray.brake();
                 onVisit(hit);
-            } else if (ray.go(destination)) {
+            } else if (ray.go(hit)) {
                 sound.cue('go');
                 session.visitOnArrival = hit;
             } else setNotice('blocked');
         },
-        [session, onVisit, sound]
+        [session, onVisit, sound, travel]
     );
     return (
         <>
             <Experience
                 session={session}
                 sound={sound}
-                signs={{ studio: t.identity, dock: t.work }}
+                signs={{ studio: t.identity }}
+                work={t.work}
+                prompt={prompt}
+                onNear={setNear}
                 onReady={() => {
                     loaded(true);
                     onReady();
@@ -159,6 +159,18 @@ export default function BayWorld({
                 onPick={select}
             />
             {ready && <Stick s={session} />}
+            {near && !paused && (
+                <button
+                    key={near}
+                    ref={prompt}
+                    hidden
+                    className="bay-use"
+                    onClick={() => select(near, false)}
+                >
+                    <kbd>E</kbd>
+                    {t.prompts[near]}
+                </button>
+            )}
             <div className="bay-callout" role="status" aria-live="polite">
                 {notice && (
                     <p>

@@ -1,5 +1,6 @@
+import { TorusGeometry } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Batch, XYZ } from './batch';
-import { furnish } from './furnish';
 import { ground, pier, randomSource, studio, tower, workshop } from './land';
 
 const timber = '#6e3d28',
@@ -86,7 +87,12 @@ export function cabin() {
             [10.41, 0.055, 0.181]
         );
     for (let i = 0; i < 3; i++) b.box(cedar, [x, y + 0.05 + i * 0.11, z + 5.9 - i * 0.24], [2.8, 0.12, 0.28]);
-    furnish(b);
+    for (const s of [-1, 1]) {
+        b.beam(timber, [x + s * 1.38, y + 0.04, z + 6.1], [x + s * 1.38, y + 0.36, z + 5.29], 0.115);
+        b.pole(timber, [x + s * 1.38, y + 0.45, z + 5.88], 0.088, 0.9, 1, 16);
+        b.pole('#f2b563', [x + s * 1.38, y + 0.92, z + 5.88], 0.104, 0.065, 0.65, 16);
+        b.beam(cedar, [x + s * 1.38, y + 0.865, z + 5.88], [x + s * 1.59, y + 1.2, z + 5.18], 0.095);
+    }
     // Dark inner sheathing keeps the joints between weatherboards and rear
     // window frames from leaking sky or light from the opposite wall.
     b.box(timber, [x, y + 1.89, z - 3.355], [10, 3.23, 0.06]);
@@ -105,18 +111,24 @@ export function cabin() {
             const px = x - 4 + j * 2;
             if (k > 0) {
                 const mz = z + 3.46;
+                if (j === 2) {
+                    // Open centre bay. Park both glazed door leaves behind the adjoining posts.
+                    for (const s of [-1, 1]) {
+                        b.box(iron, [px + s * 1.08, y + 1.566, mz + 0.118], [0.083, 2.48, 0.092]);
+                        b.pole('#fcc061', [px + s * 1.08, y + 1.55, mz + 0.231], 0.024, 0.43, 1, 16);
+                        for (const h of [1.375, 1.725])
+                            b.box(iron, [px + s * 1.08, y + h, mz + 0.18], [0.057, 0.063, 0.12]);
+                    }
+                    b.box(timber, [px, y + 2.975, mz], [2.17, 0.385, 0.12]);
+                    b.box(trim, [px, y + 2.8, mz + 0.075], [2.17, 0.04, 0.06]);
+                    continue;
+                }
                 b.box(iron, [px, y + 1.88, mz], [0.062, 2.91, 0.092]);
                 for (const level of [0.44, 2.81, 3.215]) {
                     b.box('#384053', [px, y + level, mz], [1.92, 0.08, 0.09]);
                     b.box('#dc955a', [px, y + level + 0.042, mz + 0.05], [1.92, 0.017, 0.028]);
                 }
-                if (j === 2) {
-                    for (const s of [-1, 1]) {
-                        b.pole('#d6954c', [px + s * 0.125, y + 1.54, mz + 0.12], 0.031, 0.39);
-                        for (const dy of [-0.15, 0.15])
-                            b.box(iron, [px + s * 0.125, y + 1.54 + dy, mz + 0.067], [0.052, 0.04, 0.132]);
-                    }
-                } else {
+                {
                     b.box(cedar, [px, y + 0.699, mz], [1.95, 0.59, 0.13]);
                     b.box(trim, [px, y + 0.999, mz], [1.94, 0.065, 0.18]);
                     for (const s of [-1, 1]) {
@@ -226,13 +238,21 @@ export function dock() {
     const b = new Batch(),
         z = pier.z;
     const r = randomSource(99);
+    const plank = new RoundedBoxGeometry(pier.plankWidth, 0.14, pier.halfWidth * 2, 1, 0.012);
+    const lashing = new TorusGeometry(0.125, 0.02, 6, 24);
+    const loop = new TorusGeometry(0.086, 0.012, 6, 24);
     for (let i = 0; i < pier.planks; i++) {
         const px = pier.first - i * pier.pitch;
-        for (const side of [-1, 1]) b.pole('#51413d', [px, pier.deck, z + side * 0.975], 0.022, 0.01);
-        b.box(
-            ['#b17648', '#c69261', '#a76e45'][Math.floor(r() * 3)],
-            [px, pier.deck - 0.071, z],
-            [pier.plankWidth, 0.14, pier.halfWidth * 2]
+        for (const side of [-1, 1]) {
+            const hole = z + side * 0.975;
+            b.pole('#634132', [px, pier.deck, hole], 0.03, 0.007, 1, 12);
+            b.pole('#323742', [px, pier.deck + 0.004, hole], 0.021, 0.008, 1, 6);
+        }
+        b.add(
+            plank,
+            ['#ad6d46', '#c69261', '#a76e45', '#c48959', '#b77950'][Math.floor(r() * 5)],
+            [px, pier.deck - 0.071, z + (r() - 0.5) * 0.027],
+            [1, 1, 0.985 + r() * 0.033]
         );
     }
     for (const side of [-1, 1]) {
@@ -241,13 +261,40 @@ export function dock() {
             const x = -7.1 - j * 2.12;
             const pz = z + side * 1.21;
             if (j !== 5) rope(b, [x, 1.19, pz], [x - 2.12, 1.19, pz], 0.235, 0.019);
-            for (let n = 0; n < 3; n++)
-                b.pole(n % 2 ? '#b28249' : '#eac787', [x, 1.09 + n * 0.036, pz], 0.127, 0.029);
+            for (let k = 0; k < 4; k++) {
+                b.add(
+                    lashing,
+                    k % 2 ? '#d09a60' : '#e8bb79',
+                    [x, 1.058 + k * 0.035, pz],
+                    [1, 1, 1],
+                    [Math.PI / 2 + 0.049 * k, 0, 0.018 * k]
+                );
+            }
+            b.pole('#ab683c', [x, 0.932, pz], 0.124, 0.019, 1, 24);
+            b.pole('#ad7544', [x, 0.84, pz], 0.124, 0.019, 1, 24);
+            for (const dx of [-1, 1])
+                b.ellipsoid('#f7c472', [x + dx * 0.12, 0.89, pz], [0.013, 0.017, 0.017]);
+            b.pole('#36323a', [x, 0.114, pz], 0.116, 0.38, 1, 20);
+            if (j === 2 || j === 4) {
+                // Sun-faded fenders on the outside of the gunwale.
+                const tz = pz + side * 0.263;
+                rope(b, [x, 1.14, pz], [x, 0.79, tz], 0.056, 0.014);
+                b.add(loop, '#dca760', [x, 0.759, tz], [0.695, 0.695, 0.695]);
+                b.pole('#db633a', [x, 0.507, tz], 0.143, 0.231, 1, 24);
+                for (const k of [-1, 1]) {
+                    b.ellipsoid('#e16c3b', [x, 0.507 + k * 0.106, tz], [0.142, 0.115, 0.142]);
+                    b.pole('#ffdda3', [x, 0.507 + k * 0.073, tz], 0.147, 0.042, 1, 24);
+                    b.pole(iron, [x, 0.507 + k * 0.196, tz], 0.062, 0.053, 1, 18);
+                }
+            }
             b.pole(iron, [x, 0.89, pz], 0.121, 0.068);
             b.pole(timber, [x, 0.04, z + side * 1.21], 0.112, 2.47);
             b.pole('#d8b781', [x, 1.19, z + side * 1.21], 0.125, 0.1);
             b.pole('#c2965e', [x, 1.275, z + side * 1.21], 0.113, 0.025);
             if (j === 0 || j === 5) {
+                b.add(loop, '#c79157', [x, 1.753, pz], [0.695, 0.695, 0.695]);
+                for (const h of [1.368, 1.572]) b.pole('#be8348', [x, h, pz], 0.101, 0.017, 1, 24);
+                for (const s of [-1, 1]) b.pole(iron, [x, 1.47, pz + s * 0.087], 0.011, 0.244);
                 b.pole(iron, [x, 1.32, pz], 0.125, 0.067);
                 b.pole('#fff7be', [x, 1.471, pz], 0.083, 0.245);
                 for (const dx of [-1, 1]) b.pole(iron, [x + dx * 0.087, 1.474, pz], 0.012, 0.246);
@@ -258,42 +305,18 @@ export function dock() {
     }
     rope(b, [-17.7, 1.19, z - 1.21], [-17.7, 1.19, z + 1.21], 0.225, 0.024);
     b.box('#795336', [pier.end + 0.075, pier.deck + 0.066, z], [0.142, 0.13, 2.26]);
-    rope(b, [-17.7, 1.16, z + 1.21], [-16.91, 0.69, z + 2.21], 0.26, 0.021);
-    return b.geometry();
-}
-export function boat() {
-    const b = new Batch();
-    const profile = (i: number, k: number, h: number): [number, number, number] => {
-        const t = i / 10;
-        return [2.06 * t, -0.06 + h + 0.26 * t * t, k * (0.58 + 0.54 * h) * (1 - t * t * 0.95)];
-    };
-    for (const k of [-1, 1])
-        for (let i = -10; i < 10; i++) {
-            for (let j = 0; j < 5; j++) {
-                b.beam(
-                    ['#155263', '#287776', '#9d542d', '#bd7140', '#fac587'][j],
-                    profile(i, k, j * 0.126),
-                    profile(i + 1, k, j * 0.126),
-                    0.136,
-                    0.139
-                );
-            }
-        }
-    b.box(timber, [0, 0.07, 0], [3.17, 0.12, 0.9]);
-    for (let i = -3; i <= 3; i++)
-        b.box(i % 2 ? cedar : '#955732', [0, 0.125, i * 0.136], [2.64, 0.063, 0.123]);
-    for (const dx of [-0.91, 0, 1.01]) {
-        b.box('#daa253', [dx, 0.34, 0], [0.34, 0.08, 1.26]);
-        for (const s of [-1, 1]) {
-            b.box('#79412a', [dx, 0.233, 0.51 * s], [0.21, 0.22, 0.144]);
-            b.pole(iron, [dx, 0.38, 0.51 * s], 0.02, 0.011);
-        }
-    }
-    for (const s of [-1, 1]) {
-        b.branch('#d8a25e', [-1.25, 0.423, 0.12 * s], [0.83, 0.44, 0.29 * s], 0.036, 1);
-        b.box('#df9c58', [1.076, 0.442, 0.31 * s], [0.55, 0.054, 0.14], [0, -s * 0.08, 0]);
-        b.branch('#69402b', [-1.25, 0.423, 0.12 * s], [-1.01, 0.425, 0.14 * s], 0.044, 1);
-    }
+    rope(b, [-17.7, 1.16, z + 1.21], [-16.894, 0.819, z + 2.177], 0.206, 0.021);
+    for (let i = 0; i < 5; i++)
+        b.add(
+            lashing,
+            '#e0af73',
+            [-17.416, 0.755 + i * 0.028, z - 0.537],
+            [1.52, 1.52, 1],
+            [Math.PI / 2, 0, 0]
+        );
+    plank.dispose();
+    lashing.dispose();
+    loop.dispose();
     return b.geometry();
 }
 export function landmarks() {

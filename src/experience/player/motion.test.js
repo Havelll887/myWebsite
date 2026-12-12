@@ -1,7 +1,8 @@
 /* eslint-env jest */
 import { TapPair } from './taps';
 import { clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
-import { pier, onPier, surface } from '../world/land';
+import { roomCamera } from './roomCamera';
+import { studio, pier, onPier, surface } from '../world/land';
 
 test('Ray can navigate to either landmark and back from the other', () => {
     const ray = new Companion();
@@ -12,7 +13,7 @@ test('Ray can navigate to either landmark and back from the other', () => {
             expect(passable(ray.x, ray.z)).toBe(true);
         }
         expect(ray.goal).toBeNull();
-        expect(ray.near).toEqual(name);
+        expect(ray.near).toEqual(name === 'dock' ? null : 'work');
     }
 });
 test('manual input cancels navigation, water and walls stop Ray', () => {
@@ -99,7 +100,8 @@ test('unfinished areas are sealed, ordinary contacts do not raise an exploration
     ray.x = 11.9;
     ray.z = -12;
     ray.keys.add('KeyW');
-    run(ray, 2);
+    run(ray, 5);
+    expect(ray.z).toBeLessThan(-20);
     expect(ray.speed).toBe(0);
     expect(ray.boundaryHits).toBe(0);
     ray.reset();
@@ -187,4 +189,39 @@ test('joystick and keyboard move in the same world direction after rotating the 
     expect(touch.z).toBeCloseTo(keys.z);
     expect(touch.z).toBeGreaterThan(0.5);
     expect(touch.viewYaw).toBe(1.62);
+});
+
+test('the steps, door, computer and displays form a walkable route in both directions', () => {
+    const ray = new Companion();
+    let climbed = false;
+    for (const goal of ['studio', 'scan', 'robot', 'work', 'mail', 'dock']) {
+        expect(ray.go(goal)).toBe(true);
+        for (let i = 0; i < 1800 && ray.goal; i++) {
+            const y = surface(ray.x, ray.z);
+            ray.step(1 / 60);
+            expect(passable(ray.x, ray.z)).toBe(true);
+            const here = surface(ray.x, ray.z);
+            if (here > studio.floor + 0.05 && here < studio.floor + 0.3) climbed = true;
+            expect(Math.abs(here - y)).toBeLessThan(0.115);
+        }
+        expect(ray.goal).toBeNull();
+        expect(ray.near).toBe(goal === 'dock' ? null : goal === 'studio' ? 'work' : goal);
+    }
+    expect(climbed).toBe(true);
+});
+test('indoor orbit stays under the ceiling and behind the solid parts of the wall', () => {
+    for (const pitch of [0.18, 0.46, 0.96, 1.36]) {
+        for (let i = 0; i < 72; i++) {
+            const yaw = (i * Math.PI) / 36;
+            const boom = roomCamera(studio.x - 1.92, studio.z + 0.2, yaw, pitch, 11);
+            expect(boom.height).toBeLessThan(2.3);
+            expect(boom.radius).toBeGreaterThan(0);
+            expect(Math.abs(-1.92 + Math.sin(yaw) * boom.radius)).toBeLessThan(4.85);
+            if (0.2 + Math.cos(yaw) * boom.radius >= 3.4) {
+                // A camera outside the room must have passed through the open centre bay.
+                expect(Math.abs(-1.92 + (3.34 - 0.2) * Math.tan(yaw))).toBeLessThan(1.01);
+            }
+        }
+    }
+    expect(roomCamera(0, 0, 0, 0.4, 5)).toBeNull();
 });

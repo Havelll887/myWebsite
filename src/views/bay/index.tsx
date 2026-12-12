@@ -105,7 +105,9 @@ function Sheet({
     const sheet = useRef<HTMLDialogElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const t = copy[lang];
-    const title = { menu: t.title, studio: t.name, dock: t.work, mail: t.mail }[panel];
+    const title = { menu: t.title, studio: t.name, work: t.work, scan: t.scan, robot: t.robot, mail: t.mail }[
+        panel
+    ];
     useEffect(() => {
         const dialog = sheet.current!;
         dialog.showModal();
@@ -153,7 +155,21 @@ function Sheet({
                     <p>{t.ambition}</p>
                 </>
             )}
-            {panel === 'dock' &&
+            {panel === 'scan' && (
+                <>
+                    <p>{t.exhibit}</p>
+                    <h2>{t.projects[0].title}</h2>
+                    <p>{t.projects[0].body}</p>
+                </>
+            )}
+            {panel === 'robot' && (
+                <>
+                    <p>{t.concept}</p>
+                    <h2>Ray</h2>
+                    <p>{t.ambition}</p>
+                </>
+            )}
+            {panel === 'work' &&
                 t.projects.map((project) => (
                     <article key={project.title}>
                         <h2>{project.title}</h2>
@@ -176,9 +192,15 @@ function Sheet({
                         <span>↗</span>
                     </button>
                 )}
-                {panel !== 'dock' && (
-                    <button onClick={() => open('dock')}>
+                {(panel === 'scan' || panel === 'robot' || (panel !== 'work' && !actions.current)) && (
+                    <button onClick={() => open('work')}>
                         {t.work}
+                        <span>↗</span>
+                    </button>
+                )}
+                {panel === 'studio' && actions.current && (
+                    <button onClick={() => travel('studio')}>
+                        {t.toWork}
                         <span>↗</span>
                     </button>
                 )}
@@ -285,7 +307,7 @@ export default function Bay() {
             ) : (
                 <div className="bay-notice">
                     <p>{phase === 'failed' ? t.failed : t.fallback}</p>
-                    <button onClick={() => visit('dock')}>{t.work} ↗</button>
+                    <button onClick={() => visit('work')}>{t.work} ↗</button>
                     {phase === 'failed' && (
                         <button onClick={() => window.location.reload()}>{t.retry}</button>
                     )}

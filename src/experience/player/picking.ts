@@ -3,7 +3,7 @@ import type { Fixture } from '../world/fixtures';
 import { pier, type XZ } from '../world/land';
 import { clearance, walkingTarget } from './motion';
 
-export type Selection = Fixture | XZ | 'water' | 'edge' | 'blocked' | 'halt';
+export type Selection = Fixture | 'dock' | XZ | 'water' | 'edge' | 'blocked' | 'halt';
 
 // One ray per confirmed tap. The nearest solid surface wins, so terrain does not
 // steal a click on the pier and props cannot be selected through a building.

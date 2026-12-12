@@ -7,11 +7,11 @@ import {
     Sphere,
     Vector3,
 } from 'three';
-import { clamp, surface, walls } from '../world/land';
+import { clamp, surface, studioShell, furniture } from '../world/land';
 import { wrap } from './motion';
 
 const segments = 32;
-const studioWalls = walls.slice(0, 2);
+const studioWalls = [...studioShell, ...furniture];
 const across = [-1, -0.91, -0.81, -0.69, -0.61, -0.34, 0, 0.34, 0.61, 0.69, 0.81, 0.91, 1];
 const { sin, cos } = Math;
 

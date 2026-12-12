@@ -444,3 +444,66 @@
         animation: none;
     }
 }
+
+.bay .bay-use {
+    transition: color 0.15s;
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 10px;
+    padding: 6px 16px 6px 7px;
+    min-height: 42px;
+    margin-top: -15px;
+    border-radius: 5px 20px 20px 5px;
+    background: linear-gradient(96deg, #102632f7, #132639bf);
+    box-shadow: 0 3px 15px #1e121e42;
+    font:
+        600 15px/1.3 'Segoe UI',
+        'Microsoft Yahei',
+        sans-serif;
+    animation: bay-approach 0.17s ease-out both;
+    &[hidden] {
+        display: none;
+    }
+    &::after {
+        content: '';
+        position: absolute;
+        left: calc(50% - 4px - var(--shift));
+        top: calc(100% + 5px);
+        width: 8px;
+        height: 8px;
+        background: #fff4ca;
+        transform: rotate(45deg);
+        box-shadow:
+            0 0 0 2px #9e642f,
+            0 0 11px #ffca54;
+    }
+    kbd {
+        border-radius: 5px;
+        width: 27px;
+        line-height: 26px;
+        font-weight: 700;
+        background: #fff1c7;
+        box-shadow: 0 2px 0 #c68b43;
+        color: #162f39;
+    }
+    @media (pointer: coarse) {
+        padding: 11px 17px;
+        border-radius: 22px;
+        kbd {
+            display: none;
+        }
+    }
+}
+@keyframes bay-approach {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}

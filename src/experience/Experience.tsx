@@ -7,7 +7,7 @@ import { Sky } from './world/Sky';
 import { Grove } from './world/Grove';
 import { Meadow } from './world/Meadow';
 
-export default function Experience({ signs, ...props }: DriveProps & { signs: Signs }) {
+export default function Experience({ signs, work, ...props }: DriveProps & { signs: Signs; work: string }) {
     return (
         <div className="bay-world">
             <Canvas
@@ -34,7 +34,7 @@ export default function Experience({ signs, ...props }: DriveProps & { signs: Si
                     shadow-camera-far={110}
                 />
                 <Sky />
-                <Coast />
+                <Coast work={work} />
                 <BayFixtures signs={signs} />
                 <Waypoint ray={props.session.ray} />
                 <Grove />

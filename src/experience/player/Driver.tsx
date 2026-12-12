@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { roomCamera } from './roomCamera';
 import { buildRay } from './model';
 import { TapPair } from './taps';
 import { Companion } from './motion';
-import type { Fixture } from '../world/fixtures';
+import { promptAnchors, type Fixture } from '../world/fixtures';
 import { pick, type Selection } from './picking';
 import type { BaySound } from '../sound';
-import { clamp, surface, onPier } from '../world/land';
+import { clamp, surface, onPier, onBoards } from '../world/land';
 const portraitAngle = 0.632;
 const landscapeAngle = 0.052;
 
@@ -20,19 +21,22 @@ export class DriveSession {
     zoom = 4.85;
     visitOnArrival: Fixture | null = null;
     cameraHeight: number | null = null;
+    cameraRadius: number | null = null;
     reset() {
         this.visitOnArrival = null;
         this.ray.reset();
         this.cameraYaw = this.portrait ? portraitAngle : landscapeAngle;
         this.pitch = 0.465;
         this.zoom = this.portrait ? 5.65 : 4.85;
-        this.cameraHeight = null;
+        this.cameraHeight = this.cameraRadius = null;
     }
 }
 export type DriveProps = {
     sound: BaySound;
     session: DriveSession;
     onReady: () => void;
+    prompt: RefObject<HTMLButtonElement>;
+    onNear: (id: Fixture | null) => void;
     onVisit: (id: Fixture) => void;
     onPick: (selection: Selection, confirmed: boolean) => void;
     onBoundary: () => void;
@@ -49,20 +53,40 @@ const directions: Record<string, string> = {
 function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt: number) {
     const { x, z } = s.ray;
     const { cameraYaw: yaw, pitch, zoom } = s;
-    const radius = zoom * Math.cos(pitch);
+    const room = roomCamera(x, z, yaw, pitch, zoom);
+    const target = room?.radius ?? zoom * Math.cos(pitch);
+    // Pull in before the near plane touches a wall. Ease the return past a door jamb.
+    const last = s.cameraRadius ?? target;
+    const radius =
+        room && target > last && s.cameraHeight !== null
+            ? last + (target - last) * (1 - Math.exp(-dt * 7))
+            : target;
+    s.cameraRadius = radius;
     const y = s.cameraHeight ?? groundY;
     s.cameraHeight = y + (groundY - y) * (1 - Math.exp(-dt * 7));
     camera.position.set(
         x + radius * Math.sin(yaw),
-        s.cameraHeight + 0.55 + zoom * Math.sin(pitch),
+        s.cameraHeight + (room?.height ?? 0.55 + zoom * Math.sin(pitch)),
         z + radius * Math.cos(yaw)
     );
-    camera.rotation.set(-pitch + Math.min(0.275, zoom * 0.074), yaw, 0, 'YXZ');
+    camera.rotation.set(room?.tilt ?? -pitch + Math.min(0.275, zoom * 0.074), yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
+    return !room || Math.hypot(radius, room.height - 1.24) > 1.04;
 }
-export function Driver({ sound, session: s, onReady, onVisit, onPick, onBoundary }: DriveProps) {
+export function Driver({
+    sound,
+    session: s,
+    onReady,
+    onVisit,
+    prompt,
+    onNear,
+    onPick,
+    onBoundary,
+}: DriveProps) {
     const { gl, camera, size, scene } = useThree();
     const model = useMemo(buildRay, []);
+    const anchor = useMemo(() => new Vector3(), []);
+    const previous = useRef<Fixture | null>(null);
     const drawn = useRef(false);
     const loaded = useRef(false);
     useEffect(() => {
@@ -165,7 +189,7 @@ export function Driver({ sound, session: s, onReady, onVisit, onPick, onBoundary
                 if (code === 'KeyE' && ray.near) {
                     s.visitOnArrival = null;
                     ray.cancel();
-                    onVisit(ray.near);
+                    onPick(ray.near, true);
                 }
                 if (code === 'Escape') {
                     s.visitOnArrival = null;
@@ -203,7 +227,7 @@ export function Driver({ sound, session: s, onReady, onVisit, onPick, onBoundary
             canvas.removeEventListener('lostpointercapture', up);
             canvas.removeEventListener('wheel', wheel);
         };
-    }, [gl, s, onVisit, onPick, camera, scene]);
+    }, [gl, s, onPick, camera, scene]);
     useFrame(({ camera }, delta) => {
         if (s.paused && loaded.current) return;
         const dt = Math.min(delta, 0.1);
@@ -213,19 +237,54 @@ export function Driver({ sound, session: s, onReady, onVisit, onPick, onBoundary
         const hits = ray.boundaryHits;
         const step = model.footfall(ray.distance);
         for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
-        if (step !== model.footfall(ray.distance)) sound.step(onPier(ray.x, ray.z));
+        if (step !== model.footfall(ray.distance)) sound.step(onPier(ray.x, ray.z) || onBoards(ray.x, ray.z));
         if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
         if (ray.boundaryHits !== hits) onBoundary();
         if (goal && !ray.goal && s.visitOnArrival) {
             const at = s.visitOnArrival;
             s.visitOnArrival = null;
-            if (ray.near === goal) onVisit(at);
+            if (at === goal) onVisit(at);
+        }
+        const near = ray.goal ? null : ray.near;
+        if (previous.current !== near) {
+            previous.current = near;
+            onNear(near);
         }
         const y = surface(ray.x, ray.z);
         model.rig.position.set(ray.x, y + 0.013, ray.z);
         model.rig.rotation.y = ray.yaw + Math.PI;
         model.animate(dt, ray.distance, ray.speed);
-        follow(camera as PerspectiveCamera, s, y, dt);
+        model.rig.visible = follow(camera as PerspectiveCamera, s, y, dt);
+        const button = prompt.current;
+        if (near && button) {
+            anchor.set(...promptAnchors[near]).project(camera);
+            const left = ((anchor.x + 1) * size.width) / 2;
+            let top = ((1 - anchor.y) * size.height) / 2;
+            // When a prop fills the frame, move the tether down its front face.
+            if (top < 142) {
+                anchor.set(...promptAnchors[near]);
+                anchor.y -= 0.94;
+                anchor.project(camera);
+                top = Math.min(142, ((1 - anchor.y) * size.height) / 2);
+            }
+            // Keep the pointer over the object. Never pin an offscreen interaction
+            // to the HUD, and avoid covering the mobile header.
+            const visible =
+                anchor.z < 1 &&
+                anchor.z > -1 &&
+                left > 12 &&
+                left < size.width - 12 &&
+                top > 89 &&
+                top < size.height;
+            button.hidden = !visible;
+            if (visible) {
+                const half = button.offsetWidth * 0.5;
+                const shift = clamp(left, half + 8, size.width - half - 8) - left;
+                button.style.setProperty('--shift', shift + 'px');
+                button.style.transform =
+                    'translate3d(' + left + 'px,' + top + 'px,0) translate(calc(-50% + var(--shift)), -100%)';
+            }
+        }
         // Reveal only after a complete frame with the sky, terrain and props has been rendered.
         if (!drawn.current) {
             drawn.current = true;
