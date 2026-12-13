@@ -1,11 +1,12 @@
-"""Dawn Bay studio, architectural study T0. Run only in a fresh background Blender.
+"""Dawn Bay studio, architectural shell T1. Run only in a fresh background Blender.
 
-blender -b --factory-startup --python-exit-code 1 -P assets/blender/cabin.py -- --save --render
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/cabin.py -- --save --export --render
 The saved scene is unbaked. Only the review renders use the plan annotations.
 """
 import argparse
 from math import atan2, ceil, cos, hypot, pi, radians, sin, sqrt
 from pathlib import Path
+from runpy import run_path
 import sys
 
 import bpy
@@ -16,16 +17,17 @@ if not bpy.app.background or bpy.data.filepath:
     raise RuntimeError("Start a new Blender background process with --factory-startup")
 parser = argparse.ArgumentParser()
 parser.add_argument("--save", action="store_true", help="Write the editable cabin.blend")
+parser.add_argument("--export", action="store_true", help="Write the merged Y-up bay-cabin.glb")
 parser.add_argument("--render", action="store_true", help="Render the review cameras")
 parser.add_argument("--draft", action="store_true", help="Half-size, low-sample review")
-parser.add_argument("--views", nargs="+", choices=("porch", "hall", "plan", "window", "coast", "passage", "front"))
+parser.add_argument("--views", nargs="+", choices=("porch", "hall", "plan", "window", "coast", "passage", "front", "entry", "deck"))
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 root = Path(__file__).resolve().parents[2]
-reviews = root / "docs/dawn-bay/reviews/cabin-t0"
+reviews = root / "docs/dawn-bay/reviews/cabin-t1"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
-scene.name = "曦光海湾  •  私人工作室  /  T0"
+scene.name = "曦光海湾  •  私人工作室  /  T1"
 scene.unit_settings.system = 'METRIC'
 scene.unit_settings.length_unit = 'METERS'
 
@@ -47,7 +49,7 @@ eave_x = -8.16
 seat_z = RIDGE - (CENTER-eave_x)*pitch - .32
 scene["web_origin_xyz"] = [11.9, 2.78, -21.7]
 scene["web_mapping"] = "X=11.9+x, Y=2.78+z, Z=-21.7-y"
-scene["study"] = "T0 only. Hide 04 for plan, 05 for empty rooms. No GLB."
+scene["study"] = "T1 shell. Hide 04 for plan, 05 for empty rooms. GLB contains only 01–04."
 
 
 def collection(label, color, parent=None):
@@ -122,6 +124,14 @@ ocean = material("陈设  |  Bay", "397573")
 saffron = material("陈设  |  Sunrise", "F8A138")
 clay = material("陈设  |  Clay", "B95135")
 ground = material("展台  |  Mist", "ABC9D4")
+brass = material("金具  |  Brass", "F3B454", .32)
+brass["surface"] = "Metal"
+iron = material("锻铁  |  Iron", "253C44", .4)
+iron["surface"] = "Metal"
+lamp = material("门灯  |  Amber", "FFCC71", .33, glow=3.3)
+lamp["surface"] = "Glow"
+for m in (brass, iron):
+    m.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = .38
 
 
 def link(c, name, data, p, mat=None):
@@ -280,6 +290,12 @@ def window(name, axis, line, a, b, top, panes=1, bottom=F):
         box(truss if bottom > F else glass,label,mat,p,size,0 if mat == pane else .008)
     part(name,pane,(a+b)/2,(bottom+top)/2,b-a,top-bottom,.018)
     part("固定窗底",frame,(a+b)/2,bottom+.042,b-a,.084,.103)
+    part("窗顶压框",frame,(a+b)/2,top-.027,b-a,.054,.11)
+    for u in (a+.028,b-.028):
+        part("靠柱边框",frame,u,(bottom+top)/2,.056,top-bottom,.115)
+    if bottom == F:
+        part("落地窗木槛",trim,(a+b)/2,bottom+.035,b-a,.07,.175)
+        part("窗槛压边",honey,(a+b)/2,bottom+.084,b-a,.024,.144)
     for j in range(1,panes):
         part("窗梃",frame,a+(b-a)*j/panes,(bottom+top)/2,.06,top-bottom,.085)
 
@@ -327,6 +343,11 @@ for s in SIDES:
         ("下框",frame,width/2,.035,width,.07,.08)]:
         leaf = box(doors,name,mat,(0,s*along,z+.022),(d,w,h),.005)
         leaf.parent = hinge
+    for z in (.23,1.35,2.47):
+        box(doors,"铜合页",brass,(-.012,s*.028,z),(.096,.077,.129),.008).parent = hinge
+    for z in (.92,1.30):
+        box(doors,"执手座",iron,(-.081,s*(width-.05),z),(.09,.048,.056)).parent = hinge
+    box(doors,"门扇执手",brass,(-.13,s*(width-.05),1.11),(.044,.044,.52)).parent = hinge
 
 
 # The fanlight is an actual opening in the triangular gable. The radial bars,
@@ -345,9 +366,8 @@ for i in range(1,10):
     x, z = cos(pi*i/10), sin(pi*i/10)
     span(gable, "扇窗放射梃", trim, (CENTER+.78*x,fy,SILL+.78*z), (CENTER+radius*x,fy,SILL+radius*z), .053,.15)
 box(gable, "半圆窗底槛", trim, (CENTER,fy,SILL), (2*radius+.24,.28,.075))
-label(gable, "标识尺度  |  可编辑", "AY  ·  AO YUE", chalk, (CENTER,fy-.14,4.86), .43, (pi/2,0,0))
 
-# A single simplified weather-vane silhouette, facing the sea.
+# Weather vane facing the sea. The brass details are in cabin_detail.py.
 box(gable, "风向标基座", frame, (CENTER,fy-.05,RIDGE+.48), (.075,.075,.84))
 box(gable, "方向杆", honey, (CENTER,fy-.05,RIDGE+.52), (1.76,.065,.061))
 profile(gable, "箭头", saffron, (CENTER,fy-.05,RIDGE+.52), [(-1,0),(-.75,-.10),(-.75,.10)], .07)
@@ -420,6 +440,9 @@ for i in range(0,len(post_rows),2):
     span(eaves,"檐下横撑",oak,(eave_x,y,seat_z-.91),(eave_x+.98,y,seat_z+.48),.135)
     if i > 0:
         pitch_panel(eaves,"檐下斜梁",oak,-8.92,wx,y-.095,y+.095,pitch,RIDGE-pitch*CENTER,.205,-.205)
+
+
+run_path(str(Path(__file__).with_name("cabin_detail.py")), init_globals=globals())
 
 
 # Low-detail proxies, grouped so the building can be inspected without furniture.
@@ -567,6 +590,8 @@ views = {
     "coast": camera("E  临海架空结构",(-26.1,-16.1,1.04),(-4.83,-1.91,3.21),31),
     "passage": camera("F  主厅通往露台",(.74,1.59,1.82),(-4.85,2.65,1.76),21),
     "front": camera("G  步道看通长屋檐",(-1.8,-34.5,1.80),(5.10,-4.1,4.61),33),
+    "entry": camera("H  门楣与山墙",(-1.7,-22.6,3.18),(3.68,-5.37,5.56),32),
+    "deck": camera("I  临海檐下",(-6.85,-7.5,1.86),(-5.94,1.48,1.99),22),
 }
 scene.camera = views["porch"]
 scene.render.engine = 'CYCLES'
@@ -618,7 +643,7 @@ assert abs(bounds([tie])[4]-F-4.225) < .0001
 for o in doors.objects:
     if o.type == 'MESH':
         _,_,left,right,_,_ = bounds([o])
-        assert left >= door_y+clear or right <= door_y-clear
+        assert left >= door_y+clear or right <= door_y-clear, (o.name,left,right)
 for foot in feet:
     a,b,_,_,bottom,top = bounds([foot])
     assert bottom < ground_z(a) < ground_z(b) < top
@@ -675,7 +700,9 @@ def verify_views():
 
 verify_routes()
 verify_views()
-print("Cabin T0",len(scene.objects),"objects. Envelope, deck, stairs, routes and sightlines OK.", flush=True)
+print("Cabin T1",len(scene.objects),"objects. Envelope, deck, stairs, routes and sightlines OK.", flush=True)
+if args.export:
+    run_path(str(Path(__file__).with_name("cabin_export.py")), init_globals=globals())
 if args.save:
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix(".blend")),compress=True)
 
