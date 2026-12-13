@@ -1,4 +1,4 @@
-// T0 geometric checks. These do not change or depend on live game navigation.
+// T1 geometric checks. These do not change or depend on live game navigation.
 const assert = require('node:assert/strict');
 const { proposal: p, coast, dock, origin, foundation } = require('./site.js');
 const { body, terrace, steps, deck, paths, garden, zone } = p;
@@ -20,7 +20,7 @@ for (const [rect, w, d] of [
     [deck, 22.4, 2.4],
     [steps, 19.2, 1.2],
     [lawn, 23.92, 5.5],
-    [garden, 27.2, 4.8],
+    [garden, 27.2, 14.4],
 ]) {
     close(rect[2] - rect[0], w);
     close(rect[3] - rect[1], d);
@@ -31,7 +31,7 @@ close(steps[1], deck[3]);
 close(deck[1], body[3]);
 close(p.grade(terrace[0]), 1.82);
 close(foundation + p.rise - p.grade(terrace[0]), 1.29);
-assert(shop[3] < garden[1] - 3.5);
+close(garden[1]-shop[3],4.7);
 for (const [l, b, r, t] of [...obstacles, shop]) {
     for (const [x, z, u, v] of [main, west, lawn, garden, steps])
         assert(l >= u || r <= x || t <= z || b >= v);

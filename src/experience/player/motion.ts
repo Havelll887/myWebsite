@@ -4,23 +4,26 @@ import {
     ground,
     intersects,
     onPier,
+    onBoards,
     pier,
     roadDistance,
     studio,
     surface,
+    type Barrier,
     XZ,
 } from '../world/land';
 
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
+import { layout } from '../world/studioPlan';
 function approachPoint(id: (typeof exhibits)[number]) {
     const [x, z] = displays[id].approach;
     return { x: studio.x + x, z: studio.z + z };
 }
 export const places = {
     dock: { x: -15, z: -16 },
-    studio: { x: studio.x, z: studio.z + 0.54 },
-    mail: { x: studio.x + 1.97, z: studio.z + 6.82 },
+    studio: approachPoint('work'),
+    mail: { x: studio.x + layout.mailX, z: studio.z + layout.mailZ + 1.4 },
     work: approachPoint('work'),
     scan: approachPoint('scan'),
     robot: approachPoint('robot'),
@@ -33,9 +36,10 @@ export function goalPoint(goal: Goal): XZ {
 export function nearby(x: number, z: number): Fixture | null {
     const u = x - studio.x,
         v = z - studio.z;
-    if (v > 4.95 && v < 7.5 && Math.abs(u - 1.97) < 1.21) return 'mail';
-    if (v > 3.12 && v < 6.83 && Math.abs(u) < 1.35) return 'studio';
-    if (v > 2.22 || v < -3.3 || Math.abs(u) > 4.92) return null;
+    if (v >= layout.porch && Math.hypot(u - layout.mailX, v - layout.mailZ) < 2.05) return 'mail';
+    if (v > layout.front - 1.0 && v < layout.porch + 0.5 && Math.abs(u - layout.door) < 1.75) return 'studio';
+    if (v > layout.front - 0.2 || v < layout.back + 0.2 || u < layout.west + 0.2 || u > layout.east - 0.2)
+        return null;
     let best: Fixture | null = null,
         distance = 2.78;
     for (const id of exhibits) {
@@ -50,14 +54,26 @@ export function nearby(x: number, z: number): Fixture | null {
 
 // Keep the workshop, lighthouse and hamlet visible beyond the open coastline.
 // A* and player input share the same clearance.
-const bayBounds = { west: -19, east: 22, north: -28.5, south: 10 };
+const bayBounds = { west: -19, east: 37.1, north: -47.75, south: 10 };
 export function clearance(x: number, z: number) {
     return Math.min(x - bayBounds.west, bayBounds.east - x, z - bayBounds.north, bayBounds.south - z);
 }
 
 // Keep Ray clear of the ropes, lanterns and end of the pier.
 export const dockLimits = { end: pier.end + 1.09, halfLane: pier.halfWidth - 0.965 };
-export function passable(x: number, z: number) {
+const cell = (x: number, z: number) => Math.floor(x / 3) * 256 + Math.floor(z / 3);
+const cells = new Map<number, Barrier[]>();
+for (const obstacle of barriers) {
+    const { x, z, rx, rz } = obstacle;
+    for (let u = x - rx - 0.7; u < x + rx + 0.7 + 3; u += 3)
+        for (let v = z - rz - 0.7; v < z + rz + 0.7 + 3; v += 3) {
+            const id = cell(u, v);
+            const items = cells.get(id);
+            if (items) items.push(obstacle);
+            else cells.set(id, [obstacle]);
+        }
+}
+export function passable(x: number, z: number, margin = 0) {
     if (clearance(x, z) < 0) return false;
     const side = Math.abs(z - pier.z);
     if (x <= pier.entry && side < pier.halfWidth + 0.87) {
@@ -65,8 +81,8 @@ export function passable(x: number, z: number) {
     }
     // Round the ends of the two ropes so a diagonal approach cannot cut a post.
     if (x < pier.entry + 0.46 && Math.hypot(x + 7.1, side - 1.21) < 1.035) return false;
-    if (ground(x, z) < 0.155) return false;
-    return !barriers.some((b) => intersects(x, z, b, 0.63));
+    if (x < -3 && ground(x, z) < 0.155) return false;
+    return !cells.get(cell(x, z))?.some((b) => intersects(x, z, b, 0.63 + margin));
 }
 
 // Edge clicks on a narrow deck mean the nearest safe lane, not the water below.
@@ -88,12 +104,16 @@ export function walkingTarget(x: number, z: number): XZ | null {
 function canCross(x: number, z: number, a: number, b: number) {
     const length = Math.hypot(a - x, b - z),
         n = Math.ceil(length / 0.14);
-    let y = surface(x, z);
+    // Only the coast has a waterline and a discontinuous landing. All other
+    // changes in floor height are behind a barrier or on the stair ramp.
+    const coast = Math.min(x, a) < -3;
+    let y = coast ? surface(x, z) : 0;
     for (let i = 1; i <= n; i++) {
         const px = x + ((a - x) * i) / n,
             pz = z + ((b - z) * i) / n,
-            h = surface(px, pz);
-        if (!passable(px, pz) || Math.abs(h - y) > 0.105 + (length / n) * 0.64) return false;
+            h = coast ? surface(px, pz) : 0;
+        if (!passable(px, pz, i < n ? 0.006 : 0) || Math.abs(h - y) > 0.105 + (length / n) * 0.64)
+            return false;
         y = h;
     }
     return true;
@@ -103,7 +123,8 @@ function canCross(x: number, z: number, a: number, b: number) {
 export function findRoute(x: number, z: number, id: Goal): XZ[] {
     const [gx, gz] = goalPoint(id);
     if (!passable(gx, gz)) return [];
-    if (typeof id !== 'string' && canCross(x, z, gx, gz)) return [[gx, gz]];
+    if ((typeof id !== 'string' || (onBoards(x, z) && onBoards(gx, gz))) && canCross(x, z, gx, gz))
+        return [[gx, gz]];
     const goal = { x: gx, z: gz },
         key = (a: number, b: number) => a * 2000 + b;
     type Node = { x: number; z: number; cost: number; score: number; prev?: Node };
@@ -157,7 +178,7 @@ export function findRoute(x: number, z: number, id: Goal): XZ[] {
                 if (!len || cur.cost + len >= (visited.get(key(a, b)) ?? Infinity)) continue;
                 if (!canCross(cur.x, cur.z, a, b)) continue;
                 const penalty =
-                    a < -6.6 && Math.abs(b + 16) < 0.7 ? 0 : clamp(roadDistance(a, b) - 0.18, 0, 2) * 0.49;
+                    onBoards(a, b) || onPier(a, b) ? 0 : clamp(roadDistance(a, b) - 0.18, 0, 2) * 0.49;
                 enqueue(a, b, cur.cost + len * (1 + penalty), cur);
             }
     }
@@ -176,7 +197,7 @@ export class Companion {
     speed = 0;
     distance = 0;
     private direction = 0;
-    private outside = false;
+    private edgeAxis: 'x' | 'z' | null = null;
     boundaryHits = 0;
     goal: Goal | null = null;
     path: XZ[] = [];
@@ -184,8 +205,7 @@ export class Companion {
     stick = { x: 0, y: 0 };
 
     private get pace() {
-        if (Math.abs(this.x - studio.x) < 5.18 && this.z - studio.z < 6.15 && this.z - studio.z > -3.5)
-            return 2.55;
+        if (onBoards(this.x, this.z)) return 3.12;
         return onPier(this.x, this.z) ? 3.15 : 4.4;
     }
     get near() {
@@ -201,7 +221,7 @@ export class Companion {
         this.stick = { x: 0, y: 0 };
     }
     reset() {
-        this.outside = false;
+        this.edgeAxis = null;
         this.x = this.z = this.distance = this.viewYaw = 0;
         this.yaw = Math.PI + 0.28;
         this.brake();
@@ -224,9 +244,9 @@ export class Companion {
             dz = -Math.cos(this.direction);
         const gap = clearance(this.x, this.z);
         const towardsEdge = clearance(this.x + dx, this.z + dz) < gap - 0.01;
-        if (towardsEdge && gap < 0.6 && !this.outside) {
+        if (towardsEdge && gap < 0.6 && !this.edgeAxis) {
             this.boundaryHits++;
-            this.outside = true;
+            this.edgeAxis = Math.min(this.x - bayBounds.west, bayBounds.east - this.x) === gap ? 'x' : 'z';
         }
         const pace = this.pace;
         const target = Math.min(input * pace, towardsEdge ? Math.sqrt(26 * Math.max(0, gap - 0.045)) : pace);
@@ -253,7 +273,15 @@ export class Companion {
         const forward = held('Space') ? 0 : clamp(held('KeyW') - held('KeyS') + this.stick.y, -1, 1);
         const left = held('Space') ? 0 : clamp(held('KeyA') - held('KeyD') - this.stick.x, -1, 1);
         if (this.goal && (forward || left || held('Space'))) this.cancel();
-        if (clearance(this.x, this.z) > 1.65) this.outside = false;
+        // On the northeast bend the road runs close to the east edge. Moving
+        // back south should re-arm the north edge independently of that road.
+        if (this.edgeAxis) {
+            const gap =
+                this.edgeAxis === 'x'
+                    ? Math.min(this.x - bayBounds.west, bayBounds.east - this.x)
+                    : Math.min(this.z - bayBounds.north, bayBounds.south - this.z);
+            if (gap > 1.65) this.edgeAxis = null;
+        }
         let move = 0;
         if (this.goal) {
             const [x, z] = this.path[0];

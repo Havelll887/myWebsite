@@ -26,9 +26,23 @@ export class Batch {
     private colors: number[] = [];
     private indices: number[] = [];
 
+    private frame?: Matrix4;
+    // Place a whole group of parts without adding sub-meshes or draw calls.
+    place(from: XYZ, to: XYZ, turn: number, build: (batch: Batch) => void) {
+        const parent = this.frame;
+        this.frame = new Matrix4()
+            .makeRotationY(turn)
+            .setPosition(...to)
+            .multiply(new Matrix4().makeTranslation(-from[0], -from[1], -from[2]));
+        if (parent) this.frame.premultiply(parent);
+        build(this);
+        this.frame = parent;
+    }
+
     add(geo: BufferGeometry, colour: string, center: XYZ, scale: XYZ, rot: XYZ | Quaternion = [0, 0, 0]) {
         const q = rot instanceof Quaternion ? rot : new Quaternion().setFromEuler(new Euler(...rot, 'YXZ'));
         const m = new Matrix4().compose(new Vector3(...center), q, new Vector3(...scale));
+        if (this.frame) m.premultiply(this.frame);
         const normal = new Matrix3().getNormalMatrix(m);
         const rgb = new Color(colour);
         const base = this.positions.length / 3;

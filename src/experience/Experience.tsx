@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { BayFixtures, type Signs } from './world/BayFixtures';
+import { BayFixtures } from './world/BayFixtures';
 import { Waypoint } from './player/Waypoint';
 import { Driver, DriveProps } from './player/Driver';
 import { Coast } from './world/Coast';
@@ -7,7 +7,7 @@ import { Sky } from './world/Sky';
 import { Grove } from './world/Grove';
 import { Meadow } from './world/Meadow';
 
-export default function Experience({ signs, work, ...props }: DriveProps & { signs: Signs; work: string }) {
+export default function Experience({ work, ...props }: DriveProps & { work: string }) {
     return (
         <div className="bay-world">
             <Canvas
@@ -27,15 +27,15 @@ export default function Experience({ signs, work, ...props }: DriveProps & { sig
                     shadow-mapSize={[2048, 2048]}
                     shadow-bias={-0.00018}
                     shadow-normalBias={0.028}
-                    shadow-camera-left={-35}
-                    shadow-camera-right={35}
+                    shadow-camera-left={-55}
+                    shadow-camera-right={24}
                     shadow-camera-top={35}
                     shadow-camera-bottom={-35}
                     shadow-camera-far={110}
                 />
                 <Sky />
                 <Coast work={work} />
-                <BayFixtures signs={signs} />
+                <BayFixtures />
                 <Waypoint ray={props.session.ray} />
                 <Grove />
                 <Meadow />

@@ -12,15 +12,17 @@ import { pick, type Selection } from './picking';
 import type { BaySound } from '../sound';
 import { clamp, surface, onPier, onBoards } from '../world/land';
 const portraitAngle = 0.632;
-const landscapeAngle = 0.052;
+const landscapeAngle = -0.076;
+const openingPitch = 0.31;
+const openingDistance = 5.6;
 
 export class DriveSession {
     portrait = false;
     ray = new Companion();
     paused = false;
     cameraYaw = landscapeAngle;
-    pitch = 0.465;
-    zoom = 4.85;
+    pitch = openingPitch;
+    zoom = openingDistance;
     visitOnArrival: Fixture | null = null;
     cameraHeight: number | null = null;
     cameraRadius: number | null = null;
@@ -28,8 +30,8 @@ export class DriveSession {
         this.visitOnArrival = null;
         this.ray.reset();
         this.cameraYaw = this.portrait ? portraitAngle : landscapeAngle;
-        this.pitch = 0.465;
-        this.zoom = this.portrait ? 5.65 : 4.85;
+        this.pitch = this.portrait ? 0.465 : openingPitch;
+        this.zoom = this.portrait ? 5.65 : openingDistance;
         this.cameraHeight = this.cameraRadius = null;
     }
 }

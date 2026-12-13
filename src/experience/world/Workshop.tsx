@@ -1,4 +1,4 @@
-import { AdditiveBlending, DoubleSide, MeshLambertMaterial } from 'three';
+import { AdditiveBlending, MeshLambertMaterial } from 'three';
 import { surfaceMap } from './surfaceMap';
 import { studio } from './land';
 import { noiseGLSL } from './Ocean';
@@ -53,8 +53,9 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         #else
         float timber=smoothstep(.044,.16,pigment.r-pigment.b);
         #endif
-        float textile=step(q.y,.37)*step(abs(q.x),1.33)*step(abs(q.z-1.03),1.885);
-        textile=max(textile,step(3.,q.x)*step(abs(q.z-1.11),1.38)*step(q.x,4.43)*step(q.y,1.75));
+        float textile=step(.335,q.y)*step(q.y,.353)*step(abs(q.x-4.),2.325)*step(abs(q.z+6.72),1.70);
+        float sofa=step(abs(q.x-4.),1.86)*step(abs(q.z+8.42),.58);
+        textile=max(textile,sofa*step(q.y,1.75)*step(.38,q.y));
         timber*=1.-textile;
         float yarn=texture2D(finish,uv*3.7).a;
         float wash=grain(uv*vec2(1.7,7.3)+.01);
@@ -78,10 +79,14 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
                 '#include <opaque_fragment>',
                 `
         // Warm bounce pools inside, cooler cel shadows on the beams and the eaves.
-        vec3 d=vec3(abs(q.x)-2.32,(q.y-2.71)*.68,q.z-1.55);
-        float room=(1.-smoothstep(3.2,3.62,abs(q.z)))*(1.-smoothstep(4.75,5.,abs(q.x)))*(1.-smoothstep(3.25,3.43,q.y));
-        vec3 task=vec3(q.x+1.168,q.y-2.03,q.z+1.993);
-        vec3 screen=vec3(q.x+.26,q.y-1.795,q.z+2.325);
+        vec2 hall=q.xz-vec2(7.6,-2.5);
+        vec2 edges=vec2(11.2,8.)-abs(hall);
+        float room=smoothstep(-.13,.24,min(edges.x,edges.y))*(1.-smoothstep(4.0,5.4,q.y));
+        vec3 d=vec3(abs(q.x-4.)-3.48,(q.y-4.13)*.81,abs(q.z+.05)-3.82);
+        if(q.x>11.6) d=vec3(q.x-14.8,(q.y-2.61)*.81,abs(q.z+.31)-4.09);
+        vec2 localDesk=${rotate('work')}*(q.xz-${point('work')});
+        vec3 task=vec3(localDesk.x+.99,q.y-2.03,localDesk.y+.14);
+        vec3 screen=vec3(localDesk.x,q.y-1.81,localDesk.y+.175);
         vec3 light=normalize(vec3(-.6,.79,.53));
         float wrap=smoothstep(-.13,.16,dot(N,light));
         float lit=smoothstep(.08,.24,dot(N,normalize(-d)));
@@ -93,12 +98,13 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         glint*=1.-.92*step(5.5,vFinish);
         #endif
         outgoingLight+=room*glint*mix(vec3(.14,.12,.094),vec3(.042,.021,.009),timber);
-        float eaves=smoothstep(2.36,3.26,q.y)*smoothstep(2.2,3.1,abs(q.z));
+        float eaves=smoothstep(3.06,4.7,q.y)*(1.-smoothstep(.15,1.4,min(edges.x,edges.y)));
         float baseShade=1.-smoothstep(.31,1.22,q.y);
         outgoingLight*=1.-room*(.36*eaves+.24*baseShade);
         outgoingLight+=room*(vec3(.019,.081,.14)+diffuseColor.rgb*.13)/(.39+dot(screen,screen));
-        vec3 a=vec3(abs(q.x)-4.16,q.y-2.65,q.z-4.72);
-        float porch=1.42/(.27+dot(a,a));
+        vec3 a=vec3(abs(q.x-4.)-4.17,q.y-3.684,q.z-6.03);
+        vec3 deck=vec3(q.x+5.78,q.y-2.78,abs(q.z+.3)-4.);
+        float porch=1.12/(.43+dot(a,a))+.93/(.53+dot(deck,deck));
         float level=smoothstep(.41,.54,dot(outgoingLight,vec3(.3,.59,.11)));
         outgoingLight*=mix(vec3(1.18,1.19,1.32),vec3(1.1,1.04,.97),level);
         outgoingLight+=diffuseColor.rgb*vec3(1.,.61,.244)*(room*bounce+porch);
@@ -144,8 +150,8 @@ export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, rend
             .replace(
                 '#include <normal_fragment_begin>',
                 `
-        if(q.y>.325 && abs(q.x)<1.331 && abs(q.z-1.03)<1.872){
-            vec2 woven=vec2(q.x/2.66,(1.03-q.z)/3.74)+.5;
+        if(q.y>.335 && q.y<.353 && abs(q.x-4.)<2.325 && abs(q.z+6.72)<1.70){
+            vec2 woven=vec2((q.x-4.)/4.65,(-6.72-q.z)/3.4)+.5;
             diffuseColor.rgb=texture2D(runner,woven).rgb*(.84+.27*yarn);
         }
         #include <normal_fragment_begin>
@@ -155,30 +161,34 @@ export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, rend
                 '#include <opaque_fragment>',
                 `
         vec2 foot=q.xz;
-        vec2 desk=foot-${point('work')};
+        vec2 desk=localDesk;
         vec2 instrument=${rotate('scan')}*(foot-${point('scan')});
         vec2 cart=${rotate('robot')}*(foot-${point('robot')});
         float ao=smoothstep(.0,.48,length(max(abs(desk)-vec2(1.24,.47),0.)));
         ao*=smoothstep(.0,.39,length(max(abs(cart)-vec2(.62,.46),0.)));
         ao*=smoothstep(.01,.46,length(max(abs(instrument-vec2(-.5,-.32))-vec2(.31,.21),0.)));
         ao*=.48+.52*smoothstep(.03,.67,length(instrument));
-        ao*=smoothstep(.05,.65,length(max(abs(foot-vec2(3.68,1.12))-vec2(.54,1.23),0.)));
-        ao*=smoothstep(.0,.67,length(foot-vec2(2.35,1.55)));
-        ao*=smoothstep(.14,.66,length(foot-vec2(-3.99,2.36)));
-        ao*=smoothstep(.21,.75,length(foot-vec2(1.04,-1.18)));
-        ao*=smoothstep(.0,.49,2.75+foot.y);
-        ao*=smoothstep(0.,.48,4.74-abs(foot.x));
+        ao*=smoothstep(.01,.55,length(max(abs(foot-vec2(4.,-8.42))-vec2(1.83,.50),0.)));
+        ao*=smoothstep(.0,.5,length(max(abs(foot-vec2(4.,-6.71))-vec2(.92,.33),0.)));
+        ao*=smoothstep(.06,.62,length(foot-vec2(-1.35,-8.87)));
+        ao*=smoothstep(.01,.56,length(foot-vec2(8.54,-6.78)));
+        ao*=smoothstep(.04,.5,length(max(abs(foot-vec2(15.81,-7.19))-vec2(.54,.87),0.)));
+        ao*=smoothstep(.05,.56,length(max(abs(foot-vec2(17.88,-7.02))-vec2(.5,2.54),0.)));
+        ao*=smoothstep(0.,.49,min(edges.x,edges.y));
         float leg=min(length(abs(cart)-vec2(.555,.351)),length(abs(desk)-vec2(1.228,.391)));
         leg=min(leg,min(length(instrument-vec2(0.,-.584)),length(vec2(abs(instrument.x),instrument.y)-vec2(.506,.292))));
-        float glassX=foot.x-(3.46-foot.y)*.94;
-        float glassY=q.y+(3.46-foot.y)*.51;
-        float opening=1.-smoothstep(.88,1.09,abs(glassX));
-        float bars=smoothstep(.016,.146,abs(glassX-floor(glassX+.5)));
-        float lightMask=max(opening,bars*smoothstep(.94,1.12,glassY))*
-            (1.-smoothstep(4.69,5.,abs(glassX)))*(1.-smoothstep(2.43,2.83,glassY));
+        // Project from the first window encountered by the ray, either west or south.
+        float travel=min((5.5-foot.y)*.94,foot.x+3.6);
+        float glassX=foot.x-travel;
+        float glassY=q.y+travel*.51;
+        float along=glassX< -3.59?foot.y+travel/.94+2.5:glassX-4.;
+        float span=glassX< -3.59?1.2:1.8;
+        float opening=1.-smoothstep(span-.1,span+.04,abs(along));
+        float bars=smoothstep(.02,.17,abs(mod(abs(along)-span+.72,1.44)-.72));
+        float lightMask=max(opening,bars*smoothstep(.29,.61,glassY))*(1.-smoothstep(3.35,3.8,glassY));
         float dust=smoothstep(.09,.76,grain(foot*.92)+.31*grain(foot*3.8));
-        outgoingLight*=vec3(.85,.895,1.);
-        outgoingLight+=room*lightMask*(.45+.59*dust)*vec3(1.,.57,.21)*(diffuseColor.rgb*.95+.07);
+        outgoingLight*=mix(vec3(1.),vec3(.81,.87,.99),room);
+        outgoingLight+=room*lightMask*(.28+.36*dust)*vec3(1.,.57,.21)*(diffuseColor.rgb*.95+.07);
         outgoingLight*=mix(1.,.37+.63*ao,room);
         outgoingLight*=1.-.52*room*(1.-smoothstep(.022,.156,leg));
         #include <opaque_fragment>
@@ -186,52 +196,9 @@ export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, rend
             );
 };
 
-const vertex = `
-    varying vec2 vUv;
-    varying vec3 vEye;
-    void main(){
-        vUv=uv;
-        vec4 w=modelMatrix*vec4(position,1.);
-        vEye=normalize(cameraPosition-w.xyz);
-        gl_Position=projectionMatrix*viewMatrix*w;
-    }`;
-export function Windows() {
-    const { x, z, floor: y } = studio;
+export function LampGlows() {
     return (
         <>
-            <mesh position={[x, y + 1.842, z + 3.459]} renderOrder={2}>
-                <planeGeometry args={[9.97, 2.85]} />
-                <shaderMaterial
-                    side={DoubleSide}
-                    forceSinglePass
-                    transparent
-                    depthWrite={false}
-                    vertexShader={vertex}
-                    fragmentShader={`
-                varying vec2 vUv;
-                varying vec3 vEye;
-                void main(){
-                    if(abs(vUv.x-.5)<.099)discard;
-                    vec3 eye=normalize(vEye);
-                    float incidence=1.-abs(eye.z);
-                    float indoor=1.-step(0.,eye.z);
-                    float band=vUv.x+eye.x*.074-vUv.y*.143;
-                    float stripe=fract(band*4.41);
-                    float glint=1.-smoothstep(.037,.048,abs(stripe-.31));
-                    glint+=.65*(1.-smoothstep(.004,.011,abs(stripe-.383)));
-                    float sky=smoothstep(.23,.97,vUv.y);
-                    float pane=abs(fract(vUv.x*5.)-.5);
-                    float rim=smoothstep(.44,.496,pane);
-                    vec3 tint=mix(vec3(.24,.17,.129),vec3(.135,.32,.49),sky);
-                    vec3 light=mix(vec3(.59,.76,.92),vec3(.75,.89,1.),indoor);
-                    float alpha=.12+.12*sky+.32*incidence+.095*rim+.08*indoor;
-                    float warmth=exp(-36.*pow(abs(vUv.y-.72),2.))*exp(-52.*pow(abs(pane-.24),2.));
-                    vec3 reflection=mix(tint,light,glint*.64)+indoor*warmth*vec3(.32,.129,.017);
-                    gl_FragColor=vec4(reflection,alpha+.14*glint);
-                    #include <colorspace_fragment>
-                }`}
-                />
-            </mesh>
             {lanterns.map((center, i) => (
                 <mesh key={i} position={[...center]} renderOrder={3}>
                     <planeGeometry args={[1.62, 1.62]} />

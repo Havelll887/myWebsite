@@ -1,6 +1,6 @@
 import { Camera, Object3D, Raycaster, Vector2 } from 'three';
 import type { Fixture } from '../world/fixtures';
-import { pier, type XZ } from '../world/land';
+import { onBoards, pier, type XZ } from '../world/land';
 import { clearance, walkingTarget } from './motion';
 
 export type Selection = Fixture | 'dock' | XZ | 'water' | 'edge' | 'blocked' | 'halt';
@@ -30,6 +30,10 @@ export function pick(
     if (!hit) return null;
     const { x, z } = hit.point;
     const kind = hit.object.userData.bayHit;
+    if (kind === 'platform') {
+        if (!onBoards(x, z) || !hit.face || hit.face.normal.y < 0.65) return 'studio';
+        return walkingTarget(x, z) ?? 'blocked';
+    }
     if (kind === 'land' || kind === 'pier') {
         if (clearance(x, z) < 0) return 'edge';
         return walkingTarget(x, kind === 'pier' ? pier.z : z) ?? 'blocked';

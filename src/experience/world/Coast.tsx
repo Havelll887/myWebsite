@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { BufferGeometry, Mesh, DoubleSide, MeshPhongMaterial } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Studio } from './Studio';
 import { boards, furnish, lanterns, plants } from './furnish';
-import { cabin, cottage, dock, landmarks } from './architecture';
+import { Cabin } from './Cabin';
+import { cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
-import { floorShader, timberShader, Windows } from './Workshop';
+import { floorShader, timberShader, LampGlows } from './Workshop';
 
 export function useGeometry(build: () => BufferGeometry) {
     const geometry = useMemo(build, [build]);
@@ -58,6 +59,11 @@ export function Coast({ work }: { work: string }) {
     const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-studio.glb', (loader) =>
         loader.setMeshoptDecoder(MeshoptDecoder)
     );
+    const { scene: shell } = useLoader(
+        GLTFLoader,
+        process.env.PUBLIC_URL + '/models/bay-cabin.glb',
+        (loader) => loader.setMeshoptDecoder(MeshoptDecoder)
+    );
     const skiff = useRef<Mesh>(null);
     useFrame(({ clock }) => {
         if (!skiff.current) return;
@@ -66,11 +72,10 @@ export function Coast({ work }: { work: string }) {
         skiff.current.rotation.x = 0.026 * Math.sin(1.25 * t + 0.31);
         skiff.current.rotation.z = 0.012 * Math.sin(0.94 * t);
     });
-    const ground = useGeometry(terrain),
-        studio = useGeometry(cabin);
+    const ground = useGeometry(terrain);
     const pier = useGeometry(dock),
         hull = (scene.getObjectByName('Skiff') as Mesh).geometry;
-    const interior = useGeometry(furnish),
+    const interior = useGeometry(useCallback(() => furnish(shell), [shell])),
         floor = useGeometry(boards);
     const village = useGeometry(cottage),
         buildings = useGeometry(landmarks);
@@ -79,9 +84,7 @@ export function Coast({ work }: { work: string }) {
             <mesh geometry={ground} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
-            <mesh geometry={studio} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
-            </mesh>
+            <Cabin scene={shell} />
             <mesh geometry={floor} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={floorShader} />
             </mesh>
@@ -125,7 +128,7 @@ export function Coast({ work }: { work: string }) {
                     />
                 </mesh>
             ))}
-            <Windows />
+            <LampGlows />
             <mesh geometry={pier} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>

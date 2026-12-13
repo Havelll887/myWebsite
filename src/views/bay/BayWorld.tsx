@@ -146,7 +146,6 @@ export default function BayWorld({
             <Experience
                 session={session}
                 sound={sound}
-                signs={{ studio: t.identity }}
                 work={t.work}
                 prompt={prompt}
                 onNear={setNear}

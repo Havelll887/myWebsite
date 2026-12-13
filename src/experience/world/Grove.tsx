@@ -11,7 +11,19 @@ import {
     TextureLoader,
 } from 'three';
 import { Batch, XYZ } from './batch';
-import { cover, ground, randomSource, roadDistance, shore, stones, trees, walls, intersects } from './land';
+import {
+    garden,
+    isLawn,
+    cover,
+    ground,
+    randomSource,
+    roadDistance,
+    shore,
+    stones,
+    trees,
+    walls,
+    intersects,
+} from './land';
 import { stoneShader, barkShader } from './Ground';
 
 function outcrop() {
@@ -184,9 +196,14 @@ function grove() {
         }
     }
     for (let j = 0; j < 820; j++) {
-        const x = r() * 44 - 9,
+        const x = r() * 50 - 9,
             z = 6 - r() * 66;
-        if (x - shore(z) < 4.2 || roadDistance(x, z) < 2.25 || walls.some((w) => intersects(x, z, w, 1.02)))
+        if (
+            isLawn(x, z) ||
+            x - shore(z) < 4.2 ||
+            roadDistance(x, z) < 2.25 ||
+            walls.some((w) => intersects(x, z, w, 1.02))
+        )
             continue;
         const h = 0.2 + 0.63 * r() ** 2;
         frond(1, x, ground(x, z) - 0.16, z, h * 1.65, h, 0.97);
@@ -194,7 +211,11 @@ function grove() {
     for (let i = 0; i < 740; i++) {
         const x = r() * 110 - 38,
             z = 16 - r() * 121;
-        if ((x < 34 && x > -35 && z < 15 && z > -43) || x - shore(z) < 5 || roadDistance(x, z) < 1.8)
+        if (
+            (x < 40 && x > -35 && z < 15 && z > garden.back - 4.1) ||
+            x - shore(z) < 5 ||
+            roadDistance(x, z) < 1.8
+        )
             continue;
         const h = 1.3 + 3.8 * r() ** 2;
         frond(r() > 0.5 ? 1 : 0, x, ground(x, z) - 0.55, z, h * 1.3, h, 0.72 + 0.36 * r());
@@ -205,6 +226,7 @@ function grove() {
         const z = near ? 5 - r() * 24 : 13 - r() * 67;
         const side = roadDistance(x, z);
         if (
+            isLawn(x, z) ||
             x - shore(z) < 4.04 + 0.41 * r() ||
             side < 1.12 + 0.38 * r() ||
             walls.slice(0, 3).some((w) => intersects(x, z, w, 0.1))
@@ -230,6 +252,18 @@ function grove() {
             [w, 0.34 * w, 0.7 * w],
             [0, r() * 6, 0.12]
         );
+    }
+    // A low border frames the garden without blocking the rear windows.
+    for (let i = 0; i < 330; i++) {
+        const x = 4 + 26.2 * r();
+        const z =
+            garden.back +
+            0.6 +
+            0.52 * r() +
+            0.2 * Math.sin(1.76 * x) +
+            2.85 * Math.pow(Math.abs(x - 17.1) / 13.1, 19);
+        const h = 0.38 + r() * 0.43;
+        frond(i % 4 === 0 ? 1 : i % 3 ? 3 : 2, x, ground(x, z) - 0.1, z, h * 1.32, h, 0.92 + r() * 0.26);
     }
     const quads = new InstancedBufferGeometry();
     // Taller flowering verges on the two sides of the fork.
@@ -264,10 +298,7 @@ function grove() {
 export function Grove() {
     const atlas = useLoader(TextureLoader, process.env.PUBLIC_URL + '/textures/coast-foliage.webp');
     atlas.colorSpace = SRGBColorSpace;
-    const uniforms = useMemo(
-        () => ({ atlas: { value: atlas }, time: { value: 0 } }),
-        [atlas]
-    );
+    const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 } }), [atlas]);
     const { quads, wood, rocks } = useMemo(grove, []);
     useEffect(
         () => () => {
@@ -283,10 +314,7 @@ export function Grove() {
     return (
         <>
             <mesh geometry={wood} userData={{ bayHit: 'land' }} castShadow receiveShadow>
-                <meshLambertMaterial
-                    vertexColors
-                    onBeforeCompile={barkShader}
-                />
+                <meshLambertMaterial vertexColors onBeforeCompile={barkShader} />
             </mesh>
             <mesh geometry={rocks} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={stoneShader} />

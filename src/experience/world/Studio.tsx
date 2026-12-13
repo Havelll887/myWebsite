@@ -137,7 +137,7 @@ function WallClock() {
         second.rotation.x = (-seconds * Math.PI) / 30;
     });
     return (
-        <group ref={dial} position={[-4.532, 1.921, 0.44]}>
+        <group rotation-y={-Math.PI / 2} ref={dial} position={[10.41, 1.92, -10.066]}>
             {[0.218, 0.297, 0.326].map((r, i) => (
                 <group key={r} position-x={i * 0.012}>
                     <mesh position-y={(r - 0.061) * 0.5}>
@@ -158,21 +158,23 @@ export function Studio({ assets, label }: { assets: Group; label: string }) {
     const map = useMemo(() => desktop(label), [label]);
     useEffect(() => () => map.dispose(), [map]);
     return (
-        <group position={[studio.x, studio.floor + 0.319, studio.z]}>
+        <group position={[studio.x, studio.floor + 0.33, studio.z]}>
             <WallClock />
-            <mesh position={[-3.42, 1.578, -3.001]}>
-                <planeGeometry args={[2.27, 2.08]} />
+            <mesh position={[4.11, 2.59, -10.144]}>
+                <planeGeometry args={[1.628, 1.607]} />
                 <meshBasicMaterial map={survey} />
             </mesh>
-            <mesh position={[4.645, 1.91, 0.967]} rotation-y={-Math.PI / 2}>
-                <planeGeometry args={[2.31, 1.156]} />
-                <meshBasicMaterial map={prints[0]} />
-            </mesh>
+
             {prints.map((print, i) => {
                 const y = 2.651 - 0.151 * Math.cos((i - 2) * 0.61),
                     a = 0.13 * Math.sin(4 * i + 0.65);
                 return (
-                    <mesh key={i} position={[(i - 2) * 0.47, y - 0.439, -2.969]} rotation-z={a}>
+                    <mesh
+                        key={i}
+                        position={[-1.9 - (i - 2) * 0.47, y - 0.462, 3.899]}
+                        rotation-y={Math.PI}
+                        rotation-z={a}
+                    >
                         <planeGeometry args={[0.297, 0.226]} />
                         <meshBasicMaterial map={print} />
                     </mesh>

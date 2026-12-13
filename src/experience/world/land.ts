@@ -1,4 +1,4 @@
-import { displays, exhibits } from './studioPlan';
+import { displays, exhibits, layout as plan } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
 export type XZ = [number, number];
@@ -31,37 +31,66 @@ export const pier = {
     },
 };
 export const studio = { x: 11.9, z: -21.7, floor: 2.78 };
-export const workshop = { x: 19, z: -35, floor: 4.1 };
+export const workshop = { x: 23, z: -54.7, floor: 4.1 };
 export const tower = { x: -26, z: -65 };
 export const fork: XZ = [0, -5];
+export const garden = { left: 3.5, right: 30.7, back: -46.6, front: studio.z + plan.back };
+// Routes and planting at the agreed site coordinates. Northbound tracks remain scenery.
 export const paths: XZ[][] = [
     [[-1, 19], [0, 3], [0, 0], fork],
-    [fork, [-1.7, -7.6], [-4.5, -10.2], [-6.3, -13], [-6.9, -15.7], [-7.85, -16]],
-    [fork, [2, -7.3], [5.2, -9.8], [9, -11.5], [11.4, -13.4], [studio.x, studio.z + 5.2]],
+    [fork, [-1.98, -7.47], [-4.45, -10.5], [-5.7, -13.1], [-5.82, -15.4], [pier.entry, pier.z]],
     [
-        [5.2, -9.8],
-        [3.8, -16],
-        [3.6, -21],
-        [4.3, -26],
-        [13, -29],
-        [18, -30],
-        [19, -31.3],
+        fork,
+        [3.4, -5.52],
+        [7.4, -5.5],
+        [12.1, -4.47],
+        [17.1, -4.04],
+        [22.3, -4.53],
+        [26, -4.94],
+        [28.5, -4.88],
+        [29.32, -6.57],
+        [29.29, -8.68],
+        [28.85, -10.95],
+        [28.85, -12.6],
     ],
     [
-        [3.8, -16],
-        [1, -23],
-        [-1, -34],
-        [-4, -43],
-        [-10, -49],
+        [28.5, -4.88],
+        [30.8, -5.15],
+        [32.63, -6.91],
+        [33.91, -9.77],
+        [34.98, -15.62],
+        [34.62, -22.1],
+        [35.51, -28.63],
+        [35.25, -34.7],
+        [35.64, -39.46],
+        [35.25, -44.3],
+        [36.3, -48.86],
+        [36.21, -54.4],
+        [34.81, -58.5],
+        [30.7, -61.4],
+        [23, -62.32],
+        [17.8, -61.93],
+        [12.6, -59.1],
+    ],
+    [
+        [35.25, -44.3],
+        [33.72, -47.44],
+        [31.48, -49.42],
+        [27.51, -50.33],
+        [workshop.x, workshop.z + 3.4],
+    ],
+    [
+        [12.6, -59.1],
+        [9.6, -53.9],
+        [4.8, -52.43],
+        [-4, -52.6],
         [-17, -54],
         [-23, -59],
         [-26, -65],
     ],
     [
-        [13, -29],
-        [10, -37],
-        [13, -48],
-        [8, -60],
+        [12.6, -59.1],
+        [8, -69.6],
     ],
 ];
 
@@ -73,6 +102,21 @@ function terrace(x: number, z: number, cx: number, cz: number, w: number, d: num
     return 1 - smooth(Math.max(Math.abs(x - cx) - w, Math.abs(z - cz) - d), 0, 3.8);
 }
 
+// Shore-side deck is level while the ground drops 96 cm below it. Connect the
+// high ground beyond the two lawns without a second terrace through the house.
+export function yardHeight(x: number, z: number) {
+    const pad = studio.floor + clamp((x - studio.x - plan.west) * 0.2, -0.96, 0);
+    const north = smooth(garden.back - z, 0, 4.5);
+    const landing = pad + north * (workshop.floor - studio.floor);
+    return MathUtils.lerp(landing, 1.58 + 0.019 * x + 0.085 * sin(0.43 * x), smooth(z, -12.2, -0.9));
+}
+export function isLawn(x: number, z: number) {
+    return (
+        x >= garden.left &&
+        x <= garden.right &&
+        ((z >= garden.back && z <= garden.front) || (z >= -12.6 && z <= -7.1))
+    );
+}
 // Shared by the terrain, wheel contacts, camera and navigation.
 export function ground(x: number, z: number) {
     const coast = x - shore(z);
@@ -88,7 +132,11 @@ export function ground(x: number, z: number) {
         ridge +
         hills * (0.19 + raised * 0.52 + ridge * 0.036);
     let y = MathUtils.lerp(sand, meadow, smooth(coast, 3.4, 10));
-    y = MathUtils.lerp(y, studio.floor, terrace(x, z, studio.x, studio.z, 5.8, 5.6));
+    const envelope = (1 - smooth(x, 36.5, 59)) * (1 - smooth(-z, 51.1, 67)) * (1 - smooth(z, 0, 12));
+    // Keep a gentle slope on the headland beside the longer lawn. The tall
+    // inland hills must not rise between the shore and the rear of the house.
+    const west = smooth(coast, 3.4, 9.85);
+    y = MathUtils.lerp(y, MathUtils.lerp(sand, yardHeight(x, z), west), envelope);
     y = MathUtils.lerp(y, workshop.floor, terrace(x, z, workshop.x, workshop.z, 5.1, 4));
     y = MathUtils.lerp(y, 5.8, terrace(x, z, tower.x, tower.z, 3.8, 3.8));
     const jetty = (1 - smooth(Math.abs(x + 6.1), 0.7, 2.1)) * (1 - smooth(Math.abs(z - pier.z), 1.18, 2.7));
@@ -100,18 +148,24 @@ export function onPier(x: number, z: number) {
     return x >= pier.end && x <= pier.entry && Math.abs(z - pier.z) <= pier.halfWidth;
 }
 export function onBoards(x: number, z: number) {
-    const v = z - studio.z;
+    const u = x - studio.x,
+        v = z - studio.z;
     return (
-        v >= -3.48 && (v <= 5.34 ? Math.abs(x - studio.x) <= 5.15 : v < 6.06 && Math.abs(x - studio.x) <= 1.4)
+        u >= plan.rail - 1e-6 &&
+        u <= plan.east + 1e-6 &&
+        v >= plan.back - 1e-6 &&
+        (v <= plan.porch + 1e-6 || (u >= plan.stairLeft - 1e-6 && v <= plan.toe + 1e-6))
     );
 }
 export function surface(x: number, z: number) {
+    if (onBoards(x, z)) {
+        const v = z - studio.z;
+        // The three 11 cm rises share a continuous foot trajectory.
+        if (v > plan.porch) return studio.floor + (plan.level * (plan.toe - v)) / (plan.toe - plan.porch);
+        const rug = Math.abs(x - studio.x - 4) < 2.325 && Math.abs(v + 6.72) < 1.7;
+        return studio.floor + plan.level + (rug ? 0.019 : 0);
+    }
     const y = ground(x, z);
-    const u = Math.abs(x - studio.x),
-        v = z - studio.z;
-    if (u <= 5.15 && v >= -3.48 && v <= 5.34)
-        return studio.floor + (v < 2.7 ? (u < 1.32 && v > -0.85 ? 0.348 : 0.317) : 0.331);
-    if (u <= 1.4 && v > 5.34 && v < 6.06) return MathUtils.lerp(studio.floor + 0.331, y, (v - 5.34) / 0.72);
     return onPier(x, z) ? Math.max(y, pier.deck) : y;
 }
 export function roadDistance(x: number, z: number) {
@@ -154,7 +208,7 @@ export function cover(x: number, z: number) {
         0.9 *
             (1 -
                 smooth(
-                    Math.max(Math.abs(x - studio.x) - 5.05, Math.abs(z - studio.z - 0.88) - 4.31),
+                    Math.max(Math.abs(x - walls[0].x) - walls[0].rx, Math.abs(z - walls[0].z) - walls[0].rz),
                     0,
                     1.15
                 ))
@@ -200,7 +254,9 @@ export function terrain() {
         color.g *= 1 - 0.53 * shade;
         color.b += shade * 0.048;
         color.toArray(colors, i * 3);
-        position.setY(i, y + (0.024 * f * paint - 0.024 * wheel) * grass);
+        // Keep the physical pad and visible mesh coincident at steps, piers and foundations.
+        const rough = smooth(Math.max(Math.abs(x - 17.1) - 13.9, Math.abs(z + 29.5) - 17.35), 0, 1.9);
+        position.setY(i, y + (0.024 * f * paint - 0.024 * wheel) * grass * rough);
     }
     grid.setAttribute('color', new BufferAttribute(colors, 3));
     grid.computeVertexNormals();
@@ -209,75 +265,80 @@ export function terrain() {
 
 export type Barrier = { x: number; z: number; rx: number; rz: number };
 export const walls: Barrier[] = [
-    { x: studio.x, z: studio.z + 0.9, rx: 5.22, rz: 4.5 },
-    { x: studio.x, z: studio.z + 5.76, rx: 1.44, rz: 0.34 },
+    span(plan.rail, plan.back, plan.east, plan.porch),
+    span(plan.stairLeft, plan.porch, plan.east, plan.toe),
     { ...workshop, rx: 4.8, rz: 3.4 },
     { ...tower, rx: 1.55, rz: 1.55 },
-    { x: 5.96, z: -19.9, rx: 0.43, rz: 0.43 },
-    { x: 17.9, z: -15.85, rx: 0.55, rz: 0.55 },
-    { x: studio.x + 1.975, z: studio.z + 5.63, rx: 0.27, rz: 0.22 },
 ];
 export const hamlet = Array.from({ length: 17 }, (_, i) => {
     const x = (i % 5) * 7 + 8 + 3.1 * sin(i * 56),
-        z = -57 - Math.floor(i / 5) * 8 + 2.7 * cos(i * 2);
+        z = -66.6 - Math.floor(i / 5) * 8 + 2.7 * cos(i * 2);
     return { x, z, y: ground(x, z) - 0.34, size: 0.85 + 0.22 * cos(i * 7), angle: 0.64 * sin(i * 4) };
 });
 export function intersects(x: number, z: number, b: Barrier, r: number) {
-    return hypot(Math.max(0, Math.abs(x - b.x) - b.rx), Math.max(0, Math.abs(z - b.z) - b.rz)) < r;
+    const a = Math.max(0, Math.abs(x - b.x) - b.rx),
+        d = Math.max(0, Math.abs(z - b.z) - b.rz);
+    return a * a + d * d < r * r;
 }
 
 export const trees: XZ[] = [
-    [5.96, -19.9],
-    [17.9, -15.85],
-    [17.7, -24.4],
-    [8.3, -27.9],
-    [23, -7],
+    [2.13, -43.26],
+    [32.12, -43.9],
+    [37.88, -22.83],
+    [7.65, -49.05],
+    [36.77, -7.37],
     [12, 4],
     [-5, 7],
-    [3, -27],
-    [23, -23],
-    [1, -39],
-    [14, -42],
+    [15.17, -49.8],
+    [37.21, -14.65],
+    [1, -53],
     [-15, -59],
-    [23, -40],
-    [9, -47],
+    [6, -57],
+    [32, -55],
 ];
 export const stones: XZ[] = [
     [-4.85, -4.2],
     [-3.6, -1.1],
     [3.6, 0.16],
-    [6.7, -6],
-    [-5.45, -20],
-    [-3, -19.75],
-    [-2, -22],
-    [6.7, -14.7],
-    [15.3, -10.9],
-    [17.7, -9.6],
-    [3, -31],
-    [-6, -38],
+    [5.17, -2.1],
+    [-8.16, -39.52],
+    [-6.38, -39.12],
+    [-5.21, -40.32],
+    [2.53, -47.89],
+    [32.36, -21.58],
+    [26.43, -2.14],
+    [2.6, -48.75],
     [-15, -54.9],
 ];
-// Keep the full footprint for scattering vegetation. Walking and cloth use the
-// actual walls, the stair stringers and the furniture, all in cabin coordinates.
-function obstacle(x: number, z: number, rx: number, rz: number) {
+
+function obstacle(x: number, z: number, rx: number, rz: number): Barrier {
     return { x: studio.x + x, z: studio.z + z, rx, rz };
 }
+function span(l: number, b: number, r: number, f: number) {
+    return obstacle((l + r) / 2, (b + f) / 2, (r - l) / 2, (f - b) / 2);
+}
+const { west, east, back, front, rail, porch, toe, stairLeft, door, doorHalf, sideDoor, sideHalf, study } =
+    plan;
 export const studioShell = [
-    obstacle(0, -3.42, 5.12, 0.18),
-    // Wall-mounted shelves, satchel, clock, tools and framed print protrude
-    // at brim height. Keep both the camera and the character clear.
-    obstacle(-4.62, -1.402, 0.254, 1.025),
-    obstacle(-4.665, 0.44, 0.19, 0.603),
-    obstacle(-4.61, 1.644, 0.287, 0.339),
-    obstacle(4.674, -1.54, 0.211, 0.889),
-    obstacle(4.75, 0.967, 0.112, 1.365),
-    ...[-1, 1].flatMap((s) => [
-        obstacle(5.03 * s, 0.92, 0.17, 4.41),
-        obstacle(3.03 * s, 3.46, 2.02, 0.12),
-        obstacle(3.32 * s, 5.19, 1.79, 0.13),
-        obstacle(3.54 * s, 5.35, 1.01, 0.2),
-        obstacle(1.39 * s, 5.67, 0.076, 0.42),
-    ]),
+    span(west, back, east, back + 0.2),
+    span(east - 0.2, back, east, front),
+    span(west, front - 0.2, door - doorHalf, front),
+    span(door + doorHalf, front - 0.2, east, front),
+    span(west, back, west + 0.2, sideDoor - sideHalf),
+    span(west, sideDoor + sideHalf, west + 0.2, front),
+    // Open glass leaves project onto the west terrace.
+    ...[-1, 1].map((s) => obstacle(west - 0.63, sideDoor + s * (sideHalf + 0.04), 0.63, 0.045)),
+    obstacle(study, sideDoor + 1.3, 0.105, 0.105),
+    span(rail, back, west, back + 0.28),
+    span(rail, back, rail + 0.35, porch),
+    span(rail, porch - 0.28, west, porch),
+    span(east - 0.22, front, east, porch),
+];
+// Block the open platform edges without turning them into invisible camera walls.
+const risers = [
+    span(west, porch - 0.07, stairLeft, porch),
+    span(stairLeft - 0.04, porch, stairLeft + 0.04, toe),
+    span(east - 0.04, porch, east + 0.04, toe),
 ];
 export const stations = exhibits.map((id) => {
     const { x, z, rx, rz } = displays[id];
@@ -285,17 +346,33 @@ export const stations = exhibits.map((id) => {
 });
 export const furniture = [
     ...stations,
-    obstacle(1.04, -1.18, 0.34, 0.35),
-    obstacle(3.68, 1.12, 0.65, 1.34),
-    obstacle(2.35, 1.55, 0.46, 0.46),
-    obstacle(-3.99, 2.36, 0.41, 0.44),
-    ...[-1, 1].flatMap((s) => [obstacle(s * 3.42, -2.9, 1.23, 0.29), obstacle(s * 2.26, 4.61, 0.63, 0.34)]),
+    obstacle(plan.mailX, plan.mailZ, 0.34, 0.27),
+    obstacle(-1.35, -8.87, 0.39, 0.42), // desk chair
+    obstacle(4, -8.42, 1.86, 0.58),
+    obstacle(4, -6.71, 1.1, 0.44),
+    obstacle(8.54, -6.78, 0.51, 0.57),
+    obstacle(8.6, -8.03, 0.34, 0.34),
+    ...[1.96, 6.3].map((x) => obstacle(x, -9.98, 1.25, 0.34)),
+    obstacle(9.08, -10.072, 1.95, 0.238),
+    obstacle(-0.87, 4.19, 2.5, 0.28),
+    obstacle(17.94, -7.02, 0.55, 2.78),
+    obstacle(16.08, -9.62, 1.29, 0.62),
+    obstacle(15.81, -7.19, 0.63, 0.93),
+    obstacle(18.11, 1.43, 0.38, 1.5),
+    obstacle(-5.92, -6.95, 0.53, 0.53),
+    obstacle(-5.96, -8.8, 0.53, 0.53),
+    obstacle(-6.96, -7.91, 0.45, 0.45),
+    obstacle(-2.84, -0.19, 0.36, 0.36),
+    obstacle(11, 4.52, 0.34, 0.34),
+    obstacle(-2.71, 6.26, 0.33, 0.34),
+    obstacle(17.81, 6.48, 0.36, 0.36),
 ];
 export const barriers: Barrier[] = [
     ...studioShell,
+    ...risers,
     ...furniture,
     ...walls.slice(2),
-    ...trees.slice(2).map(([x, z]) => ({ x, z, rx: 0.38, rz: 0.38 })),
+    ...trees.map(([x, z]) => ({ x, z, rx: 0.38, rz: 0.38 })),
     ...stones.map(([x, z]) => ({ x, z, rx: 0.62, rz: 0.5 })),
     ...hamlet.map(({ x, z, size }) => ({ x, z, rx: 2.56 * size, rz: 2.55 * size })),
 ];

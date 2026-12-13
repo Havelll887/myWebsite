@@ -1,4 +1,4 @@
-// Dawn Bay • T0 study. Horizontal units are metres, +Z points towards the steps.
+// Dawn Bay • T1 site and planned beach. Horizontal units are metres, +Z points towards the steps.
 // The survey is pinned to 1ce8329. This file is deliberately independent of the game.
 const BaySite = (() => {
     const origin = [11.9, -21.7],
@@ -88,9 +88,9 @@ const BaySite = (() => {
     const deck = [body[0], body[3], body[2], terrace[3]],
         steps = [11.5, deck[3], body[2], -12.6];
     const junction = [28.5, -4.88],
-        east = [35.25, -34.7],
-        high = [12.6, -49.5];
-    const workshop = [23, -45.1];
+        east = [35.25, -44.3],
+        high = [12.6, -59.1];
+    const workshop = [23, -54.7];
     const deskY = 7.91;
     const proposal = {
         deskY,
@@ -104,19 +104,19 @@ const BaySite = (() => {
         sideDoor: [body[0], -24.2],
         divider: 23.5,
         zone: [terrace[0], steps[3], body[2], -7.1],
-        garden: [terrace[0], -37, body[2], body[1]],
+        garden: [terrace[0], -46.6, body[2], body[1]],
         grade: (x) => foundation + Math.max(-0.96, Math.min(0, (x - body[0]) * 0.2)),
         // From nominal shoreline to mid-point of grass transition in +X.
         sand: (z) => 4.18 + 3.62 * smooth((z + 30) / 12) * smooth((-z - 2) / 11),
         trees: [
-            [2.13, -35.96],
-            [32.12, -35.3],
+            [2.13, -43.26],
+            [32.12, -43.9],
             [37.88, -22.83],
-            [7.65, -39.45],
+            [7.65, -49.05],
             [36.77, -7.37],
             [12, 4],
             [-5, 7],
-            [15.17, -40.2],
+            [15.17, -49.8],
             [37.21, -14.65],
         ],
         rocks: [
@@ -127,10 +127,10 @@ const BaySite = (() => {
             [-8.16, -39.52],
             [-6.38, -39.12],
             [-5.21, -40.32],
-            [2.53, -38.59],
+            [2.53, -47.89],
             [32.36, -21.58],
             [26.43, -2.14],
-            [2.6, -39.45],
+            [2.6, -48.75],
         ],
         // Keep the eastern route out of both yards. The northward extension is a future link.
         paths: [
@@ -158,18 +158,20 @@ const BaySite = (() => {
                 [34.98, -15.62],
                 [34.62, -22.1],
                 [35.51, -28.63],
+                [35.25, -34.7],
+                [35.64, -39.46],
                 east,
-                [36.3, -39.26],
-                [36.21, -44.8],
-                [34.81, -48.9],
-                [30.7, -51.8],
-                [23, -52.72],
-                [17.8, -52.33],
+                [36.3, -48.86],
+                [36.21, -54.4],
+                [34.81, -58.5],
+                [30.7, -61.4],
+                [23, -62.32],
+                [17.8, -61.93],
                 high,
             ],
-            [east, [33.72, -37.84], [31.48, -39.82], [27.51, -40.73], [workshop[0], workshop[1] + 3.4]],
-            [high, [9.6, -44.3], [4.8, -42.83], [-4, -43], ...headland.slice(2)],
-            [high, [8, -60]],
+            [east, [33.72, -47.44], [31.48, -49.42], [27.51, -50.33], [workshop[0], workshop[1] + 3.4]],
+            [high, [9.6, -53.9], [4.8, -52.43], [-4, -52.6], ...headland.slice(3)],
+            [high, [8, -69.6]],
         ],
         views: [
             { from: [10.27, origin[1] - deskY], via: [2.8, origin[1] - deskY + 0.33] },

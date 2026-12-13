@@ -3,13 +3,27 @@ import { displays, exhibits } from '../world/studioPlan';
 import { TapPair } from './taps';
 import { nearby, clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { roomCamera } from './roomCamera';
-import { studio, pier, onPier, surface } from '../world/land';
+import {
+    ground,
+    garden,
+    isLawn,
+    onBoards,
+    paths,
+    studioShell,
+    trees,
+    stones,
+    workshop,
+    studio,
+    pier,
+    onPier,
+    surface,
+} from '../world/land';
 
 test('Ray can navigate to either landmark and back from the other', () => {
     const ray = new Companion();
     for (const name of ['dock', 'studio', 'dock']) {
         expect(ray.go(name)).toBe(true);
-        for (let i = 0; i < 1200 && ray.goal; i++) {
+        for (let i = 0; i < 1800 && ray.goal; i++) {
             ray.step(1 / 60);
             expect(passable(ray.x, ray.z)).toBe(true);
         }
@@ -70,17 +84,18 @@ test('movement follows the selected view, diagonal speed stays bounded and Space
 });
 test('northern road stops once per encounter and reversing lets Ray leave', () => {
     const ray = new Companion();
-    ray.z = -21;
+    ray.x = 35.6;
+    ray.z = -37;
     ray.keys.add('KeyW');
     run(ray, 5);
     expect(ray.boundaryHits).toBe(1);
     expect(clearance(ray.x, ray.z)).toBeGreaterThanOrEqual(0);
-    expect(ray.z).toBeLessThan(-28);
+    expect(ray.z).toBeLessThan(-47.6);
     expect(ray.speed).toBe(0);
     ray.keys.clear();
     ray.keys.add('KeyS');
     run(ray, 1);
-    expect(ray.z).toBeGreaterThan(-27);
+    expect(ray.z).toBeGreaterThan(-45);
     ray.keys.clear();
     ray.keys.add('KeyW');
     run(ray, 3);
@@ -90,18 +105,18 @@ test('northern road stops once per encounter and reversing lets Ray leave', () =
 });
 test('unfinished areas are sealed, ordinary contacts do not raise an exploration reminder', () => {
     for (const [x, z] of [
-        [19, -30],
+        [workshop.x, workshop.z],
         [8, -50],
         [-26, -60],
-        [23, -8],
+        [38, -8],
         [0, 11],
     ])
         expect(passable(x, z)).toBe(false);
     const ray = new Companion();
-    ray.x = 11.9;
+    ray.x = 15.9;
     ray.z = -12;
     ray.keys.add('KeyW');
-    run(ray, 5);
+    run(ray, 6);
     expect(ray.z).toBeLessThan(-20);
     expect(ray.speed).toBe(0);
     expect(ray.boundaryHits).toBe(0);
@@ -146,7 +161,7 @@ test('custom navigation reaches a clicked point, changes route, and can exit a t
     const ray = new Companion();
     const tip = walkingTarget(pier.end + 0.02, pier.z + 0.96);
     expect(tip).toEqual([dockLimits.end, pier.z]);
-    for (const point of [[1.6, -6.8], tip, [-5.7, -12], [10, -13], [1, -20], [0, 0]]) {
+    for (const point of [[1.6, -6.8], tip, [-5.7, -12], [9, -12], [1, -20], [0, 0]]) {
         expect(ray.go(point)).toBe(true);
         for (let i = 0; i < 1500 && ray.goal; i++) {
             ray.step(1 / 60);
@@ -161,7 +176,8 @@ test('custom navigation reaches a clicked point, changes route, and can exit a t
     run(ray, 4);
     expect(ray.z).toBeCloseTo(3, 1);
     expect(ray.go([-15, -7])).toBe(false);
-    expect(walkingTarget(1, -33)).toBeNull();
+    expect(walkingTarget(1, -40)).toEqual([1, -40]);
+    expect(walkingTarget(1, -48)).toBeNull();
 });
 test('navigation needs two close taps of the same kind and consumes the pair', () => {
     const taps = new TapPair();
@@ -210,31 +226,40 @@ test('the steps, door, computer and displays form a walkable route in both direc
     }
     expect(climbed).toBe(true);
 });
-test('indoor orbit stays under the ceiling and behind the solid parts of the wall', () => {
-    for (const pitch of [0.18, 0.46, 0.96, 1.36]) {
-        for (let i = 0; i < 72; i++) {
-            const yaw = (i * Math.PI) / 36;
-            const boom = roomCamera(studio.x - 1.92, studio.z + 0.2, yaw, pitch, 11);
-            expect(boom.height).toBeLessThan(2.3);
-            expect(boom.radius).toBeGreaterThan(0);
-            expect(Math.abs(-1.92 + Math.sin(yaw) * boom.radius)).toBeLessThan(4.85);
-            if (0.2 + Math.cos(yaw) * boom.radius >= 3.4) {
-                // A camera outside the room must have passed through the open centre bay.
-                expect(Math.abs(-1.92 + (3.34 - 0.2) * Math.tan(yaw))).toBeLessThan(1.01);
+test('indoor orbit respects three roof heights and the real wall openings', () => {
+    for (const [u, v, cap] of [
+        [4, -2.5, 3.67],
+        [-6, -1.5, 2.2],
+        [14, -1, 2.61],
+    ]) {
+        for (const pitch of [0.18, 0.46, 0.96, 1.36])
+            for (let i = 0; i < 72; i++) {
+                const yaw = (i * Math.PI) / 36,
+                    x = studio.x + u,
+                    z = studio.z + v;
+                const boom = roomCamera(x, z, yaw, pitch, 11);
+                expect(boom.height).toBeLessThanOrEqual(cap + 0.001);
+                expect(boom.radius).toBeGreaterThan(0);
+                for (let r = 0.1; r <= boom.radius; r += 0.1) {
+                    const a = x + Math.sin(yaw) * r,
+                        b = z + Math.cos(yaw) * r;
+                    if (studioShell.some((w) => Math.abs(a - w.x) < w.rx && Math.abs(b - w.z) < w.rz))
+                        throw Error('camera behind wall');
+                }
             }
-        }
     }
     expect(roomCamera(0, 0, 0, 0.4, 5)).toBeNull();
 });
 
-test('prompts appear only within reach of the door or an exhibit and never on the pier', () => {
-    const local = (x, z) => nearby(studio.x + x, studio.z + z);
-    expect(local(0, 7.2)).toBeNull();
-    expect(local(0, 5.58)).toBe('studio');
-    expect(local(0, 2.45)).toBeNull();
-    expect(local(0, 0.54)).toBe('work');
-    expect(local(-2.18, 0.57)).toBe('scan');
-    expect(local(1.93, 0.18)).toBe('robot');
+test('door, mail and exhibit prompts stay on the correct side of the glass', () => {
+    const local = (u, v) => nearby(studio.x + u, studio.z + v);
+    expect(local(4, 5.58)).toBe('studio');
+    expect(local(-1.22, 9.55)).toBe('mail');
+    expect(local(4, 0)).toBeNull();
+    expect(local(-4.32, -7.55)).toBeNull();
+    expect(local(-1.02, -6.8)).toBe('work');
+    expect(local(0, 0.78)).toBe('robot');
+    expect(local(-1.04, 0.94)).toBe('scan');
     expect(nearby(-15, pier.z)).toBeNull();
 });
 
@@ -253,11 +278,82 @@ test('equipment blocks walking and low orbits, its new approach is walkable and 
     }
 });
 
-test('shelf and flower boxes keep the camera and Ray clear without blocking the room', () => {
-    const x = studio.x - 2.48,
-        z = studio.z - 1.66;
-    expect(passable(x, z)).toBe(true);
-    expect(passable(studio.x - 4.05, z)).toBe(false);
-    expect(passable(studio.x + 3.54, studio.z + 6.04)).toBe(false);
-    expect(roomCamera(x, z, -Math.PI / 2, 0.27, 5).radius).toBeLessThan(1.89);
+test('T1 follows the accepted shell and keeps three times the original rear lawn clear', () => {
+    const { proposal } = require('../../../docs/dawn-bay/terrain/site.js');
+    expect(paths).toEqual(proposal.paths);
+    expect(trees.slice(0, proposal.trees.length)).toEqual(proposal.trees);
+    expect(stones.slice(0, proposal.rocks.length)).toEqual(proposal.rocks);
+    expect([workshop.x, workshop.z]).toEqual(proposal.workshop);
+    for (let x = 11.5; x <= 30.7; x += 0.05) expect(ground(x, -12.6)).toBeCloseTo(studio.floor, 5);
+    for (let z = -32.2; z <= -13.81; z += 0.37)
+        for (const x of [3.5, 3.74, 5.78, 8.3, 21, 30.7]) {
+            expect(ground(x, z)).toBeCloseTo(proposal.grade(x), 5);
+            expect(onBoards(x, z)).toBe(true);
+            expect(surface(x, z)).toBeGreaterThanOrEqual(3.1099);
+        }
+    expect(ground(workshop.x, workshop.z)).toBeCloseTo(4.1);
+    expect(passable(35, -18)).toBe(true);
+    expect([garden.left, garden.back, garden.right, garden.front]).toEqual(proposal.garden);
+    expect((garden.right - garden.left) * (garden.front - garden.back)).toBeCloseTo(3 * 27.2 * 4.8);
+    expect(garden.back - (workshop.z + 3.4)).toBeCloseTo(4.7);
+    for (let x = garden.left; x <= garden.right; x += 0.4)
+        for (let z = garden.back; z < garden.front - 0.64; z += 0.4) {
+            if (!isLawn(x, z) || Math.abs(ground(x, z) - proposal.grade(x)) > 0.001 || !passable(x, z))
+                throw Error('garden obstruction ' + [x, z]);
+        }
+    expect(passable(23, -45.1)).toBe(true);
+    expect(passable(9, -9)).toBe(true);
+});
+
+test('walk from the right-hand entry round the terrace and gardens without crossing glass, rails or risers', () => {
+    const ray = new Companion();
+    const go = (goal) => {
+        expect(ray.go(goal)).toBe(true);
+        for (let i = 0; i < 1800 && ray.goal; i++) {
+            const y = surface(ray.x, ray.z);
+            ray.step(1 / 60);
+            if (!passable(ray.x, ray.z) || Math.abs(surface(ray.x, ray.z) - y) > 0.115)
+                throw Error('bad crossing ' + [ray.x, ray.z]);
+        }
+        expect(ray.goal).toBeNull();
+    };
+    for (const goal of [
+        [28.85, -12.45],
+        [15.9, -24.2],
+        [5.84, -24.2],
+        [5.84, -16.02],
+        [15.9, -15.23],
+        [35, -20],
+        [35, -44.3],
+        [25.6, -45.8],
+        [8.9, -45],
+        [15.9, -34],
+        [1, -20],
+        'studio',
+    ])
+        go(goal);
+    for (const [x, z] of [
+        [8.3, -28],
+        [8.3, -22.92],
+        [3.73, -24.2],
+        [11.5, -13.21],
+        [30.7, -20],
+        [23.5, -22.9],
+        [5.98, -28.65],
+    ])
+        expect(passable(x, z)).toBe(false);
+    for (const [x, z] of [
+        [8.3, -24.2],
+        [15.9, -16.2],
+        [5.84, -24.2],
+        [21.1, -13.1],
+    ])
+        expect(passable(x, z)).toBe(true);
+});
+
+test('the long boom retracts at the east and west garden trees without losing the open view', () => {
+    const east = roomCamera(22.4, -39.1, 1.96, 0.49, 9.25);
+    expect(east.radius).toBeLessThan(7);
+    expect(roomCamera(5.38, -40.42, -2.19, 0.437, 7.26).radius).toBeLessThan(4.2);
+    expect(roomCamera(19, -39, Math.PI, 0.4, 8)).toBeNull();
 });

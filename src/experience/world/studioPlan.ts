@@ -1,37 +1,56 @@
-// All indoor dimensions are relative to the centre of the cabin. The approach
-// coordinates leave space for a turn before Ray reaches the equipment.
+// T0 measurements, in metres from the Blender origin. +Z points to the front steps.
+// The doors, collisions, placement and the camera all use these local coordinates.
+export const layout = {
+    west: -3.6,
+    east: 18.8,
+    back: -10.5,
+    front: 5.5,
+    study: 11.6,
+    rail: -8.4,
+    porch: 7.9,
+    toe: 9.1,
+    stairLeft: -0.4,
+    level: 0.33,
+    door: 4,
+    doorHalf: 1.8,
+    sideDoor: -2.5,
+    sideHalf: 1.2,
+    mailX: -1.22,
+    mailZ: 8.33,
+} as const;
 export const exhibits = ['work', 'scan', 'robot'] as const;
 export type Exhibit = (typeof exhibits)[number];
 
+// Half-extents include the rotated housing and peripherals. Leave room for Ray to turn.
 export const displays = {
     work: {
         name: 'Computer',
-        x: -0.26,
-        z: -2.15,
-        angle: 0,
+        x: -2.55,
+        z: -8.01,
+        angle: 1.33,
         height: 2.294,
-        rx: 1.46,
-        rz: 0.55,
-        approach: [-0.72, -0.22],
+        rx: 0.79,
+        rz: 1.48,
+        approach: [-0.94, -6.32],
     },
     scan: {
         name: 'Scanner',
-        x: -3.08,
-        z: 0.04,
-        angle: 0.83,
+        x: -2.32,
+        z: 2.64,
+        angle: 1.82,
         height: 2.53,
-        rx: 0.88,
-        rz: 0.72,
-        approach: [-1.46, 1.07],
+        rx: 0.91,
+        rz: 0.93,
+        approach: [-1.04, 0.94],
     },
     robot: {
         name: 'Rover',
-        x: 3.06,
-        z: -1.43,
-        angle: -0.68,
+        x: 0.28,
+        z: 2.64,
+        angle: -1.99,
         height: 2.444,
-        rx: 0.9,
-        rz: 0.88,
-        approach: [1.8, 0.22],
+        rx: 0.91,
+        rz: 0.9,
+        approach: [0.04, 0.78],
     },
 } as const;
