@@ -117,8 +117,17 @@ function terrace(x: number, z: number, cx: number, cz: number, w: number, d: num
 // high ground beyond the two lawns without a second terrace through the house.
 export function yardHeight(x: number, z: number) {
     const pad = studio.floor + clamp((x - studio.x - plan.west) * 0.2, -0.96, 0);
-    const north = smooth(garden.back - z, 0, 4.5);
-    const landing = pad + north * (workshop.floor - studio.floor);
+    // The east trail can start climbing before it passes the garden. Keep the
+    // full garden level and give the far bend a saddle behind the workshop.
+    const east = smooth(x, garden.right, 35);
+    const north = smooth(garden.back - z, -2.6 * east, 4.5 + 1.1 * east);
+    const rise = smooth(x, 0, 7) * (0.29 * smooth(-z, 58.7, 62.4) + 2.4 * smooth(-z, 62.5, 74));
+    const shoulder = east * smooth(-z, 10, 17) * (1 - smooth(-z, 36, 44));
+    const landing =
+        pad +
+        north * (workshop.floor - studio.floor) +
+        rise +
+        shoulder * (0.1 + 0.09 * sin(z * 0.33 + 0.2 * x));
     return MathUtils.lerp(landing, 1.58 + 0.019 * x + 0.085 * sin(0.43 * x), smooth(z, -12.2, -0.9));
 }
 export function isLawn(x: number, z: number) {
@@ -147,13 +156,16 @@ export function ground(x: number, z: number) {
         ridge +
         hills * (0.19 + raised * 0.52 + ridge * 0.036);
     let y = MathUtils.lerp(sand, meadow, smooth(coast, 3.4, 10));
-    const envelope = (1 - smooth(x, 36.5, 59)) * (1 - smooth(-z, 51.1, 67)) * (1 - smooth(z, 0, 12));
+    const bend = 12 * smooth(x, 0, 7);
+    const envelope =
+        (1 - smooth(x, 36.5, 59)) * (1 - smooth(-z, 51.1 + bend, 67 + bend)) * (1 - smooth(z, 0, 12));
     // Keep a gentle slope on the headland beside the longer lawn. The tall
     // inland hills must not rise between the shore and the rear of the house.
     const west = smooth(coast, 3.4 + extra, 9.85 + 0.45 * extra);
     y = MathUtils.lerp(y, MathUtils.lerp(sand, yardHeight(x, z), west), envelope);
     y = MathUtils.lerp(y, workshop.floor, terrace(x, z, workshop.x, workshop.z, 5.1, 4));
     y = MathUtils.lerp(y, 5.8, terrace(x, z, tower.x, tower.z, 3.8, 3.8));
+    if (z < -41) return gradeNorthernTrails(x, z, y);
     const jetty = (1 - smooth(Math.abs(x + 6.1), 0.7, 2.1)) * (1 - smooth(Math.abs(z - pier.z), 1.18, 2.7));
     y = MathUtils.lerp(y, pier.deck - 0.04, jetty);
     y = MathUtils.lerp(1.58, y, smooth(hypot(x, z), 1.4, 4.6));
@@ -183,20 +195,69 @@ export function surface(x: number, z: number) {
     const y = ground(x, z);
     return onPier(x, z) ? Math.max(y, pier.deck) : y;
 }
-export function roadDistance(x: number, z: number) {
-    let result = 200;
-    for (const row of paths) {
-        for (let j = 1; j < row.length; j++) {
-            const [a, b] = row[j - 1],
-                dx = row[j][0] - a,
-                dz = row[j][1] - b;
-            const u = clamp(((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz), 0, 1);
-            const ex = x - a - dx * u,
-                ez = z - b - dz * u;
-            result = Math.min(result, ex * ex + ez * ez);
-        }
+// Compile the surveyed polylines once. Navigation measures to the centre,
+// while the ground, grass and flowers need the nearer of the two verges.
+function segments(rows: XZ[][]) {
+    return rows.flatMap((row) =>
+        row.slice(1).map(([x, z], i) => {
+            const [a, b] = row[i],
+                dx = x - a,
+                dz = z - b;
+            return { a, b, dx, dz, inv: 1 / (dx * dx + dz * dz) };
+        })
+    );
+}
+const approach = segments(paths.slice(0, 3));
+const workshopPath = segments([paths[4]]);
+const capePath = segments([paths[5]]);
+const villagePath = segments([paths[6]]);
+const hillside = [...segments([paths[3]]), ...workshopPath, ...capePath, ...villagePath];
+export const halfWidth = { approach: 1.31, hillside: 1.03 };
+function pathDistance(x: number, z: number, lines: typeof approach) {
+    let best = Infinity;
+    for (const { a, b, dx, dz, inv } of lines) {
+        const u = clamp(((x - a) * dx + (z - b) * dz) * inv, 0, 1);
+        const ex = x - a - dx * u,
+            ez = z - b - dz * u;
+        best = Math.min(best, ex * ex + ez * ez);
     }
-    return Math.sqrt(result);
+    return Math.sqrt(best);
+}
+export function roadDistance(x: number, z: number) {
+    return Math.min(pathDistance(x, z, approach), pathDistance(x, z, hillside));
+}
+export function roadEdge(x: number, z: number) {
+    return Math.min(
+        pathDistance(x, z, approach) - halfWidth.approach,
+        pathDistance(x, z, hillside) - halfWidth.hillside
+    );
+}
+
+// Fit a shallow ramp to each diagonal trail. Blend over the banks beyond
+// the full road width, leaving both the garden and the foundations level.
+function gradeNorthernTrails(x: number, z: number, y: number) {
+    if (x > 26 && x < 36.4) {
+        const { a, b } = workshopPath[0];
+        const along = (a - x) * 0.64 + (b - z) * 0.77;
+        const grade = MathUtils.lerp(studio.floor, workshop.floor, smooth(along, -0.4, 8.6));
+        const shoulder = 1 - smooth(pathDistance(x, z, workshopPath), halfWidth.hillside, 2.7);
+        const outside = smooth(Math.max(x - garden.right, garden.back - z), 0, 1.4);
+        return MathUtils.lerp(y, grade, shoulder * outside * (1 - smooth(x, 34, 36.4)) * smooth(x, 26, 28));
+    }
+    if (z < -52 && x < -12) {
+        const { a, b } = capePath[capePath.length - 2];
+        const climb = smooth((a - x) * 0.64 + (b - z) * 0.77, -1, 11.2);
+        const shoulder = 1 - smooth(pathDistance(x, z, capePath), halfWidth.hillside, 4.2);
+        const ramp = MathUtils.lerp(workshop.floor - 0.96, 5.8, climb);
+        return MathUtils.lerp(y, ramp, shoulder * smooth(-x, 12, 16) * smooth(-z, 52, 53.6));
+    }
+    if (z < -61) {
+        const shoulder = 1 - smooth(pathDistance(x, z, villagePath), halfWidth.hillside, 4);
+        // This fork turns west above the terrace, clear of its seaward slope.
+        const level = yardHeight(Math.max(studio.x + plan.west, x), z);
+        return MathUtils.lerp(y, level, shoulder * smooth(-z, 61, 63));
+    }
+    return y;
 }
 // Broad canopy shadows are baked into the ground and the grass, independent of billboard orientation.
 export function cover(x: number, z: number) {
@@ -237,6 +298,7 @@ export function terrain() {
     const position = grid.attributes.position;
     const colors = new Float32Array(position.count * 3);
     const sandMask = new Uint8Array(position.count);
+    const verge = new Uint8Array(position.count);
     const lawn = new Color('#517539'),
         sun = new Color('#aac745'),
         dirt = new Color('#d89b64');
@@ -249,21 +311,21 @@ export function terrain() {
         const x = position.getX(i),
             z = position.getZ(i),
             y = ground(x, z);
-        const distance = roadDistance(x, z);
+        const edge = roadEdge(x, z);
+        // Encode 3 m around the edge, independent of the sun and canopy colour.
+        verge[i] = Math.round(255 * clamp(0.5 + edge / 3, 0, 1));
         const f =
             sin(x * 0.92 + sin(z * 1.47)) +
             sin(z * 0.69 + x * 1.23) * 0.58 +
             cos(x * 0.32 + z * 0.61) +
             rng() * 0.69;
         const sandLine = x - grassEdge(z);
-        const lane = distance + f * 0.085;
-        const paint = smooth(lane, 0.9, 1.74);
+        const paint = smooth(edge + 0.065 * f, -0.34, 0.34);
         const feather = 0.94 + 0.19 * f;
         const grass = smooth(sandLine, -feather, feather);
         sandMask[i] = Math.round(255 * (1 - grass));
-        const wheel = Math.exp(-((lane - 0.52) ** 2) * 34);
         color.copy(lawn).lerp(sun, clamp(0.43 + f * 0.13 + 0.15 * sin(x * 0.16 - z * 0.37), 0, 1));
-        color.lerp(dirt, 1 - paint).lerp(track, (1 - paint) * (0.57 - 0.43 * wheel + 0.08 * f));
+        color.lerp(dirt, 1 - paint).lerp(track, (1 - paint) * (0.55 + 0.09 * f));
         color.lerp(sand, 1 - grass).lerp(shallows, 1 - smooth(y, -0.88, 0.04));
         color.multiplyScalar(0.94 + rng() * 0.095);
         const shade = cover(x, z);
@@ -273,10 +335,11 @@ export function terrain() {
         color.toArray(colors, i * 3);
         // Keep the physical pad and visible mesh coincident at steps, piers and foundations.
         const rough = smooth(Math.max(Math.abs(x - 17.1) - 13.9, Math.abs(z + 29.5) - 17.35), 0, 1.9);
-        position.setY(i, y + (0.024 * f * paint - 0.024 * wheel) * grass * rough);
+        position.setY(i, y + 0.024 * f * paint * grass * rough);
     }
     grid.setAttribute('color', new BufferAttribute(colors, 3));
     grid.setAttribute('sandMask', new BufferAttribute(sandMask, 1, true));
+    grid.setAttribute('verge', new BufferAttribute(verge, 1, true));
     grid.computeVertexNormals();
     return grid;
 }

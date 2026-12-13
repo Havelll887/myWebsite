@@ -23,13 +23,15 @@ import {
     pier,
     randomSource,
     roadDistance,
+    roadEdge,
     shore,
     stones,
     trees,
     walls,
     intersects,
 } from './land';
-import { stoneShader, barkShader } from './Ground';
+import { stoneShader, pavingShader, barkShader } from './Ground';
+import { layPaths } from './paving';
 
 function outcrop() {
     const shape = new IcosahedronGeometry(1, 3);
@@ -261,7 +263,7 @@ function grove() {
         if (
             isLawn(x, z) ||
             x < grassEdge(z) + 0.38 ||
-            roadDistance(x, z) < 2.25 ||
+            roadEdge(x, z) < 0.94 ||
             walls.some((w) => intersects(x, z, w, 1.02))
         )
             continue;
@@ -284,11 +286,11 @@ function grove() {
         const near = j < 2600;
         const x = near ? r() * 21 - 7.5 : r() * 48 - 13;
         const z = near ? 5 - r() * 24 : 13 - r() * 67;
-        const side = roadDistance(x, z);
+        const side = roadEdge(x, z);
         if (
             isLawn(x, z) ||
             x < grassEdge(z) + 0.41 * r() ||
-            side < 1.12 + 0.38 * r() ||
+            side < -0.12 + 0.38 * r() ||
             walls.slice(0, 3).some((w) => intersects(x, z, w, 0.1))
         )
             continue;
@@ -314,6 +316,8 @@ function grove() {
         );
     }
     strandline(minerals, pebble);
+    const paving = new Batch();
+    layPaths(paving, pebble);
     // A low border frames the garden without blocking the rear windows.
     for (let i = 0; i < 330; i++) {
         const x = 4 + 26.2 * r();
@@ -353,21 +357,22 @@ function grove() {
     quads.setAttribute('tile', new InstancedBufferAttribute(new Float32Array(info), 4));
     quads.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(tints), 3));
     quads.instanceCount = origins.length / 3;
-    return { quads, wood: b.geometry(), rocks: minerals.geometry() };
+    return { quads, wood: b.geometry(), rocks: minerals.geometry(), slabs: paving.geometry() };
 }
 
 export function Grove() {
     const atlas = useLoader(TextureLoader, process.env.PUBLIC_URL + '/textures/coast-foliage.webp');
     atlas.colorSpace = SRGBColorSpace;
     const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 } }), [atlas]);
-    const { quads, wood, rocks } = useMemo(grove, []);
+    const { quads, wood, rocks, slabs } = useMemo(grove, []);
     useEffect(
         () => () => {
             quads.dispose();
             wood.dispose();
             rocks.dispose();
+            slabs.dispose();
         },
-        [quads, wood, rocks]
+        [quads, wood, rocks, slabs]
     );
     useFrame(({ clock }) => {
         uniforms.time.value = clock.elapsedTime;
@@ -379,6 +384,9 @@ export function Grove() {
             </mesh>
             <mesh geometry={rocks} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={stoneShader} />
+            </mesh>
+            <mesh geometry={slabs} userData={{ bayHit: 'land' }} receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={pavingShader} />
             </mesh>
             <mesh geometry={quads} frustumCulled={false}>
                 <shaderMaterial

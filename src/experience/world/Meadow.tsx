@@ -1,17 +1,7 @@
 import { useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
-import {
-    isLawn,
-    ground,
-    roadDistance,
-    randomSource,
-    grassEdge,
-    walls,
-    intersects,
-    cover,
-    smooth,
-} from './land';
+import { isLawn, ground, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth } from './land';
 
 // One instanced fan of tapered, bent blades. Only the tips flutter.
 function meadow() {
@@ -52,11 +42,11 @@ function meadow() {
         const near = i < 14000;
         const x = near ? r() * 16 - 6 : r() * 50 - 11;
         const z = near ? r() * 15 - 11 : r() * 57 - 50;
-        const dist = roadDistance(x, z);
+        const edge = roadEdge(x, z);
         const inland = x - grassEdge(z);
         if (
             inland < r() * 0.39 ||
-            dist < 0.91 + r() * 0.65 ||
+            edge < -0.32 + r() * 0.58 ||
             walls.slice(0, 3).some((w) => intersects(x, z, w, 0.09))
         )
             continue;
@@ -67,8 +57,7 @@ function meadow() {
             (0.18 + 0.19 * r() + 0.035 * patch) *
             (0.29 + 0.71 * growth) *
             (isLawn(x, z) ? 0.56 : near ? 1 : 1.44) *
-            Math.min(1, 0.55 + dist * 0.19) *
-            Math.min(1, dist - 0.32);
+            (0.45 + 0.55 * smooth(edge, -0.32, 0.88));
         tufts.push(x, ground(x, z) - 0.058, z, size);
         paint.push(0.36 + 0.36 * r() + 0.16 * patch, cover(x, z), r() * 0.94 - 0.47);
     }

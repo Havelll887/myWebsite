@@ -3,17 +3,18 @@ import { noiseGLSL } from './Ocean';
 
 export const trailShader: MeshLambertMaterial['onBeforeCompile'] = (program) => {
     program.vertexShader =
-        'attribute float sandMask; varying float beach; varying vec3 land;\n' +
+        'attribute float sandMask, verge; varying float beach, vergeDistance; varying vec3 land;\n' +
         program.vertexShader.replace(
             '#include <begin_vertex>',
             `
         #include <begin_vertex>
         land=position;
         beach=sandMask;
+        vergeDistance=(verge-.5)*3.;
     `
         );
     program.fragmentShader =
-        'varying float beach; varying vec3 land;\n' +
+        'varying float beach, vergeDistance; varying vec3 land;\n' +
         noiseGLSL +
         '\n' +
         program.fragmentShader.replace(
@@ -23,7 +24,7 @@ export const trailShader: MeshLambertMaterial['onBeforeCompile'] = (program) => 
         vec2 st=land.xz;
         float n=grain(st*1.8)+.46*grain(st*8.)+.24*grain(st*36.);
         float grit=grain(st*49.);
-        float trail=smoothstep(.08,.3,diffuseColor.r-diffuseColor.g)*(1.-beach);
+        float trail=(1.-smoothstep(-.3,.17,vergeDistance))*(1.-beach);
         diffuseColor.rgb*=mix(.55+.41*n+.18*grit,.80+.22*n+.11*grit,beach);
         // Small, broken wind ripples on dry sand. Fade before their spacing
         // drops below a few screen pixels, particularly at grazing angles.
@@ -45,6 +46,21 @@ export const trailShader: MeshLambertMaterial['onBeforeCompile'] = (program) => 
         }
         float speck=smoothstep(.73,.92,grain(st*vec2(14.,25.)));
         diffuseColor.rgb*=1.-speck*(.17*trail+.12*beach);
+        // Worn dirt follows the bends. Break up the darker shoulder with
+        // flecks of pale stone and grass, keeping the centre easy to read.
+        if(vergeDistance<.46 && beach<1.){
+            float patches=grain(st*.94);
+            float border=vergeDistance+.23*(n-.85)+.31*(patches-.5);
+            float lip=1.-smoothstep(.0,.36,abs(border+.13));
+            float packed=1.-smoothstep(.04,.22,abs(border+.59));
+            float fine=1.-smoothstep(.028,.08,footprint);
+            float chips=smoothstep(.71,.82,grain(st*vec2(31.,38.))+.06*grit)*fine;
+            vec3 path=diffuseColor.rgb;
+            path*=1.-.19*lip-.10*packed*(.3+patches)+.12*chips*trail;
+            path+=vec3(.13,.10,.048)*chips*lip;
+            path=mix(path,path*vec3(.51,.83,.5),.62*smoothstep(-.17,.22,border)*lip);
+            diffuseColor.rgb=mix(diffuseColor.rgb,path,1.-beach);
+        }
         float rut=abs(abs(st.x+.065*cos(st.y*.9))-.55);
         float groove=1.-smoothstep(.04,.102,rut+.042*(grit-.5));
         float marks=smoothstep(.4,.62,fract(st.y*9.+rut*3.));
@@ -78,6 +94,37 @@ export const stoneShader: MeshLambertMaterial['onBeforeCompile'] = (program) => 
         vec3 shade=diffuseColor.rgb;
         vec3 lichen=mix(vec3(.117,.133,.225),shade*vec3(1.72,1.33,1.05),light);
         diffuseColor.rgb=mix(shade,lichen,.78)*(.83+.39*rough+.23*grainLine);
+    `
+        );
+};
+
+// Warm limestone and sea gravel have a fine mineral grain, separate from
+// the patches of dark lichen on the coastal rocks.
+export const pavingShader: MeshLambertMaterial['onBeforeCompile'] = (program) => {
+    program.vertexShader =
+        'varying vec3 paving;\n' +
+        program.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+        #include <begin_vertex>
+        paving=vec3(position.xz,normal.y);
+    `
+        );
+    program.fragmentShader =
+        'varying vec3 paving;\n' +
+        noiseGLSL +
+        '\n' +
+        program.fragmentShader.replace(
+            '#include <color_fragment>',
+            `
+        #include <color_fragment>
+        vec2 st=paving.xy;
+        float fine=grain(st*58.);
+        float flake=grain(st*vec2(6.,13.)+.23*fine);
+        float rim=smoothstep(.5,.90,paving.z);
+        float vein=1.-smoothstep(.01,.07,abs(flake-.52));
+        diffuseColor.rgb*=(.79+.22*flake+.17*fine+.062*vein)*(.45+.55*rim);
+        diffuseColor.rgb+=vec3(.095,.062,.031)*rim*(1.-smoothstep(.91,.994,paving.z));
     `
         );
 };
