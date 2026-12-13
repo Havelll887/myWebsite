@@ -18,8 +18,6 @@ def y_up(v):
 def surface(mat):
     if mat == pane:
         return "Glass"
-    if mat in (amber, sunlit):
-        return "Glow"
     if mat == slate:
         return "Roof"
     if mat in (frame, saffron):

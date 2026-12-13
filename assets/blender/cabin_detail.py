@@ -142,7 +142,7 @@ for s,main in ((-1,True),(1,True),(1,False)):
         y = y0+(y1-y0)*j/31
         runs = [(start+.09,a-.06),(e+.06,end)] if has_glass and -3.32 < y < 8.32 else [(start+.09,end)]
         for lo,hi in runs:
-            strip("立缝",copper,lo,hi,y-.019,y+.019,.059,.2)
+            strip("立缝",copper,max(lo,crown_half) if main and y<fy else lo,hi,y-.019,y+.019,.059,.2)
         if j%2:
             strip("椽尾",honey,end-(4.98 if s < 0 else .79),end+.016,y-.048,y+.048,.139,-.151)
     if has_glass:
@@ -155,8 +155,12 @@ for s,main in ((-1,True),(1,True),(1,False)):
             y = -3.25+11.5*j/6
             strip("天窗扣盖",copper,a,e,y-.031,y+.031,.049,.16)
     for y,sign in ((y0,-1),(y1,1)):
-        strip("山墙檐口",honey,start,end,y-.082,y+.082,.173,-.137)
-        strip("封檐铜边",copper,start,end,y-.092,y+.092,.052,.164)
+        edge = crown_half if main and y==y0 else start
+        strip("山墙檐口",honey,edge,end,y-.082,y+.082,.173,-.137)
+        strip("封檐铜边",copper,edge,end,y-.092,y+.092,.052,.164)
+        if main and y==y0:
+            # No second line of projecting purlins through the entrance hood.
+            continue
         for j in range(1,ceil((end-start)/2.25)):
             x = CENTER+s*(start+j*2.25-.42)
             h = m*x+b-.256
@@ -167,7 +171,7 @@ for s,main in ((-1,True),(1,True),(1,False)):
     if s < 0 or not main:
         strip("檐沟卷边",copper,end+.07,end+.13,y0-.064,y1+.064,.17,.017)
 
-# The inset semicircle uses the exact faceted curve of the T0 opening.
+# Match the cladding cuts to the actual segmental fanlight.
 # Trace its sample points along the bottoms of the cedar-clad strips.
 def fan_z(x):
     for (u,h),(v,k) in zip(fan,fan[1:]):
@@ -194,27 +198,14 @@ def cladding(c, middle, y, x0, x1, sill, top, cut=False, pitch_width=.255):
 
 
 for y,sign in ((fy,-1),(by,1)):
-    cladding(woods,CENTER,y+sign*.09,-HALL,HALL,SILL,lambda x:RIDGE-.105-abs(x)*pitch,y==fy)
+    peak,rake = (crown_peak,crown_pitch) if y==fy else (RIDGE,pitch)
+    cladding(woods,CENTER,y+sign*.09,-HALL,HALL,SILL if y==fy else 5.18,lambda x:peak-.089-abs(x)*rake,y==fy)
     cladding(woods,0,y+sign*.088,DIVIDE,ex+.04,3.47,lambda x:4.455-(x-DIVIDE)*.138)
 cladding(joinery,0,by+.106,.71,DIVIDE-.1,F+.01,lambda x:4.54,pitch_width=.285)
 
-for r,w in ((radius+.104,.048),(.78+.062,.032)):
-    profile(gable,"日出铜弧",brass,(CENTER,fy-.126,SILL),arc(r+w/2)+arc(r-w/2)[::-1],.038,.004)
-for i in range(1,10):
-    a = pi*i/10
-    stud(hardware,(CENTER+radius*cos(a),fy-.133,SILL+radius*sin(a)),.031)
+for r,w in ((radius+.135,.045),(.78+.081,.038)):
+    profile(gable,"日出铜弧",brass,(CENTER,fy-.194,SILL),fan_arc(r+w/2)+fan_arc(r-w/2)[::-1],.048,.004)
 
-# Timber sill, steel straps and hammered pins. Apply the same detail to the
-# interior of the middle truss so the high hall reads as a timber frame.
-for x in (wx,DIVIDE,CENTER-DOOR-.1,CENTER+DOOR+.1):
-    for z,h,w in ((4.865,.663,.245),(3.53,.275,.224)):
-        box(hardware,"横梁抱箍",iron,(x,fy,z),(w,.289,h),.012)
-        for sign in SIDES:
-            stud(hardware,(x,fy-.153,z+sign*(h*.5-.072)),.037 if z>4 else .027)
-    for sign in SIDES:
-        if WEST < x+sign*.32 < DIVIDE:
-            box(hardware,"门楣联板",iron,(x+sign*.235,fy-.139,4.82),(.249,.028,.159),.008)
-            stud(hardware,(x+sign*.285,fy-.161,4.82),.028)
 for x in (wx,CENTER,DIVIDE):
     box(hardware,"拉梁连接箍",iron,(x,mid,4.71),(.248,.265,.39))
     for sign in SIDES:
@@ -224,48 +215,18 @@ for x in (wx,DIVIDE,ex):
     for y in (fy,by):
         box(joinery,"立柱柱脚",iron,(x,y,F+.14),(.233,.232,.28))
         box(joinery,"柱脚金线",brass,(x,y,F+.26),(.235,.238,.026),.004)
-for sign in SIDES:
-    x = CENTER+sign*(DOOR+.1)
-    box(joinery,"门柱柱脚",iron,(x,fy,F+.16),(.20,.235,.32),.01)
-    box(joinery,"柱脚金线",brass,(x,fy,F+.287),(.20,.241,.024),.003)
-    # Warm wall lanterns flank the entry, above the travel envelope.
-    x += sign*.052
-    box(joinery,"壁灯背板",iron,(x,fy-.126,2.85),(.177,.065,.45))
-    box(joinery,"挑臂",iron,(x,fy-.27,3.05),(.071,.323,.071))
-    box(joinery,"提环座",brass,(x,fy-.387,2.982),(.08,.08,.112))
-    box(joinery,"门灯灯芯",lamp,(x,fy-.387,2.64),(.254,.254,.424),.024)
-    for z,width,h in [(2.403,.33,.065),(2.863,.36,.064),(2.922,.246,.055)]:
-        box(joinery,"门灯顶盖",iron,(x,fy-.387,z),(width,width,h),.013)
-    for dx in SIDES:
-        for dy in SIDES:
-            box(joinery,"灯框",iron,(x+dx*.126,fy-.387+dy*.126,2.64),(.026,.026,.446),.004)
-    stud(joinery,(x,fy-.387,2.354),.052)
+run_path(str(Path(__file__).with_name("cabin_front.py")), init_globals=globals())
 
-# Three-dimensional AY monogram and editable letterpress. Keep the text in
-# Blender as type, while the export bakes it to triangles.
-box(hardware,"铭牌木心",inkwood,(CENTER,fy-.137,4.854),(3.33,.064,.55),.024)
-for z in (4.59,5.118):
-    box(hardware,"铭牌压边",honey,(CENTER,fy-.17,z),(3.36,.054,.026),.004)
-for a,b in [((0,0),(.25,.426)),((.25,.426),(.50,0)),((.14,0),(.325,.316)),
-            ((.25,.223),(.37,0)),((.438,.426),(.568,.208)),((.697,.426),(.438,0))]:
-    span(hardware,"AY 字标",ivory,(CENTER-1.404+a[0],fy-.207,4.642+a[1]),
-         (CENTER-1.404+b[0],fy-.207,4.642+b[1]),.038,.041,.004)
-stud(hardware,(CENTER-.566,fy-.215,4.793),.054)
-sign_text = label(hardware,"门楣字  |  AO YUE","AO YUE",ivory,(CENTER+.555,fy-.193,4.845),.422,(pi/2,0,0))
-sign_text.data.space_character = 1.32
-sign_text.data.extrude = .026
-sign_text.data.bevel_depth = 0
-sign_text.data.resolution_u = 6
 
 # Brass eye and belly inlays on the existing silhouette and a feathered pointer.
 for sign in SIDES:
-    y = fy-.05+sign*.049
-    stud(gable,(CENTER-.618,y,RIDGE+.929),.039)
+    y = vane_y+sign*.049
+    stud(gable,(CENTER-.618,y,vane_z+.929),.039)
     for i in range(4):
         x = CENTER-.55+i*.113
-        span(gable,"鲸腹铜纹",brass,(x,y,RIDGE+.757),(x+.053,y,RIDGE+.848),.021,.016,.003)
+        span(gable,"鲸腹铜纹",brass,(x,y,vane_z+.757),(x+.053,y,vane_z+.848),.021,.016,.003)
     for i in range(3):
         x = CENTER+.612+i*.101
-        span(gable,"箭尾",brass,(x,fy-.05,RIDGE+.52),(x+.115,fy-.05,RIDGE+.52+sign*.106),.034,.044,.004)
+        span(gable,"箭尾",brass,(x,vane_y,vane_z+.52),(x+.115,vane_y,vane_z+.52+sign*.106),.034,.044,.004)
 for z,r in ((.327,.074),(.52,.087),(.666,.06)):
-    profile(gable,"风向标铜环",brass,(CENTER,fy-.05,RIDGE+z),arc(r,0,pi*2,12)[:-1],.122,.01)
+    profile(gable,"风向标铜环",brass,(CENTER,vane_y,vane_z+z),arc(r,0,pi*2,12)[:-1],.122,.01)
