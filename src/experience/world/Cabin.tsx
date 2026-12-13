@@ -1,49 +1,64 @@
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { type Group, type Mesh, type Material } from 'three';
+import type { DriveSession } from '../player/Driver';
+import { DoorMotion } from './doorMotion';
 import { studio } from './land';
+import { bayProjection, useBayPanorama } from './Sky';
 import { floorShader, timberShader } from './Workshop';
 
 // The GLB contains closed panes. Draw only the near face of each pane. Its
 // front frame, rear frame and side doors all remain part of the physical model.
 const glassVertex = `
-varying vec3 point;
 varying vec3 axis;
 varying vec3 world;
+varying float height;
 void main(){
-    point=position;
-    world=(modelMatrix*vec4(point,1.)).xyz;
-    axis=normal;
+    height=position.y;
+    world=(modelMatrix*vec4(position,1.)).xyz;
+    axis=mat3(modelMatrix)*normal;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`;
 const glassFragment = `
-varying vec3 point;
+uniform sampler2D panorama;
 varying vec3 axis;
 varying vec3 world;
+varying float height;
+${bayProjection}
 void main(){
     vec3 eye=normalize(cameraPosition-world);
-    float incidence=1.-abs(dot(eye,normalize(axis)));
-    float across=abs(axis.x)>.72?point.z:point.x;
-    vec3 ref=reflect(-eye,normalize(axis));
-    float stripe=fract(across*.357+dot(ref.xz,vec2(.075,.16))-point.y*.179);
-    float glint=1.-smoothstep(.029,.041,abs(stripe-.29));
-    glint+=.68*(1.-smoothstep(.003,.012,abs(stripe-.36)));
-    float sky=smoothstep(.55,3.32,point.y);
-    vec3 tint=mix(vec3(.19,.135,.11),vec3(.115,.355,.53),sky);
-    float gleam=1.-smoothstep(.06,.52,abs(ref.y-.06));
-    vec3 reflection=mix(tint,vec3(.79,.88,1.),.47*glint+.17*gleam);
-    gl_FragColor=vec4(reflection,.13+.11*sky+.31*incidence+.12*glint);
+    vec3 n=normalize(axis);
+    vec3 ray=reflect(-eye,n);
+    float grazing=1.-clamp(dot(eye,n),0.,1.);
+    float fresnel=grazing*grazing*grazing;
+    // The deep eaves shade the lower lights. Keep the horizon visible from
+    // inside and pick up more reflected sky at the transoms and skylights.
+    float upper=smoothstep(3.42,3.82,height);
+    float horizon=smoothstep(-.19,.11,ray.y);
+    vec3 reflected=texture2D(panorama,bayUV(ray),1.5).rgb;
+    vec3 timber=vec3(.185,.109,.063);
+    vec3 wash=mix(timber,vec3(.129,.32,.42),smoothstep(.35,2.1,height));
+    vec3 tint=mix(wash,reflected,horizon*(.48+.31*upper));
+    float strength=.085+.066*upper+.31*fresnel+.044*horizon;
+    gl_FragColor=vec4(tint,strength);
     #include <colorspace_fragment>
 }`;
 
+function Glazing() {
+    const uniforms = useBayPanorama();
+    return (
+        <shaderMaterial
+            transparent
+            depthWrite={false}
+            uniforms={uniforms}
+            vertexShader={glassVertex}
+            fragmentShader={glassFragment}
+        />
+    );
+}
+
 function Finish({ kind, base }: { kind: string; base: boolean }) {
-    if (kind === 'Glass')
-        return (
-            <shaderMaterial
-                transparent
-                depthWrite={false}
-                vertexShader={glassVertex}
-                fragmentShader={glassFragment}
-            />
-        );
+    if (kind === 'Glass') return <Glazing />;
     if (kind === 'Glow') return <meshBasicMaterial vertexColors color={[1.66, 1.25, 0.72]} />;
     if (kind === 'Wood')
         return <meshLambertMaterial vertexColors onBeforeCompile={base ? floorShader : timberShader} />;
@@ -51,9 +66,34 @@ function Finish({ kind, base }: { kind: string; base: boolean }) {
     if (kind === 'Roof') return <meshPhongMaterial vertexColors specular="#587487" shininess={18} />;
     return <meshLambertMaterial vertexColors />;
 }
-export function Cabin({ scene }: { scene: Group }) {
+export function Cabin({ scene, session }: { scene: Group; session: DriveSession }) {
+    const shell = useRef<Group>(null);
+    const doors = useMemo(() => ({ entry: new DoorMotion('entry'), terrace: new DoorMotion('terrace') }), []);
+    // Driver steps Ray at priority -1. Only transform the displayed meshes,
+    // leaving the cached GLB and its local vertex data in the closed pose.
+    useFrame((_, dt) => {
+        if (!shell.current || session.paused) return;
+        const u = session.ray.x - studio.x;
+        const v = session.ray.z - studio.z;
+        const entry = doors.entry.step(u, v, Math.min(dt, 0.1));
+        const terrace = doors.terrace.step(u, v, Math.min(dt, 0.1));
+        for (const part of shell.current.children) {
+            const { leaf, pivot, slide, swing } = part.userData;
+            if (!leaf) continue;
+            if (slide) {
+                part.position.x = slide * entry;
+            } else {
+                // Rotate about the hinge in cabin space: p + R * (vertex - p).
+                part.rotation.y = swing * terrace;
+                part.position.fromArray(pivot).negate().applyQuaternion(part.quaternion);
+                part.position.x += pivot[0];
+                part.position.y += pivot[1];
+                part.position.z += pivot[2];
+            }
+        }
+    });
     return (
-        <group position={[studio.x, studio.floor, studio.z]}>
+        <group ref={shell} position={[studio.x, studio.floor, studio.z]}>
             {scene.children.map((node) => {
                 const mesh = node as Mesh;
                 if (!mesh.isMesh) return null;
@@ -68,7 +108,7 @@ export function Cabin({ scene }: { scene: Group }) {
                         receiveShadow={!glass}
                         castShadow={!glass && kind !== 'Glow'}
                         renderOrder={glass ? 2 : 0}
-                        userData={{ bayHit: base ? 'platform' : 'studio' }}
+                        userData={{ ...mesh.userData, bayHit: base ? 'platform' : 'studio' }}
                     >
                         <Finish kind={kind} base={base} />
                     </mesh>

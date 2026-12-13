@@ -20,10 +20,10 @@ parser.add_argument("--save", action="store_true", help="Write the editable cabi
 parser.add_argument("--export", action="store_true", help="Write the merged Y-up bay-cabin.glb")
 parser.add_argument("--render", action="store_true", help="Render the review cameras")
 parser.add_argument("--draft", action="store_true", help="Half-size, low-sample review")
-parser.add_argument("--views", nargs="+", choices=("porch", "hall", "plan", "window", "coast", "passage", "front", "entry", "deck", "seated", "standing", "approach", "broadside", "veranda"))
+parser.add_argument("--views", nargs="+", choices=("porch", "hall", "plan", "window", "coast", "passage", "front", "entry", "deck", "seated", "standing", "approach", "broadside", "veranda", "inside_model", "entrance", "sea_door"))
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 root = Path(__file__).resolve().parents[2]
-reviews = root / "docs/dawn-bay/reviews/cabin-t1/coastal"
+reviews = root / "docs/dawn-bay/reviews/cabin-t1/openings"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
@@ -286,86 +286,26 @@ fy, by = -FRONT+.1, -BACK-.1
 wx, ex = WEST+.1, EAST-.1
 door_y, clear = -SIDE_DOOR[1], SIDE_DOOR[2]/2
 jambs = (door_y-clear-.1, door_y+clear+.1)
-for x,h,rows in ((wx,5.60,(fy,*jambs,by)),(DIVIDE,5.60,(fy,jambs[0],by)),
+for x,h,rows in ((wx,5.60,(fy,by)),(DIVIDE,5.60,(fy,jambs[0],by)),
                  (ex,3.48,(fy,jambs[0],by))):
     for y in rows:
         box(walls,"木柱",oak,(x,y,(h+F)/2),(.20,.20,h-F))
     top = RIDGE-abs(x-CENTER)*pitch-.048 if x != ex else h+.01
     box(truss,"纵向过梁",oak,(x,door_y,(top+h-.26)/2),(.2,FRONT-BACK,top-h+.26))
-for s in SIDES:
-    box(walls,"前门柱",frame,(CENTER+s*(DOOR+.1),fy,2.44),(.20,.20,4.22))
 box(truss,"正墙承梁",oak,(CENTER,fy,(4.54+SILL)/2),(2*HALL,.24,SILL-4.54))
 
 
-def window(name, axis, line, a, b, top, panes=1, bottom=F):
-    def part(label,mat,u,z,w,h,d):
-        p,size = ((u,line,z),(w,d,h)) if axis == "X" else ((line,u,z),(d,w,h))
-        # Hide high windows with the roof so the plan shows open thresholds.
-        box(truss if bottom > F else glass,label,mat,p,size,0 if mat == pane else .008)
-    part(name,pane,(a+b)/2,(bottom+top)/2,b-a,top-bottom,.018)
-    part("固定窗底",frame,(a+b)/2,bottom+.042,b-a,.084,.103)
-    part("窗顶压框",frame,(a+b)/2,top-.027,b-a,.054,.11)
-    for u in (a+.028,b-.028):
-        part("靠柱边框",frame,u,(bottom+top)/2,.056,top-bottom,.115)
-    if bottom == F:
-        part("落地窗木槛",trim,(a+b)/2,bottom+.035,b-a,.07,.175)
-        part("窗槛压边",honey,(a+b)/2,bottom+.084,b-a,.024,.144)
-    for j in range(1,panes):
-        part("窗梃",frame,a+(b-a)*j/panes,(bottom+top)/2,.06,top-bottom,.085)
-
-
-# The main timber surrounds occupy the same 20 cm wall strip as the glazing.
-# Door jambs and corner posts keep the T0 positions and passage clearances.
-front_bays = [(wx+.1,CENTER-portal_half-.23), (CENTER-portal_half+.23,CENTER-DOOR-.2),
-              (CENTER+DOOR+.2,CENTER+portal_half-.23),(CENTER+portal_half+.23,DIVIDE-.1)]
-for a,b in front_bays:
-    window("前门侧窗","X",fy,a,b,3.50,2)
-window("工位转角后窗","X",by,wx+.1,.56,4.56,2)
+# Keep the door leaves editable for inspection, with the current opening widths.
+openings = run_path(str(Path(__file__).with_name("cabin_openings.py")), init_globals=globals())
+doors = openings["side_doors"]
+front_doors = openings["front_doors"]
 box(walls,"后窗边柱",oak,(.635,by,2.445),(.15,.20,4.23))
 box(walls,"主厅后墙",cream,(6.105,by,2.445),(10.79,.18,4.23))
 for y in (fy,by):
-    window("书房转角落地窗","X",y,DIVIDE+.1,ex-.1,3.23,4)
     box(truss,"书房过梁",oak,((DIVIDE+ex)/2,y,3.35),(ex-DIVIDE,.20,.24))
     profile(truss,"书房坡顶收口",soffit,(0,y,0),[(DIVIDE,3.47),(ex+.05,3.47),(DIVIDE,4.455)],.145)
-for a,b in ((fy+.1,jambs[0]-.1),(jambs[0]+.1,by-.1)):
-    window("书房侧窗","Y",ex,a,b,3.23,4 if b-a < 7 else 5)
-window("临海前窗","Y",wx,fy+.1,jambs[0]-.1,3.74,3)
-window("工位海景窗","Y",wx,jambs[1]+.1,by-.1,3.74)
-
-# Glazed bands keep the raised roof visibly connected to the open door bays.
-for a,b in front_bays+[(CENTER-DOOR,CENTER+DOOR)]:
-    window("前厅高窗","X",fy,a,b,4.54,2 if b-a < 3 else 1,3.50)
-box(truss,"前门横梁",frame,(CENTER,fy,3.53),(2*HALL-.12,.18,.126))
-for a,b in ((fy+.1,jambs[0]-.1),(jambs[0]+.1,jambs[1]-.1),(jambs[1]+.1,by-.1)):
-    window("海侧高窗","Y",wx,a,b,5.34,3 if b-a > 4 else 2,3.74)
-box(truss,"海侧通梁",oak,(wx,door_y,3.78),(.205,FRONT-BACK,.154))
 box(truss,"书房高侧墙",soffit,(DIVIDE,door_y,5.012),(.17,FRONT-BACK,1.088))
 box(truss,"书房屋面支承",oak,(DIVIDE,door_y,4.372),(.22,FRONT-BACK+.04,.22))
-
-# Two open leaves. The clear 2.40 m bay contains neither a fixed pane nor a rail.
-doors = collection("临海侧门 · 双扇向外开",5,glass)
-box(truss,"侧门过梁",oak,(wx,door_y,3.148),(.20,2.40,.165))
-box(truss,"侧门上亮",pane,(wx,door_y,3.485),(.018,2.4,.51),0)
-for s in SIDES:
-    hinge = link(doors,"玻璃门铰轴",None,(WEST-.01,door_y-s*(clear+.04),F))
-    hinge.empty_display_size = .09
-    hinge.rotation_euler.z = s*pi/2
-    width,height = clear+.038,2.692
-    # Local +Y is the closed position of the front leaf. Each hinge uses local Z.
-    for name,mat,along,z,w,h,d in [
-        ("门扇玻璃",pane,width/2,height/2,width-.12,height-.133,.025),
-        ("铰边",frame,.03,height/2,.06,height,.08),
-        ("合边",frame,width-.03,height/2,.06,height,.08),
-        ("上框",frame,width/2,height-.035,width,.07,.08),
-        ("下框",frame,width/2,.035,width,.07,.08)]:
-        leaf = box(doors,name,mat,(0,s*along,z+.022),(d,w,h),.005)
-        leaf.parent = hinge
-    for z in (.23,1.35,2.47):
-        box(doors,"铜合页",brass,(-.012,s*.028,z),(.096,.077,.129),.008).parent = hinge
-    for z in (.92,1.30):
-        box(doors,"执手座",iron,(-.081,s*(width-.05),z),(.09,.048,.056)).parent = hinge
-    box(doors,"门扇执手",brass,(-.13,s*(width-.05),1.11),(.044,.044,.52)).parent = hinge
-
 
 # A segmental fanlight cut through the cedar wall, with concentric amber panes.
 radius = 3.02
@@ -660,6 +600,9 @@ views = {
     "standing": camera("K  座位 A 站姿",*review["sea_camera"]("standing")),
     "broadside": camera("M  海侧屋脊与檐下四跨",(-37,1.55,5.93),(-5,1.55,4.91),41),
     "veranda": camera("N  侧门看向休息区",(-4.99,3.35,1.91),(-6.52,7.8,1.83),22),
+    "inside_model": camera("O  主厅看两个门洞",(10.08,.69,2.59),(-3.5,-1.58,2.18),22),
+    "entrance": camera("P  正门 · 双扇与侧窗",(4.64,1.10,2.12),(3.5,-5.48,2.2),23),
+    "sea_door": camera("Q  落地窗与海侧门",(1.99,1.55,2.1),(-3.57,2.63,2.2),20),
     "approach": camera("L  左前方看门廊",(-8.92,-28.9,2.47),(3.24,-4.58,4.79),28),
 }
 scene.camera = views["porch"]
@@ -709,10 +652,14 @@ assert bounds(steps) == (-.4,18.8,-9.1,-7.9,0,.33)
 assert bounds(walls.objects)[:4] == (-3.6,18.8,-5.5,10.5)
 assert abs(F-ground_z(SEA)-1.29) < .0001
 assert abs(bounds([tie])[4]-F-4.225) < .0001
-for o in doors.objects:
-    if o.type == 'MESH':
-        _,_,left,right,_,_ = bounds([o])
-        assert left >= door_y+clear or right <= door_y-clear, (o.name,left,right)
+# Verify the traversable pose. Both the saved scene and GLB start closed.
+openings["pose_doors"](1)
+for leaves,axis,centre,half in ((doors,2,door_y,clear),(front_doors,0,CENTER,DOOR)):
+    assert sum(o.type == "EMPTY" for o in leaves.objects) == 2
+    for o in leaves.objects:
+        if o.type == 'MESH':
+            left,right = bounds([o])[axis:axis+2]
+            assert left >= centre+half or right <= centre-half, (o.name,left,right)
 for foot in feet:
     a,b,_,_,bottom,top = bounds([foot])
     assert bottom < ground_z(a) < ground_z(b) < top
@@ -777,6 +724,10 @@ def verify_views():
 
 verify_routes()
 verify_views()
+# The site study imports this script to test its last path through the open
+# entrance. Retain that traversable pose for the caller only.
+if __name__ == "__main__" or args.save or args.export or args.render:
+    openings["pose_doors"](0)
 print("Cabin T1",len(scene.objects),"objects. Envelope, deck, stairs, routes and sightlines OK.", flush=True)
 if args.export:
     run_path(str(Path(__file__).with_name("cabin_export.py")), init_globals=globals())

@@ -1,6 +1,35 @@
 # 曦光海湾 · 私人工作室
 
-## T1 临海立面与露台 · 待验收
+## T1 门窗和靠近开门 · 待验收
+
+2026-12-13　[正门行走预览](./reviews/cabin-t1/openings/main-walk.webp) · [露台门行走预览](./reviews/cabin-t1/openings/terrace-walk.webp) · [Blender 工程](../../assets/blender/cabin.blend) · [网页模型](../../public/models/bay-cabin.glb)
+
+![主厅看向关闭的正门、临海落地窗与露台门](./reviews/cabin-t1/openings/hall-closed.png)
+
+两处门默认关闭。只有 Ray 靠近才打开对应的门，从屋里和屋外走近都有效。停在门槛上时门保持打开。移动镜头或选中远处的目的地不会提前开门。两段 WebP 由网页内实际行走帧组成，使用固定取景，首尾稍作停留以方便对照。
+
+| 位置 | 构造与通行 | 触发及行程 |
+| --- | --- | --- |
+| 正门 | 柚木双扇、黄铜长执手、浮板和日出嵌饰。上方暗槽藏入木梁，地面无滑杆。净宽 3.60 米 | Ray 距门扇约 3.2 米时开始平移，约 0.53 秒内向左右各收开 1.822 米 |
+| 海侧露台门 | 深青铜窄框、通透玻璃、短执手。净宽 2.40 米 | Ray 距门扇扫过的区域约 2.7 米时开始开启，约 0.44 秒内向露台外转 90° |
+
+两处入口梁底距成品地面 3.14 米。落地窗减少了竖向分格，侧门上方原有的两层亮窗合为一层。网页玻璃与海湾天空共用同一张全景贴图，反光随视角变化，不做实时室内镜面反射。
+
+| 实景 | 调整前 | 关闭 | 靠近后 |
+| --- | --- | --- | --- |
+| 正门 | [原入口](./reviews/cabin-t1/openings/front-in-before.png) | [室内看正门](./reviews/cabin-t1/openings/front-in.png) · [从前廊看](./reviews/cabin-t1/openings/front-out.png) · [拉手与门芯](./reviews/cabin-t1/openings/front-detail.png) | [Ray 走近正门](./reviews/cabin-t1/openings/entry-open.png) |
+| 露台门 | [原侧门](./reviews/cabin-t1/openings/terrace-in-before.png) | [室内看露台](./reviews/cabin-t1/openings/terrace-in.png) | [从主厅出去](./reviews/cabin-t1/openings/side-open.png) · [从露台进屋](./reviews/cabin-t1/openings/coast-out.png) · [檐下通道](./reviews/cabin-t1/openings/passage.png) |
+| 同机位看两处开口 | [调整前](./reviews/cabin-t1/openings/inside-before.png) | [调整后](./reviews/cabin-t1/openings/inside.png) | [独立模型](./reviews/cabin-t1/openings/inside_model.png) |
+
+### 门控与验收
+
+[门控逻辑](../../src/experience/world/doorMotion.ts) 分别测量两处入口到 Ray 的距离。离开触发区后多留 0.45 米缓冲，在区外停留 0.65 秒后开始合门，约 0.83 秒关完。途中折返会重新打开。近距离优先保证通过，低帧率下也要在 Ray 的行走范围接触门扇之前让出通道。
+
+[网页场景](../../src/experience/world/Cabin.tsx) 在角色移动后逐帧更新四个门扇。打开独立 GLB 时门处于关闭状态，自动开合由网页驱动。Blender 中的四个父对象保留各自的转轴或平移参数。工程默认显示关闭状态，场地脚本导入模型时使用全开状态核对通道。
+
+在仓库根目录运行 `npm test -- --watchAll=false --runInBand src/experience/world/doorMotion.test.js src/experience/player/motion.test.js`。测试覆盖默认关闭、两扇门独立响应、门口停留、关门中折返、不同帧率下快速接近及两处入口往返。网页实景、Blender 与 GLB 另行核对，家具与软装保持上一版。
+
+## T1 临海立面与露台 · 前一轮留档
 
 2026-12-13　[独立 Blender 工程](../../assets/blender/cabin.blend) · [网页建筑 GLB](../../public/models/bay-cabin.glb) · [网页海侧](./reviews/cabin-t1/coastal/west-web.png) · [步道正面](./reviews/cabin-t1/coastal/entry-web.png) · [檐下休息区](./reviews/cabin-t1/coastal/lounge-web.png)
 
@@ -37,13 +66,13 @@ Blender 成片可分别查看[步道正面](./reviews/cabin-t1/coastal/front.png
 
 历史对照保留[初版](./reviews/cabin-t1/front.png)、[第一轮返修](./reviews/cabin-t1/facade/front.png)、[门楣近景](./reviews/cabin-t1/facade/entry.png)、[第一轮坐姿视野](./reviews/cabin-t1/facade/seated.png)及[最初坐姿视野](./reviews/cabin-t1/facade/seated-before.png)。
 
-### 网页联调
+## 网页联调
 
 [bay-cabin.glb](../../public/models/bay-cabin.glb) 使用米和 Y 向上坐标，(x, y, z) = (u, 相对场地地坪的高度, v)。所有网格变换均已烘焙。网页只需将根节点平移至 (11.9, 2.78, -21.7)，无需缩放或旋转。楼面局部 y = 0.33。
 
-- 节点按 `CabinBase*`（平台、基础、台阶、栏杆和檐柱）、`CabinLower*`（墙、门、低窗）、`CabinUpper*`（屋顶、梁、山墙、高窗和天窗）分组。可单独处理上部遮挡。
+- 固定节点按 `CabinBase*`（平台、基础、台阶、栏杆和檐柱）、`CabinLower*`（墙、门套和低窗）、`CabinUpper*`（屋顶、梁、山墙、高窗和天窗）分组。正门和露台门分别用 `CabinEntry*` 和 `CabinTerrace*`，每个活动网格在 glTF 的 extras 中记录 `leaf`、`pivot`、`slide` 和 `swing`。平移量用米，转角用弧度。
 - 材质名为 `Wood`、`Stone`、`Metal`、`Roof`、`Glass`、`Glow`。颜色存于线性顶点色 `COLOR_0`。普通玻璃为 `CabinLowerGlass` 和 `CabinUpperGlass`，日出窗为 `CabinUpperGlow`，门灯为 `CabinLowerGlow`。替换材质时需保留顶点色。
-- 模型有 14 个静态网格，每个网格一个图元，共 47,998 个三角形，3,191,224 字节。浅色亚麻和植物归入使用漫反射的 Stone 材质组，上部遮阳布单独归入 CabinUpperStone。GLB 保留门灯发光面和展开的门扇，省略渲染倒角、家具占位、坡地、光源、相机、标注和邮箱。
+- 模型有 14 个固定网格、10 个随门扇运动的网格，每个网格一个图元，共 52,306 个三角形，3,451,764 字节。浅色亚麻和植物归入使用漫反射的 Stone 材质组，上部遮阳布单独归入 CabinUpperStone。GLB 保留门灯发光面，省略渲染倒角、家具占位、坡地、光源、相机、标注和邮箱。
 - 已通过 Three.js 加载测试。用射线穿过正门、海侧门，抽查楼面和三级踏面高度，并检查主屋脊是否等高、西坡天窗以外的屋面是否连续。场地脚本的 `--check` 核对了四处边界、两个门中心和前廊衔接。
 
 ## T0 扩建与通长屋檐 · 已确认的尺度
@@ -101,7 +130,8 @@ Blender 以米为单位，局部坐标为 (x, y, z) = (u, −v, 相对地坪高�
 - 在 Blender 4.2 中隐藏集合 04 可俯看平面，隐藏 05 可单独检查建筑，集合 08 为局部预览坡地。相机 A 至 I 依次为鸟瞰、主厅、平面、工位、海侧木架、侧门、步道正面、入口和檐下。J 和 K 位于座位 A 的坐姿、站姿视点，L 为前廊斜视，M 正对西立面，N 从侧门望向座椅。渲染平面时隐藏 04，显示 07。
 - 建模脚本核对外墙及板边、台阶、柱脚与坡面的关系、侧门净宽。沿前门、工位、书房、侧门、露台回前廊和会客区六段路线，以最多 5 厘米的间距按 Ray 的 0.63 米避让半径检查占位体。在工位与座椅之间检查直视路径，并从当前两把椅子及上一版的两个座位中心分别检查坐姿及站姿的水平、向上视线。
 - 网页移动测试核对新位置避让、旧位置通行和窗边通道。场地脚本从地形规划读取茶桌与座椅坐标，并对照 Blender 工程。
-- [建模入口](../../assets/blender/cabin.py) 调用[外壳细化](../../assets/blender/cabin_detail.py)、[前廊和字标](../../assets/blender/cabin_front.py)、[临海露台与遮阳](../../assets/blender/cabin_veranda.py)、[同机位视野对照](../../assets/blender/cabin_review.py)和[静态网格导出](../../assets/blender/cabin_export.py)。在仓库根目录用独立后台进程运行下方命令。默认只在内存中生成并检查模型。追加 `--save` 会覆盖工程，`--export` 会从脚本生成的模型覆盖 GLB，`--render --views front broadside porch veranda seated` 会更新 coastal 目录的五张独立模型预览。第一轮返修前的两张对照来自 `4f1ff9b` 版 `cabin.blend`，用 `cabin_review.py -- --baseline` 单独渲染。手工编辑后请先保留副本。
+- 相机 O、P、Q 分别用于[主厅](./reviews/cabin-t1/openings/inside_model.png)、[正门](./reviews/cabin-t1/openings/entrance.png)、[露台门](./reviews/cabin-t1/openings/sea_door.png)的独立模型预览。
+- [建模入口](../../assets/blender/cabin.py) 调用[门窗与活动门扇](../../assets/blender/cabin_openings.py)、[外壳细化](../../assets/blender/cabin_detail.py)、[前廊和字标](../../assets/blender/cabin_front.py)、[临海露台与遮阳](../../assets/blender/cabin_veranda.py)、[同机位视野对照](../../assets/blender/cabin_review.py)和[分组网格导出](../../assets/blender/cabin_export.py)。在仓库根目录用独立后台进程运行下方命令。默认只在内存中生成并检查模型。追加 `--save` 会覆盖工程，`--export` 会从脚本生成的模型覆盖 GLB，`--render --views inside_model entrance sea_door` 会更新 openings 目录的三张独立模型预览。手工编辑后请先保留副本。
 
 ```sh
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin.py --

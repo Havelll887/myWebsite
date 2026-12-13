@@ -63,13 +63,6 @@ for s in SIDES:
     for d in (2.445,):
         box(hood,"连梁铁箍",iron,(x+s*d,portal_y+.092,4.99),(.18,.352,.423))
         stud(hood,(x+s*d,portal_y-.098,4.99),.036)
-    # Slim doubled frames flanking the unobstructed entrance.
-    edge = CENTER+s*(DOOR+.095)
-    box(columns,"正门内包边",frame,(edge,fy,1.937),(.188,.232,3.212))
-    box(columns,"正门外包边",frame,(edge+s*.204,fy,1.937),(.062,.139,3.212))
-    for z in (1.39,1.8):
-        box(columns,"把手支座",brass,(edge,fy-.159,z),(.045,.129,.043))
-    box(columns,"门边拉手",brass,(edge,fy-.212,1.595),(.04,.048,.562))
     # Hanging lanterns are carried by the fascia, clear of the open door.
     lx,ly = x-s*.82,portal_y-.21
     box(columns,"灯钩座",iron,(lx,ly+.127,4.532),(.127,.356,.075))

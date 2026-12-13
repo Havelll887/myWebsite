@@ -34,7 +34,7 @@ export default function Experience({ work, ...props }: DriveProps & { work: stri
                     shadow-camera-far={110}
                 />
                 <Sky />
-                <Coast work={work} />
+                <Coast work={work} session={props.session} />
                 <BayFixtures />
                 <Waypoint ray={props.session.ray} />
                 <Grove />

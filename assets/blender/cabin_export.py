@@ -1,4 +1,4 @@
-"""Static GLB writer for cabin.py --export. No changes to the editable meshes.
+"""GLB writer for cabin.py --export. No changes to the editable meshes.
 
 Keep one indexed primitive per visibility group and material. Linear vertex
 colours preserve wood shades across the merged objects. The source solids
@@ -52,11 +52,19 @@ def append_faces(obj, mesh, layer):
 
 
 vertices, indices = defaultdict(list), defaultdict(list)
+# Keep the closed world-space geometry for the material shaders. Each moving
+# part carries the same travel and pivot as its editable Blender parent.
+leaves = {}
+for joint,pivot,turn in openings["moving"]:
+    key = joint["leaf"]
+    leaves[key] = dict(leaf=key, slide=joint["slide"], swing=joint["swing"],
+                       pivot=[pivot[0],pivot[2],-pivot[1]])
 deps = bpy.context.evaluated_depsgraph_get()
 for group, layer in [(base,"Base"), (walls,"Lower"), (glass,"Lower"), (lid,"Upper")]:
     for obj in sorted(group.all_objects, key=lambda o:o.name):
         if obj.type == "MESH":
-            append_faces(obj, obj.data, layer)
+            owner = obj.parent.get("leaf") if obj.parent else None
+            append_faces(obj, obj.data, owner or layer)
         elif obj.type == "FONT":
             evaluated = obj.evaluated_get(deps)
             try:
@@ -117,7 +125,10 @@ for key, verts in sorted(vertices.items()):
     primitive = dict(attributes=attributes, material=material_id(kind),
                      indices=accessor(view(data,34963),len(idx),"SCALAR",5123 if short else 5125))
     doc["scenes"][0]["nodes"].append(len(doc["nodes"]))
-    doc["nodes"].append(dict(name=name, mesh=len(doc["meshes"])))
+    node = dict(name=name, mesh=len(doc["meshes"]))
+    if layer in leaves:
+        node["extras"] = leaves[layer]
+    doc["nodes"].append(node)
     doc["meshes"].append(dict(name=name, primitives=[primitive]))
 
 doc["buffers"] = [dict(byteLength=len(blob))]

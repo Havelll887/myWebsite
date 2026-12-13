@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Studio } from './Studio';
 import { boards, furnish, lanterns, plants } from './furnish';
 import { Cabin } from './Cabin';
+import type { DriveSession } from '../player/Driver';
 import { cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
@@ -55,7 +56,7 @@ const ceramicAndLeaves: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
         );
 };
 
-export function Coast({ work }: { work: string }) {
+export function Coast({ work, session }: { work: string; session: DriveSession }) {
     const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-studio.glb', (loader) =>
         loader.setMeshoptDecoder(MeshoptDecoder)
     );
@@ -84,7 +85,7 @@ export function Coast({ work }: { work: string }) {
             <mesh geometry={ground} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
-            <Cabin scene={shell} />
+            <Cabin scene={shell} session={session} />
             <mesh geometry={floor} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={floorShader} />
             </mesh>
