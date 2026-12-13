@@ -1,4 +1,4 @@
-import { displays, exhibits, layout as plan } from './studioPlan';
+import { displays, exhibits, lounge, layout as plan } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
 export type XZ = [number, number];
@@ -359,9 +359,9 @@ export const furniture = [
     obstacle(16.08, -9.62, 1.29, 0.62),
     obstacle(15.81, -7.19, 0.63, 0.93),
     obstacle(18.11, 1.43, 0.38, 1.5),
-    obstacle(-5.92, -6.95, 0.53, 0.53),
-    obstacle(-5.96, -8.8, 0.53, 0.53),
-    obstacle(-6.96, -7.91, 0.45, 0.45),
+    obstacle(...lounge.first, 0.53, 0.53),
+    obstacle(...lounge.second, 0.53, 0.53),
+    obstacle(...lounge.table, 0.45, 0.45),
     obstacle(-2.84, -0.19, 0.36, 0.36),
     obstacle(11, 4.52, 0.34, 0.34),
     obstacle(-2.71, 6.26, 0.33, 0.34),

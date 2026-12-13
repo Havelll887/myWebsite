@@ -1,4 +1,4 @@
-"""T0 planning render. Start in an empty background Blender, without --save.
+"""T1 planning render. Start in an empty background Blender, without --save.
 Reuses cabin.py and the same site coordinates as the illustrated scale plan.
 The slopes outside the cabin and the proxy landscape are for scale review only.
 """
@@ -29,7 +29,7 @@ material, solid, box, span, link, rgb, camera = (
 for o in model['stage'].objects:
     if o.type == 'MESH':
         o.hide_render = True
-group = model['collection']("09  T0 • Site", 4)
+group = model['collection']("09  T1 • Site", 4)
 rng = Random(412)
 ox, oz = site['origin']
 base = site['foundation']
@@ -42,6 +42,9 @@ for name,key in [('MAIN_DOOR','entry'),('SIDE_DOOR','sideDoor')]:
     assert np.allclose([ox+u,oz+v],site[key]), key
 close = np.allclose
 assert close(model['desk_y'],site['deskY'])
+assert close(-model['tea'][1], site['teaZ'])
+assert close(-model['chair_a'][1], site['teaZ']+.96)
+assert close(-model['chair_b'][1], site['teaZ']-.89)
 assert close(model['DIVIDE']+ox,site['divider'])
 # Join the right-hand path to the main door via the porch, including the
 # section east of the midpoint route already checked inside cabin.py.
@@ -81,7 +84,7 @@ def terrain(x,z):
     beach = np.interp(z,shore[0],shore[2])
     # Cross-section specified by the cabin study. Hold the front landing flat.
     yard = np.clip(1.82+(x-3.5)*.20,1.82,2.78)
-    high = smooth((-z-36.1)/5.5)*1.32 + smooth((x-36)/9)*1.9
+    high = smooth((site["garden"][1]-z)/4.5)*1.32 + smooth((x-36)/9)*1.9
     inland = yard + high - smooth((z+12.6)/12)*(.65+.41*np.cos(x*.22))
     sand = np.clip(d*.165,0,.70)
     h = sand + (inland-sand)*smooth((d-3.5)/(np.maximum(9.6,beach+3.25)-3.5))
@@ -183,7 +186,7 @@ for x,z in site['rocks']:
         mass(x+.38*cos(2*j),z+.33*sin(2*j),y+.13,.64 if j==0 else .4,rng.choice(stone),(1.15,.84,.83))
 for i in range(113):
     x = 4.05+26.1*i/112
-    z = -36.23+.19*cos(1.9*x)+2.15*(abs(i-56)/56)**19
+    z = site["garden"][1]+.77+.19*cos(1.9*x)+2.85*(abs(i-56)/56)**19
     y = float(terrain(x,z)[0])
     mass(x,z,y+.18,.43+rng.random()*.27,rng.choice(leaf))
     hue = rng.choice(petal)
@@ -227,12 +230,12 @@ for s in (-1,1):
     box(group,'Roof',model['slate'],pos(wx,wz+s*1.83,8.12),(10.25,4.18,.24),rot=(s*.46,0,0))
 
 # Single-use render. No changes to the saved .blend or application settings.
-scene.camera = camera("Site • SW",(-17,-44,62),(-1.2,-.75,.8),-63)
+scene.camera = camera("Site • SW",(-15,-44,71),(-1.2,2.5,.8),-73)
 scene.render.resolution_x,scene.render.resolution_y = 1728,1296
 scene.render.resolution_percentage = 50 if '--draft' in args else 100
 scene.cycles.samples = 5 if '--draft' in args else 12
 scene.cycles.max_bounces = 4
-scene.render.filepath = os.environ.get('BAY_STUDY_OUT',str(docs/'aerial.png'))
+scene.render.filepath = os.environ.get('BAY_STUDY_OUT',str(docs/'garden.png'))
 prefs = bpy.context.preferences.addons['cycles'].preferences
 for api in ("OPTIX","CUDA","HIP","METAL"):
     try:
@@ -247,7 +250,7 @@ for api in ("OPTIX","CUDA","HIP","METAL"):
         break
 bpy.ops.render.render(write_still=True)
 model['lid'].hide_render = True
-scene.camera = camera("Site • open roof",(-6.2,-28,58),(4.15,1.65,.1),-41)
+scene.camera = camera("Site • open roof",(-4,-28,68),(4.15,5.1,.1),-55)
 target = Path(scene.render.filepath)
 scene.render.filepath = str(target.with_name(target.stem+'-open.png'))
 bpy.ops.render.render(write_still=True)

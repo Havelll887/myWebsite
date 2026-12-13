@@ -68,7 +68,7 @@
     function ocean() {
         const shorePath = (d, jitter = 0) => {
             const p = [];
-            for (let i = -540; i <= 160; i++) {
+            for (let i = -640; i <= 160; i++) {
                 const z = i / 10;
                 p.push([
                     coast(z) +
@@ -79,11 +79,11 @@
             }
             return p;
         };
-        box(-35, -54, 83, 70, '#125c78');
+        box(-35, -64, 83, 80, '#125c78');
         for (let i = 21; i >= 0; i--) {
             const d = -13.79 + 0.65 * i;
             draw(
-                [[-35, -54], ...shorePath(d, 0.13), [-35, 16]],
+                [[-35, -64], ...shorePath(d, 0.13), [-35, 16]],
                 'hsla(' + (201 - i * 1.12) + ',68%,' + (24 + i * 1.84) + '%,.63)'
             );
         }
@@ -101,7 +101,7 @@
         }
         for (let i = 0; i < 3600; i++) {
             const x = -32 + 38 * rnd(),
-                z = -51 + 64 * rnd();
+                z = -61 + 74 * rnd();
             if (x > coast(z)) continue;
             const length = 0.04 + 0.27 * rnd() ** 2;
             dot(
@@ -128,34 +128,34 @@
             [0.68, '#f2d397'],
             [0.91, '#f7dfaa'],
         ])
-            draw([...shorePath(d, 0.076), [48, 16], [48, -54]], col);
+            draw([...shorePath(d, 0.076), [48, 16], [48, -64]], col);
         const margin = (z) => coast(z) + version.sand(z);
         for (let i = 0; i < 5100; i++) {
-            const z = -51 + 64 * rnd(),
+            const z = -61 + 74 * rnd(),
                 x = coast(z) + 0.48 + rnd() * (version.sand(z) - 0.48);
             dot(x, z, 0.012 + rnd() * 0.033, rnd() > 0.5 ? '#a4733e45' : '#fffce697', 0.016);
         }
         for (const d of [-0.64, -0.43, -0.16, 0, 0.32, 0.76])
             draw(
-                [...shorePath((z) => version.sand(z) + d, 0.19), [48, 16], [48, -54]],
+                [...shorePath((z) => version.sand(z) + d, 0.19), [48, 16], [48, -64]],
                 d < -0.4 ? '#e2d58c' : d < 0 ? '#c9cb79' : d === 0 ? '#a9bf6e' : '#a7c47c'
             );
         // Broken patches of coastal heath.
         for (let i = 0; i < 3500; i++) {
             const x = rnd() * 58 - 12,
-                z = -51 + 64 * rnd();
+                z = -61 + 74 * rnd();
             if (x < margin(z) + 0.57) continue;
             const k = cos(1.37 * x + sin(z * 0.57)) + sin(1.56 * z) + 0.8 * sin(0.65 * x + 0.73 * z);
             bloom(x, z, 0.14 + rnd() * 0.81, k > 0 ? '#749d6319' : '#edf28d22', 8);
         }
         for (let i = 0; i < 24000; i++) {
             const x = rnd() * 58 - 12,
-                z = -51 + 64 * rnd();
+                z = -61 + 74 * rnd();
             if (x < margin(z) + 0.55) continue;
             dot(x, z, 0.008 + rnd() * 0.045, rnd() > 0.59 ? '#fcf6ac66' : '#25583e3b', 0.009 + rnd() * 0.018);
         }
         for (let i = 0; i < 365; i++) {
-            const z = -51 + rnd() * 64,
+            const z = -61 + rnd() * 74,
                 x = margin(z) + 0.08 + 1.13 * rnd();
             for (let j = 0; j < 6; j++)
                 bloom(
@@ -447,7 +447,7 @@
             for (const pz of [b + 0.1, version.sideDoor[1] + 1.3, f - 0.1])
                 box(version.divider - 0.13, pz - 0.12, 0.26, 0.24, dark);
             line([version.divider, b], [version.divider, f], '#8d513564', 0.042);
-            const { deskY } = version;
+            const { deskY, teaZ } = version;
             local(-2.85, -deskY - 0.16, 0.98, 2.95, wood, dark);
             local(-3.02, -deskY - 1, 0.111, 1.14, teal);
             local(-1.63, -deskY, 0.66, 0.72, teal, dark);
@@ -470,15 +470,15 @@
             local(15.81, -7.22, 0.49, 0.77, cream);
             local(18.11, 1.43, 0.7, 2.95, wood, dark);
             for (const [u, v, col] of [
-                [-5.92, 0.96 - deskY, '#e98432'],
-                [-5.96, -deskY - 0.89, '#f7efcb'],
+                [-5.92, 0.96 + teaZ, '#e98432'],
+                [-5.96, teaZ - 0.89, '#f7efcb'],
             ]) {
                 dot(x + u, z + v, 0.56, dark);
                 dot(x + u, z + v, 0.5, col);
                 dot(x + u, z + v, 0.36, cream);
             }
-            dot(x - 6.96, z - deskY, 0.47, dark);
-            dot(x - 6.96, z - deskY, 0.41, '#d3944c');
+            dot(x - 6.96, z + teaZ, 0.47, dark);
+            dot(x - 6.96, z + teaZ, 0.41, '#d3944c');
         } else {
             local(0, 1.03, 2.66, 3.74, '#ba603f', cream);
             local(-0.26, -2.15, 2.7, 1.04, wood, dark);
@@ -497,10 +497,10 @@
         const page = document.createElement('canvas');
         const ratio = window.innerWidth < 720 ? 32 : 44;
         page.width = 80 * ratio;
-        page.height = 70 * ratio;
+        page.height = 80 * ratio;
         c = page.getContext('2d');
         c.scale(ratio, ratio);
-        c.translate(32, 54);
+        c.translate(32, 64);
         c.lineJoin = c.lineCap = 'round';
         seed = 98;
         ocean();
@@ -590,7 +590,7 @@
                 dot(...from, 0.154, sea);
                 dot(...from, 0.071, white);
             }
-            const tight = scale < 13;
+            const tight = scale < 11.7;
             for (const [x, z, r, t] of [zone, version.garden])
                 dash(
                     [
@@ -606,7 +606,8 @@
                     0.135
                 );
             text('前院草坪', 15.63, -9.9, 15);
-            text('后院花园', 17, -34.42, 15);
+            text(tight ? '后院花园' : '后院花园  ·  392 ㎡', 17.1, -39.4, 15);
+            if(!tight) dim(body[2]+.66,version.garden[1],body[2]+.66,body[1],'14.4 m',true);
             text(tight ? '露台' : '海景露台', 5.9, -19.15, 14, rust);
             if (!tight) {
                 text('玻璃门', 9.83, -24.2, 12, sea);
@@ -704,19 +705,19 @@
         c.lineJoin = c.lineCap = 'round';
         scale = fit * zoom;
         cx = cap(cx, -32 + width / 2 / scale, 48 - width / 2 / scale);
-        cz = cap(cz, -54 + height / 2 / scale, 16 - height / 2 / scale);
+        cz = cap(cz, -64 + height / 2 / scale, 16 - height / 2 / scale);
         c.save();
         c.translate(width / 2, height / 2);
         c.scale(scale, scale);
         c.translate(-cx, -cz);
-        c.drawImage(frame, -32, -54, 80, 70);
+        c.drawImage(frame, -32, -64, 80, 80);
         if ($('annotate').checked) measures();
         c.restore();
         guide();
     }
     function fitAll() {
         cx = 9.2;
-        cz = -20.45;
+        cz = -24.1;
         zoom = 1;
         $('location').textContent = '';
         paint();
@@ -728,7 +729,7 @@
         height = rect.height;
         canvas.width = width * dpr;
         canvas.height = height * dpr;
-        fit = max(min(width / 60.6, height / 43), width / 80, height / 70);
+        fit = max(min(width / 60.6, height / 53), width / 80, height / 80);
         fitAll();
     }
     function adjust(mult, x = width / 2, y = height / 2) {
@@ -744,9 +745,9 @@
         const a = version === proposal;
         $('before').setAttribute('aria-pressed', !a);
         $('after').setAttribute('aria-pressed', a);
-        $('edition').textContent = a ? 'T0  /  规划提案' : '原场地  /  1ce8329';
+        $('edition').textContent = a ? 'T1  /  庭院调整' : '原场地  /  1ce8329';
         $('intro').textContent = a
-            ? '西侧露台望海，两条路绕到东侧。前院留出 5.5 米草坪，后院进深 4.8 米，花境沿外缘布置。'
+            ? '后院向北延伸 9.6 米，面积增至原来的 3 倍。中央留出草坪，花境沿外缘布置。前院仍留 5.5 米。'
             : '小屋夹在几株松树之间。门前的窄台阶接上坡道，草丛靠近水边，码头两侧的沙地较窄。';
         const { body, deck, steps } = version;
         const d = (v) => Number(v.toFixed(2));
@@ -763,7 +764,7 @@
             a
                 ? ['室内面积（含墙）', d((body[2] - body[0]) * (body[3] - body[1]))]
                 : ['台阶宽度', d(steps[2] - steps[0])],
-            ['码头段沙滩宽度', version.sand(dock.z)],
+            a ? ['后院花园', '27.2 × 14.4'] : ['码头段沙滩宽度', version.sand(dock.z)],
         ];
         $('dims').innerHTML = labels
             .map(

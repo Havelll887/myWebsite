@@ -1,4 +1,5 @@
 import { type Group, Raycaster, CylinderGeometry, ExtrudeGeometry, Shape, TorusGeometry } from 'three';
+import { lounge } from './studioPlan';
 import { Batch, XYZ } from './batch';
 import { studio, randomSource } from './land';
 
@@ -383,11 +384,12 @@ export function furnish(shell: Group) {
     b.cushion(oak, at(15.81, 0.863, -7.19), [1.22, 0.076, 1.84]);
     b.box('#335867', at(15.81, 0.958, -7.19), [0.49, 0.102, 0.77], [0, 0.1, 0]);
     b.box('#eece87', at(15.81, 0.958, -7.19), [0.48, 0.072, 0.781], [0, 0.1, 0]);
-    chair(b, -5.92, -6.95, '#df8632');
-    chair(b, -5.96, -8.8, '#fff1cd');
-    b.pole(wood, at(-6.96, 0.556, -7.91), 0.147, 0.418);
-    b.pole(oak, at(-6.96, 0.769, -7.91), 0.442, 0.087, 1, 40);
-    journals(b, -6.94, 0.813, -7.91);
+    chair(b, ...lounge.first, '#df8632');
+    chair(b, ...lounge.second, '#fff1cd');
+    const [tx, tz] = lounge.table;
+    b.pole(wood, at(tx, 0.556, tz), 0.147, 0.418);
+    b.pole(oak, at(tx, 0.769, tz), 0.442, 0.087, 1, 40);
+    journals(b, tx + 0.02, 0.813, tz);
     // Measure the actual joist or roof underside once, in the GLB's local coordinates.
     const up = new Raycaster();
     up.ray.direction.set(0, 1, 0);

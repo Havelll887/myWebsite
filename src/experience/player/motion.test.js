@@ -321,7 +321,7 @@ test('walk from the right-hand entry round the terrace and gardens without cross
         [28.85, -12.45],
         [15.9, -24.2],
         [5.84, -24.2],
-        [5.84, -16.02],
+        [7.4, -16.02],
         [15.9, -15.23],
         [35, -20],
         [35, -44.3],
@@ -339,7 +339,9 @@ test('walk from the right-hand entry round the terrace and gardens without cross
         [11.5, -13.21],
         [30.7, -20],
         [23.5, -22.9],
-        [5.98, -28.65],
+        [5.98, -16.8],
+        [5.94, -18.65],
+        [4.94, -17.76],
     ])
         expect(passable(x, z)).toBe(false);
     for (const [x, z] of [
@@ -347,6 +349,8 @@ test('walk from the right-hand entry round the terrace and gardens without cross
         [15.9, -16.2],
         [5.84, -24.2],
         [21.1, -13.1],
+        [5.98, -28.65],
+        [7.4, -16.8],
     ])
         expect(passable(x, z)).toBe(true);
 });

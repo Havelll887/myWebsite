@@ -91,9 +91,10 @@ const BaySite = (() => {
         east = [35.25, -44.3],
         high = [12.6, -59.1];
     const workshop = [23, -54.7];
-    const deskY = 7.91;
+    const deskY = 7.91, teaZ = 3.94;
     const proposal = {
         deskY,
+        teaZ,
         body,
         terrace,
         deck,
@@ -175,7 +176,7 @@ const BaySite = (() => {
         ],
         views: [
             { from: [10.27, origin[1] - deskY], via: [2.8, origin[1] - deskY + 0.33] },
-            { from: [5.98, origin[1] - deskY + 0.96], via: [2.8, origin[1] - deskY - 0.68] },
+            { from: [5.98, origin[1] + teaZ + 0.96], via: [2.8, origin[1] + teaZ - 0.68] },
         ],
     };
     return { origin, foundation, dock, fork, coast, current, proposal };
