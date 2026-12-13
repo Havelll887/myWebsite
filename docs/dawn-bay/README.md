@@ -4,7 +4,7 @@
 
 ## 当前场景
 
-[T1 海岸与庭院](./terrain/) · [可切换比例图](./terrain/index.html) · [小屋 Blender 工程](./cabin.md) · [阶段检查](./progress.md#terrain-t1)。室内按外墙扩至 22.4 × 16 米，西侧留海景露台，入户和上山路走东侧。前院保留 5.5 米草地，后院向北扩至 27.2 × 14.4 米。
+[海岸与庭院](./terrain/) · [可切换比例图](./terrain/index.html) · [小屋 Blender 工程](./cabin.md) · [T1 庭院](./progress.md#terrain-t1) · [T2 沙滩](./progress.md#terrain-t2)。室内按外墙扩至 22.4 × 16 米，西侧留海景露台，入户和上山路走东侧。前院保留 5.5 米草地，后院向北扩至 27.2 × 14.4 米。码头旁沙滩宽 7.8 米。
 
 ## 访客体验
 

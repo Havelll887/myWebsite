@@ -1,8 +1,8 @@
-# T1 · 海岸与庭院
+# T2 · 海岸与庭院
 
-[交互平面图](./index.html) · [整屋鸟瞰](./garden.png) · [去顶俯视](./garden-open.png) · [建筑尺寸与室内机位](../cabin.md) · [开发记录](../progress.md#terrain-t1)
+[交互平面图](./index.html) · [T1 整屋鸟瞰](./garden.png) · [T1 去顶俯视](./garden-open.png) · [建筑尺寸与室内机位](../cabin.md) · [开发记录](../progress.md#terrain-t2)
 
-本地打开 `index.html` 即可在相同比例和位置对照原场地与规划方案。拖动平移，滚轮、双指或加减键缩放，按 0 或点「全图」复位。「显示标注」控制尺寸、路线和视线。原场地按 `1ce8329` 的世界坐标绘制，规划方案采用 T1 的建筑轮廓和扩大后的花园。树冠、石组、家具和远景表示体量。平面与鸟瞰中的 7.8 米沙滩是 T2 的规划宽度，T1 网页保留原宽。
+本地打开 `index.html` 即可在相同比例和位置对照原场地与规划方案。拖动平移，滚轮、双指或加减键缩放，按 0 或点「全图」复位。「显示标注」控制尺寸、路线和视线。原场地按 `1ce8329` 的世界坐标绘制。规划方案采用 T1 的建筑轮廓、扩大后的花园和 T2 的沙滩。树冠、石组、家具和远景表示体量。
 
 ![22.4 × 16 米室内、东侧道路与前后院](./plan.png)
 
@@ -26,6 +26,16 @@
 ![隐藏屋面，查看过道、侧门和花园](./garden-open.png)
 
 ## 网页实景
+
+| 码头南侧 · 拓宽前 | 同一位置 · 拓宽后 |
+| --- | --- |
+| ![4.18 米沙滩](../reviews/terrain-t2/before.jpg) | ![7.80 米沙滩](../reviews/terrain-t2/shore.jpg) |
+
+[俯视沙滩](../reviews/terrain-t2/high.jpg) · [从栈桥看露台](../reviews/terrain-t2/pier.jpg) · [手机竖屏](../reviews/terrain-t2/mobile.jpg) · [海滩回归测试](../../../src/experience/world/beach.test.js)
+
+从岸线沿 +X 量到沙草过渡的中线，Z = −18 至 −13 的五米范围内宽 7.80 米，向北至 −30、向南至 −2 渐收至 4.18 米。按平面计算增加 59.73 ㎡。浪花随水面移动，湿沙带的即时宽度会变化。
+
+### T1 建筑与庭院留档
 
 [前院](../reviews/terrain-t1/front.jpg) · [西侧草坡](../reviews/terrain-t1/terrace.jpg) · [室内](../reviews/terrain-t1/hall.jpg) · [后院望海](../reviews/terrain-t1/west.jpg) · [T0 原始鸟瞰](./aerial.png)
 

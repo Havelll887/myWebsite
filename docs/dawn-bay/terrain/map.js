@@ -635,9 +635,9 @@
                 dim(body[2] + 0.62, deck[1], body[2] + 0.62, deck[3], '1.88 m', true);
             }
         }
-        const z = -18.12,
+        const z = -18,
             x = coast(z);
-        if (scale >= 15) dim(x, z, x + version.sand(z), z, version.sand(z).toFixed(a ? 1 : 2) + ' m');
+        if (scale >= (a ? 11.7 : 15)) dim(x, z, x + version.sand(z), z, version.sand(z).toFixed(a ? 1 : 2) + ' m');
         const sx = coast(-10) + version.sand(-10) / 2 + 0.36;
         text('沙 滩', sx, -10.25, 17, rust);
         if (scale >= 15 && cz - height / 2 / scale < version.workshop[1] + 0.62)
@@ -745,9 +745,9 @@
         const a = version === proposal;
         $('before').setAttribute('aria-pressed', !a);
         $('after').setAttribute('aria-pressed', a);
-        $('edition').textContent = a ? 'T1  /  庭院调整' : '原场地  /  1ce8329';
+        $('edition').textContent = a ? 'T2  /  沙滩拓宽' : '原场地  /  1ce8329';
         $('intro').textContent = a
-            ? '后院向北延伸 9.6 米，面积增至原来的 3 倍。中央留出草坪，花境沿外缘布置。前院仍留 5.5 米。'
+            ? '码头旁的沙滩从 4.18 米拓宽到 7.8 米，两端渐收。海岸线和木栈桥留在原位，草坡从沙滩缓缓升到露台下方。'
             : '小屋夹在几株松树之间。门前的窄台阶接上坡道，草丛靠近水边，码头两侧的沙地较窄。';
         const { body, deck, steps } = version;
         const d = (v) => Number(v.toFixed(2));
