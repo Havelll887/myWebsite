@@ -1,35 +1,41 @@
 # 曦光海湾 · 私人工作室
 
-## T1 外立面返修 · 待验收
+## T1 临海立面与露台 · 待验收
 
-2026-12-13　[独立 Blender 工程](../../assets/blender/cabin.blend) · [网页建筑 GLB](../../public/models/bay-cabin.glb) · [原版正面](./reviews/cabin-t1/front.png) · [返修正面](./reviews/cabin-t1/facade/front.png)
+2026-12-13　[独立 Blender 工程](../../assets/blender/cabin.blend) · [网页建筑 GLB](../../public/models/bay-cabin.glb) · [网页海侧](./reviews/cabin-t1/coastal/west-web.png) · [步道正面](./reviews/cabin-t1/coastal/entry-web.png) · [檐下休息区](./reviews/cabin-t1/coastal/lounge-web.png)
 
-![保留原步道相机。左侧主屋檐抬高，中央门廊向前出挑，入口挂灯移至宽木柱内侧](./reviews/cabin-t1/facade/front.png)
+![海侧望向露台，屋脊通长平接，天窗分为三组，休息区位于画面左端](./reviews/cabin-t1/coastal/west-web.png)
 
-### 正门与日出窗
+### 从前廊走到海边
 
-室内仍为 22.40 × 16.00 米。前门廊沿进门方向加深，中央檐边主体延伸到前廊板边附近。两侧木柱和铁件沿落地窗墙线布置，原门洞、过道和柱脚位置保持不变。木门楣从 3.33 米宽的挂牌改为 9.52 × 1.27 米的整木构件，横跨两根木柱。AY 沿用网页页眉标志的 56 × 36 坐标，Y 的末笔竖直，金点与字脚对齐。日出窗净宽 6.04 米，弧顶高 2.04 米，门楣宽约为窗宽的 1.58 倍。
+沿西侧露台经过双扇玻璃门，再向后走到工位窗外，两把椅子和茶桌都在屋檐下。靠窗一侧留作通道。座椅 A、B 和茶桌中心的局部 (u, v) 分别为 (−5.92, −6.95)、(−5.96, −8.80)、(−6.96, −7.91)。整组较上一版向后移动 11.85 米。
 
-![门楣正面近景，立体 AY 和 AO YUE、分层琥珀玻璃、铜扣与双侧灯笼](./reviews/cabin-t1/facade/entry.png)
+[网页座位及碰撞坐标](../../src/experience/world/studioPlan.ts)、[场地示意](./terrain/site.js)与 Blender 集合 05 的占位同步。建筑 GLB 中不重复放置桌椅。网页沿用现有家具，座椅向茶桌内转，靠垫收在弧形椅背内。[从前廊看向露台里端](./reviews/cabin-t1/coastal/porch-web.png)可检查通道。项目中的早期场地截图仍记录旧位置。
 
-[前廊斜视](./reviews/cabin-t1/facade/approach.png) · [屋面与天窗](./reviews/cabin-t1/facade/porch.png) · [海侧整体](./reviews/cabin-t1/facade/coast.png) · [檐下通道](./reviews/cabin-t1/facade/deck.png)
+![从侧门看向露台里端，靠后短边以木格栅遮蔽，临海一侧敞开](./reviews/cabin-t1/coastal/lounge-web.png)
 
-### 临海檐口与视野
+### 屋面、光线和视野
 
-主屋脊结构线仍在场地地坪上方约 9.80 米，主厅中榀拉梁下净高 4.225 米。西坡从屋脊到篱笆外侧连续覆盖休息区。以露台成品面为零点，西侧外檐下缘从约 2.44 米升到 3.34 米，通长檐梁下净高从约 2.55 米升到 3.39 米。网页吊灯原有的吊杆上方增加了接杆与木托。
+取消了门廊上方高出主脊约 0.78 米的短屋顶。主脊等高延伸到前檐，保留鲸鱼、放射日出窗和整木门楣。主厅西坡到玻璃墙线处从约 24.4° 放缓至 15.0°，檐口下缘升至楼板上方约 4.34 米，通长檐梁下净高约 4.24 米。浅色遮阳布在木梁下，天窗、立缝、木檐板与钢板沿用同一坡面。
 
-两组图使用原座位 A 中心 (u, v) = (−5.92, −6.95)、同一镜头和同一水平线。背景为独立 Blender 对比用的天空和海平线，仅用于判断遮挡。仰角由 Three.js 对两版 GLB 向正西投射射线测得，从视点的水平线算到外檐下缘。
+空间处理参考 [AW² 的昆岛六善度假村](https://www.aw2.com/en/projects/hospitality/six-senses-con-dao-vietnam/) 兼顾开阔海景和私密性的做法，以及 [迪沙鲁海岸 One&Only 的木屏风与格栅](https://next.archnet.org/sites/21737)。这里把格栅放在短边和转角，海侧长边改用细横索和木扶手。栏外花槽避开座位正前方。
 
-| 视点 | 返修前 | 返修后 |
+| 座位 A 正西视线 | 上版外檐 | 本版外檐 |
 | --- | --- | --- |
-| 坐姿，眼高 1.21 米 | [22.0°](./reviews/cabin-t1/facade/seated-before.png) | [34.9°](./reviews/cabin-t1/facade/seated.png) |
-| 站姿，眼高 1.60 米 | [15.4°](./reviews/cabin-t1/facade/standing-before.png) | [29.7°](./reviews/cabin-t1/facade/standing.png) |
+| 坐姿，眼高 1.21 米 | 34.9° | 45.4° |
+| 站姿，眼高 1.60 米 | 29.7° | 41.6° |
 
-![返修后的原座位正看海，图上沿为抬高的檐底](./reviews/cabin-t1/facade/seated.png)
+仰角指水平线至上方第一处屋檐遮挡，以 Three.js 射线检测建筑 GLB。网页实景使用临时取景机位，未改变游戏相机控制。[坐姿海景](./reviews/cabin-t1/coastal/seated-web.png)与[独立模型同机位对照](./reviews/cabin-t1/coastal/seated.png)分开留档，后者使用简化的海平线。
 
-### 座位试排与分工
+![入口保留 AY 整木门楣与日出窗，左侧屋檐在玻璃墙上方放缓](./reviews/cabin-t1/coastal/entry-web.png)
 
-Blender 集合 05 中的座椅与茶桌是试排占位。两把椅子前移至 (−5.92, 4.90)、(−5.96, 3.05)，茶桌移到 (−6.96, 3.94)，留出靠窗一侧通道。新位置通过工位视线和 0.63 米避让半径检查。建筑 GLB 不含家具。本次未改网页的 `furnish.ts` 与 `land.ts`，网页座位与碰撞仍由网页场景统一维护。
+Blender 成片可分别查看[步道正面](./reviews/cabin-t1/coastal/front.png)、[西侧正视](./reviews/cabin-t1/coastal/broadside.png)、[左前方鸟瞰](./reviews/cabin-t1/coastal/porch.png)与[座位近景](./reviews/cabin-t1/coastal/veranda.png)。
+
+### 已保留的入口尺度
+
+室内仍为 22.40 × 16.00 米。两侧木柱和铁件沿落地窗墙线布置，原门洞、过道和柱脚位置保持不变。木门楣为 9.52 × 1.27 米的整木构件，横跨两根木柱。AY 沿用网页页眉标志的 56 × 36 坐标，Y 的末笔竖直，金点与字脚对齐。日出窗净宽 6.04 米，弧顶高 2.04 米。
+
+历史对照保留[初版](./reviews/cabin-t1/front.png)、[第一轮返修](./reviews/cabin-t1/facade/front.png)、[门楣近景](./reviews/cabin-t1/facade/entry.png)、[第一轮坐姿视野](./reviews/cabin-t1/facade/seated.png)及[最初坐姿视野](./reviews/cabin-t1/facade/seated-before.png)。
 
 ### 网页联调
 
@@ -37,8 +43,8 @@ Blender 集合 05 中的座椅与茶桌是试排占位。两把椅子前移至 (
 
 - 节点按 `CabinBase*`（平台、基础、台阶、栏杆和檐柱）、`CabinLower*`（墙、门、低窗）、`CabinUpper*`（屋顶、梁、山墙、高窗和天窗）分组。可单独处理上部遮挡。
 - 材质名为 `Wood`、`Stone`、`Metal`、`Roof`、`Glass`、`Glow`。颜色存于线性顶点色 `COLOR_0`。普通玻璃为 `CabinLowerGlass` 和 `CabinUpperGlass`，日出窗为 `CabinUpperGlow`，门灯为 `CabinLowerGlow`。替换材质时需保留顶点色。
-- 模型有 13 个静态网格，每个网格一个图元，共 30,608 个三角形，1,814,792 字节。GLB 保留门灯发光面和展开的门扇，省略渲染倒角、家具占位、坡地、光源、相机、标注和邮箱。
-- 已通过 Three.js 加载测试。用射线穿过正门、海侧门，抽查楼面和三级踏面高度，并检查西窗、主厅和书房天窗、日出窗的网格归属。场地脚本的 `--check` 核对了四处边界、两个门中心和前廊衔接。
+- 模型有 14 个静态网格，每个网格一个图元，共 47,998 个三角形，3,191,224 字节。浅色亚麻和植物归入使用漫反射的 Stone 材质组，上部遮阳布单独归入 CabinUpperStone。GLB 保留门灯发光面和展开的门扇，省略渲染倒角、家具占位、坡地、光源、相机、标注和邮箱。
+- 已通过 Three.js 加载测试。用射线穿过正门、海侧门，抽查楼面和三级踏面高度，并检查主屋脊是否等高、西坡天窗以外的屋面是否连续。场地脚本的 `--check` 核对了四处边界、两个门中心和前廊衔接。
 
 ## T0 扩建与通长屋檐 · 已确认的尺度
 
@@ -92,10 +98,10 @@ Blender 以米为单位，局部坐标为 (x, y, z) = (u, −v, 相对地坪高�
 
 ## 查看与核查
 
-- 在 Blender 4.2 中隐藏集合 04 可俯看平面，隐藏 05 可单独检查建筑，集合 08 为局部预览坡地。相机 A 至 I 依次为鸟瞰、主厅、平面、工位、海侧木架、侧门、步道正面、入口和檐下。J 和 K 位于原座位的坐姿、站姿视点，L 为前廊斜视。渲染平面时隐藏 04，显示 07。
-- 建模脚本核对外墙及板边、台阶、柱脚与坡面的关系、侧门净宽。沿前门、工位、书房、侧门、露台回前廊和会客区六段路线，以最多 5 厘米的间距按 Ray 的 0.63 米避让半径检查占位体。在工位与座椅之间检查直视路径，并从原座位 A 和两处试排座位分别检查坐姿及站姿的水平、向上视线。
-- 以上检查限于独立模型。预览中的坡地按约定公式生成。实际海景、植被遮挡、网页寻路和跟随相机仍需合场验证。
-- [建模入口](../../assets/blender/cabin.py) 调用[外壳细化](../../assets/blender/cabin_detail.py)、[前廊和字标](../../assets/blender/cabin_front.py)、[同机位视野对照](../../assets/blender/cabin_review.py)和[静态网格导出](../../assets/blender/cabin_export.py)。在仓库根目录用独立后台进程运行下方命令。默认只在内存中生成并检查模型。追加 `--save` 会覆盖工程，`--export` 会从脚本生成的模型覆盖 GLB，`--render --views front entry seated standing porch approach coast deck` 会更新返修后的八张预览。两张返修前的对照来自 `4f1ff9b` 版 `cabin.blend`，用 `cabin_review.py -- --baseline` 单独渲染。手工编辑后请先保留副本。
+- 在 Blender 4.2 中隐藏集合 04 可俯看平面，隐藏 05 可单独检查建筑，集合 08 为局部预览坡地。相机 A 至 I 依次为鸟瞰、主厅、平面、工位、海侧木架、侧门、步道正面、入口和檐下。J 和 K 位于座位 A 的坐姿、站姿视点，L 为前廊斜视，M 正对西立面，N 从侧门望向座椅。渲染平面时隐藏 04，显示 07。
+- 建模脚本核对外墙及板边、台阶、柱脚与坡面的关系、侧门净宽。沿前门、工位、书房、侧门、露台回前廊和会客区六段路线，以最多 5 厘米的间距按 Ray 的 0.63 米避让半径检查占位体。在工位与座椅之间检查直视路径，并从当前两把椅子及上一版的两个座位中心分别检查坐姿及站姿的水平、向上视线。
+- 网页移动测试核对新位置避让、旧位置通行和窗边通道。场地脚本从地形规划读取茶桌与座椅坐标，并对照 Blender 工程。
+- [建模入口](../../assets/blender/cabin.py) 调用[外壳细化](../../assets/blender/cabin_detail.py)、[前廊和字标](../../assets/blender/cabin_front.py)、[临海露台与遮阳](../../assets/blender/cabin_veranda.py)、[同机位视野对照](../../assets/blender/cabin_review.py)和[静态网格导出](../../assets/blender/cabin_export.py)。在仓库根目录用独立后台进程运行下方命令。默认只在内存中生成并检查模型。追加 `--save` 会覆盖工程，`--export` 会从脚本生成的模型覆盖 GLB，`--render --views front broadside porch veranda seated` 会更新 coastal 目录的五张独立模型预览。第一轮返修前的两张对照来自 `4f1ff9b` 版 `cabin.blend`，用 `cabin_review.py -- --baseline` 单独渲染。手工编辑后请先保留副本。
 
 ```sh
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin.py --

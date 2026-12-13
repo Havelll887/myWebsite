@@ -9,8 +9,8 @@ rail_trim = collection("扶手及柱脚", 2, rails)
 plinths = collection("檐下 · 石脚与联结件", 2, supports)
 grain = Random(312)
 cedar = [material(f"西部红杉 {j}", code) for j,code in
-         enumerate(("B76C3B","C87942","C77538","DB8C48","BE703D","CD8048"))]
-copper = material("铜绿折边  |  Seams", "316679", .43)
+         enumerate(("B37042","BD7B48","BB7842","C98B54","BC7C4A","CA8B56"))]
+copper = material("铜绿折边  |  Seams", "38596C", .43)
 copper["surface"] = "Roof"
 gap = material("板缝  |  Deep oak", "633D2E")
 inkwood = material("背板  |  Oiled cedar", "7C3C24")
@@ -66,7 +66,7 @@ def planks(obj, along_y, rows, length, palette):
     mesh.update()
 
 
-larch = [deck, honey, *[material("落叶松 "+code,code) for code in ("D98A4D","D08246","C87B47")]]
+larch = [deck, honey, *[material("落叶松 "+code,code) for code in ("D49E6B","CD9562","C28C5E")]]
 ash = [floor, *[material("白蜡木 "+code,code) for code in ("E6B780","DFAC75","E1AC73")]]
 planks(terrace,True,24,4,larch)
 planks(platform,False,12,4.8,larch)
@@ -129,41 +129,40 @@ for foot in feet:
 # Seam layout follows the roof fall. Split it at each actual light well, leaving
 # both glass surfaces open, including the one above the reading room.
 for s,main in ((-1,True),(1,True),(1,False)):
-    start,end = (0,CENTER-SEA+.52 if s<0 else HALL+.36) if main else (HALL,EAST-CENTER+.52)
-    m,b = (-s*pitch,RIDGE+s*pitch*CENTER) if main else (-.14,4.54+.14*DIVIDE)
-    y0,y1 = (-FRONT-.82,.52-BACK) if main else (-FRONT-.57,.45-BACK)
-    has_glass = not main or s < 0
-    a,e = (2.70,6.96) if main else (HALL+1.29,HALL+4.81)
+    start,end,m,b,y0,y1,a,e,lights = roof_layout(s,main)
 
     def strip(name,mat,x1,x2,lo,hi,thickness,offset):
         pitch_panel(flash,name,mat,CENTER+s*x1,CENTER+s*x2,lo,hi,m,b,thickness,offset)
 
-    for j in range(1,31):
-        y = y0+(y1-y0)*j/31
-        runs = [(start+.09,a-.06),(e+.06,end)] if has_glass and -3.32 < y < 8.32 else [(start+.09,end)]
+    n_seams = round((y1-y0)/.60)
+    for j in range(1,n_seams+1):
+        y = (-4.96 if main else y0) + (j-5 if main else j)*.60
+        if not y0+.10 < y < y1-.10:
+            continue
+        interrupted = any(p-.08 < y < q+.08 for p,q in lights)
+        runs = [(start+.09,a-.06),(e+.06,end)] if interrupted else [(start+.09,end)]
         for lo,hi in runs:
-            strip("立缝",copper,max(lo,crown_half) if main and y<fy else lo,hi,y-.019,y+.019,.059,.2)
+            strip("立缝",copper,lo,hi,y-.014,y+.014,.043,.186)
         if j%2:
             strip("椽尾",honey,end-(4.98 if s < 0 else .79),end+.016,y-.048,y+.048,.139,-.151)
-    if has_glass:
+    for p,q in lights:
         for x in (a,e):
-            strip("天窗侧泛水",copper,x-.071,x+.071,-3.34,8.34,.095,.196)
-            strip("天窗内收边",trim,x-.083,x+.083,-3.34,8.34,.092,-.115)
-        for y in (-3.25,8.25):
-            strip("天窗端泛水",copper,a,e,y-.077,y+.077,.085,.191)
-        for j in range(1,6):
-            y = -3.25+11.5*j/6
-            strip("天窗扣盖",copper,a,e,y-.031,y+.031,.049,.16)
+            strip("天窗侧泛水",copper,x-.071,x+.071,p-.09,q+.09,.083,.192)
+            strip("天窗内收边",trim,x-.083,x+.083,p-.09,q+.09,.092,-.115)
+        for y in (p,q):
+            strip("天窗端泛水",copper,a,e,y-.077,y+.077,.077,.184)
+        n = 3 if main else 6
+        for j in range(1,n):
+            y = p+(q-p)*j/n
+            strip("天窗扣盖",copper,a,e,y-.027,y+.027,.044,.158)
     for y,sign in ((y0,-1),(y1,1)):
-        edge = crown_half if main and y==y0 else start
-        strip("山墙檐口",honey,edge,end,y-.082,y+.082,.173,-.137)
-        strip("封檐铜边",copper,edge,end,y-.092,y+.092,.052,.164)
         if main and y==y0:
-            # No second line of projecting purlins through the entrance hood.
             continue
+        strip("山墙檐口",honey,start,end,y-.082,y+.082,.173,-.137)
+        strip("封檐铜边",copper,start,end,y-.092,y+.092,.052,.164)
         for j in range(1,ceil((end-start)/2.25)):
             x = CENTER+s*(start+j*2.25-.42)
-            h = m*x+b-.256
+            h = (main_z(x) if main else m*x+b)-.256
             box(hardware,"檩端",oak,(x,y-sign*.391,h),(.2,1.052,.214),.014)
             box(hardware,"檩端箍",iron,(x,y+sign*.055,h),(.219,.073,.228),.007)
             stud(hardware,(x,y+sign*.144,h),.027)
@@ -198,8 +197,7 @@ def cladding(c, middle, y, x0, x1, sill, top, cut=False, pitch_width=.255):
 
 
 for y,sign in ((fy,-1),(by,1)):
-    peak,rake = (crown_peak,crown_pitch) if y==fy else (RIDGE,pitch)
-    cladding(woods,CENTER,y+sign*.09,-HALL,HALL,SILL if y==fy else 5.18,lambda x:peak-.089-abs(x)*rake,y==fy)
+    cladding(woods,CENTER,y+sign*.09,-HALL,HALL,SILL if y==fy else 5.18,lambda x:RIDGE-.089-abs(x)*pitch,y==fy)
     cladding(woods,0,y+sign*.088,DIVIDE,ex+.04,3.47,lambda x:4.455-(x-DIVIDE)*.138)
 cladding(joinery,0,by+.106,.71,DIVIDE-.1,F+.01,lambda x:4.54,pitch_width=.285)
 
@@ -216,6 +214,7 @@ for x in (wx,DIVIDE,ex):
         box(joinery,"立柱柱脚",iron,(x,y,F+.14),(.233,.232,.28))
         box(joinery,"柱脚金线",brass,(x,y,F+.26),(.235,.238,.026),.004)
 run_path(str(Path(__file__).with_name("cabin_front.py")), init_globals=globals())
+run_path(str(Path(__file__).with_name("cabin_veranda.py")), init_globals=globals())
 
 
 # Brass eye and belly inlays on the existing silhouette and a feathered pointer.

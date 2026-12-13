@@ -91,7 +91,7 @@ const BaySite = (() => {
         east = [35.25, -44.3],
         high = [12.6, -59.1];
     const workshop = [23, -54.7];
-    const deskY = 7.91, teaZ = 3.94;
+    const deskY = 7.91, teaZ = -deskY;
     const proposal = {
         deskY,
         teaZ,

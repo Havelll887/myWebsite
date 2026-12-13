@@ -20,10 +20,10 @@ parser.add_argument("--save", action="store_true", help="Write the editable cabi
 parser.add_argument("--export", action="store_true", help="Write the merged Y-up bay-cabin.glb")
 parser.add_argument("--render", action="store_true", help="Render the review cameras")
 parser.add_argument("--draft", action="store_true", help="Half-size, low-sample review")
-parser.add_argument("--views", nargs="+", choices=("porch", "hall", "plan", "window", "coast", "passage", "front", "entry", "deck", "seated", "standing", "approach"))
+parser.add_argument("--views", nargs="+", choices=("porch", "hall", "plan", "window", "coast", "passage", "front", "entry", "deck", "seated", "standing", "approach", "broadside", "veranda"))
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 root = Path(__file__).resolve().parents[2]
-reviews = root / "docs/dawn-bay/reviews/cabin-t1/facade"
+reviews = root / "docs/dawn-bay/reviews/cabin-t1/coastal"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
@@ -43,19 +43,23 @@ MAIN_DOOR = (CENTER, FRONT, 3.6)            # u=4.0, v=5.5, world XZ (15.9, -16.
 SIDE_DOOR = (WEST, (BACK+FRONT)/2, 2.4)    # u=-3.6, v=-2.5, world XZ (8.3, -24.2)
 DOOR, SILL = MAIN_DOOR[2]/2, 5.84
 SIDES = (-1, 1)
-# Raise the western drip edge by 0.90 m about the existing ridge. The
-# uninterrupted fall over the whole lounge is shared by all roof layers.
+# Both gable ends share the same peak. At the glazing line the west roof
+# eases into a shallower veranda pitch without an upstand or separate ridge.
 RIDGE = 5.82 + HALL*(2.2/4.2)
 pitch = 2.2/4.2 - .90/12.975
 RISE = RIDGE - HALL*pitch
+deck_pitch = .268
+
+
+def main_z(x):
+    return RISE+(x-WEST)*deck_pitch if x < WEST else RIDGE-abs(x-CENTER)*pitch
+
+
 eave_x = -8.16
-seat_z = RIDGE - (CENTER-eave_x)*pitch - .32
+seat_z = main_z(eave_x)-.32
 portal_half = 4.99
 portal_y = -FRONT-.32
 crown_y = -DECK+.03
-crown_half = HALL
-crown_pitch = .557
-crown_peak = RIDGE + (crown_pitch-pitch)*crown_half
 scene["web_origin_xyz"] = [11.9, 2.78, -21.7]
 scene["web_mapping"] = "X=11.9+x, Y=2.78+z, Z=-21.7-y"
 scene["study"] = "T1 shell. Hide 04 for plan, 05 for empty rooms. GLB contains only 01–04."
@@ -115,17 +119,17 @@ def material(name, code, roughness=.6, glow=0, clear=0):
     return m
 
 
-oak = material("梁柱  |  Cedar", "985432")
-honey = material("木缘  |  Honey", "D79052")
+oak = material("梁柱  |  Cedar", "92583A")
+honey = material("木缘  |  Honey", "D3A16A")
 floor = material("室内地坪  |  Ash", "E5B47D")
-deck = material("门廊  |  Larch", "CE8851")
-soffit = material("檐底  |  Pine", "C67C46")
+deck = material("门廊  |  Larch", "C99361")
+soffit = material("檐底  |  Pine", "BE8252")
 cream = material("内墙  |  Linen", "F5E0B8")
 chalk = material("占位  |  Canvas", "FFF0D2")
-slate = material("坡屋面  |  Ocean", "24556A", .45)
-frame = material("窗框  |  Petrol", "183B46", .44)
+slate = material("坡屋面  |  Ocean", "29475B", .45)
+frame = material("窗框  |  Petrol", "213C45", .44)
 trim = material("深木  |  Walnut", "673621")
-stone = material("基座  |  Stone", "AA9683")
+stone = material("基座  |  Stone", "C6B397")
 pane = material("固定玻璃  |  Sky", "81C7D8", .16, clear=.9)
 sunlit = material("日出中心  |  Sun", "FFE991", .34, glow=2.8, clear=.07)
 sunlit["surface"] = "Glow"
@@ -267,10 +271,11 @@ def fence(points):
         else:
             box(rails,"栏柱",oak,(x,y,.884),(.133,.133,1.108))
     for (x,y),(u,v) in zip(points,points[1:]):
-        for z,t in ((.547,.083),(1.36,.109)):
-            span(rails,"横栏",honey,(x,y,z),(u,v,z),t)
-        for j in range(1,4):
-            box(rails,"竖栏",oak,(x+(u-x)*j/4,y+(v-y)*j/4,.95),(.05,.05,.795))
+        span(rails,"横栏",honey,(x,y,1.36),(u,v,1.36),.085)
+        span(rails,"下枋",oak,(x,y,.486),(u,v,.486),.053)
+        for j in range(1,8):
+            z = .486+.108*j
+            span(rails,"海侧水平拉索",iron,(x,y,z),(u,v,z),.011,r=0)
 
 
 fence([(-3.72,post_rows[0]),(-6.01,post_rows[0])]+[(eave_x,y) for y in post_rows]+[(-6.01,-7.7),(-3.72,-7.7)])
@@ -372,7 +377,7 @@ def fan_arc(r):
 
 
 fan = fan_arc(radius)
-gable_top = [(HALL,SILL), (HALL,RISE-.09), (0,crown_peak-.09), (-HALL,RISE-.09), (-HALL,SILL)]
+gable_top = [(HALL,SILL), (HALL,RISE-.09), (0,RIDGE-.09), (-HALL,RISE-.09), (-HALL,SILL)]
 profile(gable, "正山墙开洞", soffit, (CENTER,fy,0),
         [(x,SILL+z) for x,z in fan[::-1]] + gable_top, .15)
 profile(gable,"后山墙",honey,(CENTER,by,0),
@@ -392,7 +397,7 @@ for i in range(1,8):
 box(gable,"日出窗底槛",trim,(CENTER,fy-.05,SILL),(2*radius+.24,.38,.089))
 
 # Weather vane facing the sea. The brass details are in cabin_detail.py.
-vane_y, vane_z = crown_y+.19, crown_peak+.16
+vane_y, vane_z = crown_y+.19, RIDGE+.16
 box(gable, "风向标基座", frame, (CENTER,vane_y,vane_z+.48), (.075,.075,.84))
 box(gable, "方向杆", brass, (CENTER,vane_y,vane_z+.52), (1.76,.065,.061))
 profile(gable, "箭头", saffron, (CENTER,vane_y,vane_z+.52), [(-1,0),(-.75,-.10),(-.75,.10)], .07)
@@ -405,43 +410,58 @@ profile(gable, "鲸鱼剪影", frame, (CENTER,vane_y,vane_z+.83), whale, .085, .
 
 
 def pitch_panel(c, name, mat, x1, x2, y1, y2, slope, offset, thickness, z_offset=0):
+    if slope == pitch and min(x1,x2) < WEST:
+        # Extrude ONE cross-section including the fold. The seam, fascia,
+        # roof skin and soffit meet at exactly the same x with no open joint.
+        a,b = sorted((x1,x2))
+        xs = (a,WEST,b) if b > WEST else (a,b)
+        half = thickness*sqrt(1+pitch*pitch)/2
+        outline = [(x,main_z(x)+z_offset-half) for x in xs]
+        outline += [(x,main_z(x)+z_offset+half) for x in reversed(xs)]
+        return profile(c,name,mat,(0,(y1+y2)/2,0),outline,y2-y1,min(.006,.17*thickness))
     cx = (x1+x2)*.5
     box(c, name, mat, (cx, (y1+y2)*.5, offset+slope*cx+z_offset),
         (abs(x2-x1)*sqrt(1+slope*slope), y2-y1, thickness), .009, (0,-atan2(slope,1),0))
 
 
-def slope_roof(s, main, skylight):
-    start, end = (0,CENTER-SEA+.52 if s < 0 else HALL+.36) if main else (HALL,EAST-CENTER+.52)
-    m, b = (-s*pitch, RIDGE+s*pitch*CENTER) if main else (-.14,4.54+.14*DIVIDE)
-    y0,y1 = (-FRONT-.82,.52-BACK) if main else (-FRONT-.57,.45-BACK)
+def roof_layout(s, main):
+    # One ridge and one datum for lining, roof skin, openings and flashings.
+    # Three groups of west lights let daylight in between the timber frames.
+    if main:
+        end = CENTER-SEA+.52 if s < 0 else HALL+.36
+        lights = ((-4.96,-1.36),(-.16,3.44),(4.64,8.24)) if s < 0 else ()
+        return 0,end,-s*pitch,RIDGE+s*pitch*CENTER,crown_y,.52-BACK,2.18,6.49,lights
+    return HALL,EAST-CENTER+.52,-.14,4.54+.14*DIVIDE,-FRONT-.57,.45-BACK,HALL+1.29,HALL+4.81,((-3.25,8.25),)
+
+
+def slope_roof(s, main):
+    start,end,m,b,y0,y1,a,e,lights = roof_layout(s,main)
 
     def panel(c, name, mat, a, e, y, t, h, lift=0):
         pitch_panel(c,name,mat,CENTER+s*a,CENTER+s*e,y,t,m,b,h,lift)
 
-    if skylight:
-        a,e = (2.70,6.96) if main else (HALL+1.29,HALL+4.81)
-        p,q = -3.25,8.25
-        cuts = [(start,a,y0,y1),(e,end,y0,y1),(a,e,y0,p),(a,e,q,y1)]
-        panel(roof,"天窗玻璃",pane,a,e,p,q,.034,.066)
-        for u in (a,e):
-            panel(roof,"天窗边框",frame,u-.045,u+.045,p-.05,q+.05,.205,.035)
-        for j in range(7):
-            y = p+(q-p)*j/6
-            panel(roof,"天窗横框",frame,a,e,y-.046,y+.046,.185,.035)
+    if lights:
+        cuts = [(start,a,y0,y1),(e,end,y0,y1)]
+        cursor = y0
+        for p,q in lights:
+            cuts.append((a,e,cursor,p))
+            cursor = q
+            panel(roof,"天窗玻璃",pane,a,e,p,q,.034,.091)
+            for u in (a,e):
+                panel(roof,"天窗边框",frame,u-.045,u+.045,p-.05,q+.05,.205,.035)
+            n = 3 if main else 6
+            for j in range(n+1):
+                y = p+(q-p)*j/n
+                panel(roof,"天窗横框",frame,a,e,y-.037,y+.037,.185,.035)
+        cuts.append((a,e,cursor,y1))
     else:
         cuts = [(start,end,y0,y1)]
-    if main:
-        # End the centre run against the raised entrance. Retain the eave
-        # over the two flanks, with no second ridge beneath the forward roof.
-        cuts = [(a,e,max(p,fy) if p==y0 else p,q) for a,e,p,q in cuts]
-        cuts.append((crown_half,end,y0,fy))
-    for a,e,p,q in cuts:
-        panel(roof,"坡顶内衬",soffit,a,e,p,q,.16)
-        panel(roof,"屋面",slate,a,e,p,q,.066,.136)
-    for y in (y0,y1):
-        edge = crown_half if main and y==y0 else start
-        panel(roof,"封檐",slate,edge,end,y-.08,y+.08,.22,.042)
-        panel(roof,"山墙檐边",oak,edge,end,y-.046,y+.046,.148,-.13)
+    for lo,hi,p,q in cuts:
+        panel(roof,"坡顶内衬",soffit,lo,hi,p,q,.16)
+        panel(roof,"屋面",slate,lo,hi,p,q,.066,.136)
+    for y in ((y1,) if main else (y0,y1)):
+        panel(roof,"封檐",slate,start,end,y-.08,y+.08,.22,.042)
+        panel(roof,"山墙檐边",oak,start,end,y-.046,y+.046,.148,-.13)
     panel(roof,"侧檐",slate,end-.035,end+.085,y0-.07,y1+.07,.26,.014)
     for y in (fy,mid,by):
         offset = .12 if main and y==fy else 0
@@ -450,26 +470,26 @@ def slope_roof(s, main, skylight):
 
 mid = jambs[0]
 for s in SIDES:
-    slope_roof(s, True, s == -1)
+    slope_roof(s, True)
     for y in (fy,mid,by):
         span(truss, "梁下斜撑", oak, (CENTER+s*(HALL-.10),y,3.78),(CENTER+s*(HALL-1.15),y,4.63),.15,.16)
     span(truss,"中榀斜撑",oak,(CENTER+s*2.46,mid,4.86),(CENTER+s*4.7,mid,RIDGE-4.7*pitch-.23),.17,.17)
-slope_roof(1, False, True)
+slope_roof(1, False)
 tie = box(truss, "中榀拉梁", oak, (CENTER,mid,4.71), (2*HALL,.23,.31))
 box(truss, "后拉梁", oak, (CENTER,by,4.86), (2*HALL,.238,.64))
 box(truss, "中柱", oak, (CENTER,mid,(RIDGE+4.26)/2), (.22,.23,RIDGE-5.18))
-box(truss, "屋脊木梁", oak, (CENTER,(fy+by+.6)/2,RIDGE-.36), (.25,by-fy+.6,.34))
-box(roof, "屋脊", slate, (CENTER,(fy+by+.7)/2,RIDGE+.122), (.235,by-fy+.7,.19))
+ridge_end = .52-BACK
+box(truss, "屋脊木梁", oak, (CENTER,(crown_y+ridge_end)/2,RIDGE-.36), (.32,ridge_end-crown_y,.41))
+box(roof, "屋脊", slate, (CENTER,(crown_y+ridge_end)/2,RIDGE+.122), (.265,ridge_end-crown_y+.19,.19))
 
-# The western roof is ONE uninterrupted plane from ridge to sea. Its structural
-# line runs along the outer piers. The deck stays open beyond the front eave.
-box(eaves,"通长檐梁",oak,(eave_x,door_y-.15,seat_z-.118),(.224,FRONT-BACK+1.16,.236))
+# Run the beam through to the front rake, level over the full deck.
+box(eaves,"通长檐梁",oak,(eave_x,(crown_y+ridge_end)/2,seat_z-.118),(.224,ridge_end-crown_y,.236))
 for i in range(0,len(post_rows),2):
     y = post_rows[i]
     for sign in SIDES:
         if 0 <= i-sign < len(post_rows)-1:
             span(eaves,"檐下纵撑",oak,(eave_x,y,seat_z-.94),(eave_x,y+.80*sign,seat_z-.16),.129)
-    span(eaves,"檐下横撑",oak,(eave_x,y,seat_z-.91),(eave_x+.98,y,seat_z+.48),.135)
+    span(eaves,"檐下横撑",oak,(eave_x,y,seat_z-.91),(eave_x+.98,y,seat_z+.28),.135)
     if i > 0:
         pitch_panel(eaves,"檐下斜梁",oak,-8.92,wx,y-.095,y+.095,pitch,RIDGE-pitch*CENTER,.205,-.205)
 
@@ -518,10 +538,9 @@ def round_mass(c, name, mat, x,y,z,r,h):
     return profile(c,name,mat,(x,y,z),arc(r,0,2*pi,40)[:-1],h,.023,True)
 
 
-# Review-only seating, moved towards the front of the terrace. In the web
-# scene furniture, its collision boxes and the tea table are managed together.
-chair_a,chair_b = (-5.92,-4.90),(-5.96,-3.05)
-tea = (-6.96,-3.94)
+# Match the web chairs and their collision centres behind the west doors.
+chair_a,chair_b = (-5.92,desk_y-.96),(-5.96,desk_y+.89)
+tea = (-6.96,desk_y)
 for name,(x,y),angle,color in (("A  重建对象预留",chair_a,2.05,saffron),
                                ("B  同伴座位",chair_b,.895,cream)):
     for dx in SIDES:
@@ -637,8 +656,10 @@ views = {
     "front": camera("G  步道看通长屋檐",(-1.8,-34.5,1.80),(5.10,-4.1,4.61),33),
     "entry": camera("H  门楣与山墙",(2.02,-17.54,4.18),(3.95,-5.66,5.87),30),
     "deck": camera("I  临海檐下",(-6.85,-7.5,1.86),(-5.94,1.48,1.99),22),
-    "seated": camera("J  原座位坐姿",*review["sea_camera"]("seated")),
-    "standing": camera("K  原座位站姿",*review["sea_camera"]("standing")),
+    "seated": camera("J  座位 A 坐姿",*review["sea_camera"]("seated")),
+    "standing": camera("K  座位 A 站姿",*review["sea_camera"]("standing")),
+    "broadside": camera("M  海侧屋脊与檐下四跨",(-37,1.55,5.93),(-5,1.55,4.91),41),
+    "veranda": camera("N  侧门看向休息区",(-4.99,3.35,1.91),(-6.52,7.8,1.83),22),
     "approach": camera("L  左前方看门廊",(-8.92,-28.9,2.47),(3.24,-4.58,4.79),28),
 }
 scene.camera = views["porch"]
@@ -745,10 +766,9 @@ def verify_views():
         for name,tree in solids:
             assert tree.ray_cast(Vector(a),delta.normalized(),delta.length)[0] is None, (a,b,name)
 
-    # Retain the measured viewpoint and also test the new location. Cast
-    # upwards from seated and standing eye heights as well as horizontally.
-    for x,y in ((-5.92,6.95),chair_a,chair_b):
-        for eye,angle in ((1.21,34.5),(1.60,29.3)):
+    # Test both seats and the now clear forward deck at the two eye heights.
+    for x,y in (chair_a,chair_b,(-5.92,-4.9),(-5.96,-3.05)):
+        for eye,angle in ((1.21,45),(1.60,41)):
             for elevation in (0,radians(angle)):
                 direction = Vector((-cos(elevation),0,sin(elevation)))
                 for name,tree in solids:

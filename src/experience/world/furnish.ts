@@ -315,7 +315,8 @@ function chair(b: Batch, x: number, z: number, tone: string) {
         b.branch(i % 2 ? oak : wood, rim(a, 0.71), rim(a, 1.38), 0.032, 1.15);
         if (i) b.branch(wood, rim(a - 2.72 / 24, 1.38), rim(a, 1.38), 0.048, 1);
     }
-    b.cushion(tone, at(x + 0.331, 1.056, z), [0.23, 0.59, 0.697], [0, 0.04, -0.17]);
+    // Leave the top corners of the tilted pillow inside the curved backrest.
+    b.cushion(tone, at(x + 0.217, 1.117, z), [0.19, 0.55, 0.6], [0, 0, -0.15]);
 }
 function journals(b: Batch, x: number, y: number, z: number) {
     for (let i = 0; i < 3; i++) {
@@ -384,8 +385,14 @@ export function furnish(shell: Group) {
     b.cushion(oak, at(15.81, 0.863, -7.19), [1.22, 0.076, 1.84]);
     b.box('#335867', at(15.81, 0.958, -7.19), [0.49, 0.102, 0.77], [0, 0.1, 0]);
     b.box('#eece87', at(15.81, 0.958, -7.19), [0.48, 0.072, 0.781], [0, 0.1, 0]);
-    chair(b, ...lounge.first, '#df8632');
-    chair(b, ...lounge.second, '#fff1cd');
+    // Turn the pair toward the tea table about their circular seat centres.
+    for (const [[x, z], angle, colour] of [
+        [lounge.first, 2.05, '#df8632'],
+        [lounge.second, 0.895, '#fff1cd'],
+    ] as const) {
+        const pivot = at(x, 0, z);
+        b.place(pivot, pivot, Math.PI / 2 - angle, (batch) => chair(batch, x, z, colour));
+    }
     const [tx, tz] = lounge.table;
     b.pole(wood, at(tx, 0.556, tz), 0.147, 0.418);
     b.pole(oak, at(tx, 0.769, tz), 0.442, 0.087, 1, 40);

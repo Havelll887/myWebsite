@@ -14,40 +14,27 @@ lintel_w = 2*portal_half-.46
 lintel_base = 4.57
 board_y = portal_y-.195
 
-# A raised front pair of pitched panels meets the long roof at its side edges.
-# Cap the return against the main roof behind the cedar gable.
-profile(hood,"后侧泛水",slate,(CENTER,fy+.086,0),
-        [(-crown_half,RISE+.07),(0,RIDGE+.064),
-         (crown_half,RISE+.07),(0,crown_peak+.092)],.047,.005)
-box(hood,"前脊木",oak,(CENTER,(crown_y+fy)/2,crown_peak-.376),
-    (.42,fy-crown_y+.63,.52),.025)
-box(hood,"前脊盖瓦",slate,(CENTER,(crown_y+fy)/2,crown_peak+.13),
-    (.31,fy-crown_y+.38,.217))
-box(hood,"脊首铜帽",iron,(CENTER,crown_y-.176,crown_peak+.025),(.524,.398,.799),.018)
-stud(hood,(CENTER,crown_y-.386,crown_peak),.098)
-span(hood,"脊下牛腿",teak,(CENTER,fy-.08,crown_peak-2.01),
-     (CENTER,crown_y+.015,crown_peak-.506),.341,.41)
+# Trim the end of the single, full-length roof. Keep the whale on the ridge.
+box(hood,"脊首铜帽",iron,(CENTER,crown_y-.176,RIDGE-.063),(.426,.398,.558),.018)
+stud(hood,(CENTER,crown_y-.386,RIDGE),.098)
+span(hood,"脊下牛腿",teak,(CENTER,fy-.08,RIDGE-1.38),
+     (CENTER,crown_y+.015,RIDGE-.506),.341,.41)
 for s in SIDES:
-    slope = -s*crown_pitch
-    intercept = crown_peak-CENTER*slope
+    _,tip,slope,intercept,*_ = roof_layout(s,True)
 
     def pitched(name,mat,d1,d2,start,end,h,lift):
         pitch_panel(hood,name,mat,CENTER+s*d1,CENTER+s*d2,start,end,slope,intercept,h,lift)
 
-    pitched("门廊瓦面",slate,0,crown_half,crown_y-.10,fy+.14,.08,.125)
-    pitched("山花厚封边",oak,0,crown_half+.02,crown_y-.144,crown_y+.19,.337,-.116)
-    pitched("山花木缘",teak,.12,crown_half,crown_y-.166,crown_y-.129,.215,-.111)
-    pitched("山花金属包边",frame,0,crown_half+.065,crown_y-.17,crown_y+.12,.161,.108)
-    pitched("山花泛水",frame,crown_half-.061,crown_half+.08,crown_y-.155,fy+.135,.244,.041)
-    pitched("内侧承梁",trim,0,crown_half,crown_y+.17,crown_y+.38,.252,-.254)
+    pitched("山花厚封边",oak,0,tip+.02,crown_y-.144,crown_y+.19,.303,-.116)
+    pitched("山花木缘",teak,.12,tip,crown_y-.166,crown_y-.129,.176,-.111)
+    pitched("山花金属包边",slate,0,tip+.065,crown_y-.17,crown_y+.12,.161,.108)
+    pitched("内侧承梁",trim,0,tip,crown_y+.17,crown_y+.38,.238,-.254)
     for j in range(12):
-        y=crown_y+(fy-crown_y)*j/12
-        pitched("檐下拼板",cedar[j%3],0,crown_half,y,y+(fy-crown_y)/12-.005,.165,0)
-        if j%3==0:
-            pitched("门廊立缝",copper,.083,crown_half,y-.024,y+.024,.071,.206)
-    for d in (2.43,4.99,7.08):
+        y = crown_y+(fy-crown_y)*j/12
+        pitched("檐下拼板",cedar[j%3],0,tip,y,y+(fy-crown_y)/12-.005,.029,-.089)
+    for d in ((2.43,4.99,7.08,9.62,12.16) if s<0 else (2.43,4.99,7.08)):
         x = CENTER+s*d
-        h = crown_peak-crown_pitch*d-.447
+        h = main_z(x)-.447
         box(hood,"出挑檩木",oak,(x,(crown_y+fy)/2,h),(.32,fy-crown_y+.415,.374),.021)
         box(hood,"檩头端木",teak,(x,crown_y-.22,h),(.287,.056,.333))
         box(hood,"檩端铁箍",iron,(x,crown_y-.034,h),(.342,.096,.393),.006)
@@ -61,7 +48,7 @@ for s in SIDES:
     box(hood,"门廊柱头",patina,(x,fy-.264,5.35),(.46,.69,2.69),.022)
     box(hood,"门廊抱头梁",oak,(x,fy-.52,4.61),(.44,1.42,.32))
     span(hood,"挑梁牛腿",teak,(x,fy-.04,3.08),(x,fy-1.041,4.51),.264,.235)
-    span(hood,"檩下长撑",oak,(x,portal_y,5.38),(x,crown_y+.53,7.19),.254,.262)
+    span(hood,"檩下长撑",oak,(x,portal_y,5.38),(x,crown_y+.53,RIDGE-pitch*portal_half-.447),.254,.262)
     for direction in SIDES:
         span(hood,"门廊斜撑",teak,(x,fy-.11,3.66),(x+direction*1.10,fy-.28,4.63),.214,.226)
     box(hood,"柱顶铁抱箍",iron,(x,portal_y,5.08),(.64,.506,.545))
@@ -73,7 +60,7 @@ for s in SIDES:
     stud(hood,(x,fy-.209,3.25),.041)
     box(hood,"山墙垂木",oak,(x,fy-.185,6.48),(.42,.504,1.91))
     box(hood,"两侧檐下横木",patina,(x+s*1.417,portal_y+.092,4.99),(2.63,.33,.404))
-    for d in (1.28,2.445):
+    for d in (2.445,):
         box(hood,"连梁铁箍",iron,(x+s*d,portal_y+.092,4.99),(.18,.352,.423))
         stud(hood,(x+s*d,portal_y-.098,4.99),.036)
     # Slim doubled frames flanking the unobstructed entrance.
@@ -140,13 +127,3 @@ sign_text.data.bevel_depth = 0
 sign_text.data.resolution_u = 8
 assert abs(lintel_w/(2*radius)-1.6)<.035
 assert abs(fan_height/(2*radius)-.34)<.01
-
-# Keep the page's suspended lights tied into the new roof. The metal drops
-# stop at the existing hanging rods and stay clear of the sky openings.
-for x in (-5.78,.52,7.48):
-    old_top=RIDGE-abs(x-CENTER)*(2.2/4.2)
-    new_top=RIDGE-abs(x-CENTER)*pitch
-    for y in ((4.30,-3.70) if x<0 else (3.87,-3.77)):
-        box(hood,"吊灯增高接杆",iron,(x,y,(old_top+new_top)/2),(.051,.051,new_top-old_top+.042))
-        box(hood,"吊灯木托",oak,(x,y,new_top-.151),(.248,.221,.214))
-        box(hood,"吊座铜箍",brass,(x,y,new_top-.249),(.102,.103,.053))

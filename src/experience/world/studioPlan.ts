@@ -18,11 +18,11 @@ export const layout = {
     mailX: -1.22,
     mailZ: 8.33,
 } as const;
-// Match the Blender trial placement on the forward half of the terrace.
+// The sheltered end of the west deck, beyond the open side doors.
 export const lounge = {
-    first: [-5.92, 4.9],
-    second: [-5.96, 3.05],
-    table: [-6.96, 3.94],
+    first: [-5.92, -6.95],
+    second: [-5.96, -8.8],
+    table: [-6.96, -7.91],
 } as const;
 export const exhibits = ['work', 'scan', 'robot'] as const;
 export type Exhibit = (typeof exhibits)[number];
