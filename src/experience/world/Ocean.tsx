@@ -71,6 +71,7 @@ void main(){
     water*=.76+.33*waves+.19*ripple;
     water+=vec3(.052,.079,.103)*waveShine;
     float foam=0.;
+    float opacity=1.;
     if(distanceToEye<43. && depth<2.4){
         float detail=(1.-smoothstep(14.,43.,distanceToEye))*(1.-smoothstep(1.3,2.4,depth));
         vec2 drift=p+vec2(-.27*t,.07*t);
@@ -90,7 +91,10 @@ void main(){
         float spray=grain(bubbles*2.47);
         float pores=grain(bubbles+spray*.33);
         float edge=depth+.039*(streak-.5)+.024*(spray-.5);
-        float lip=1.-smoothstep(.001,.021,edge);
+        // Blend just the last few centimetres of the swash into the wet
+        // ground. The foam crest travels slightly behind its thinning edge.
+        opacity=smoothstep(.0,.031,depth+.009*(spray-.5));
+        float lip=1.-smoothstep(.002,.020,abs(edge-.024));
         float froth=1.-smoothstep(.015,.07+.104*swirl,edge);
         float shards=smoothstep(.39,.58,.47*streak+.25*spray+.28*swirl+.34*(.5-pores));
         float outer=depth+.057*(streak-.5)+.07*(swirl-.5);
@@ -115,7 +119,7 @@ void main(){
     shade+=1.-smoothstep(.52,1.25,length(vec2((p.x+15.)*.44,p.y+13.46)));
     water*=1.-.39*shade;
     water=mix(water,vec3(.90,1.,.98),clamp(foam,0.,.97));
-    gl_FragColor=vec4(water,1.);
+    gl_FragColor=vec4(water,opacity);
     #include <colorspace_fragment>
 }`;
 
@@ -126,8 +130,9 @@ export function Ocean() {
         uniforms.t.value = clock.elapsedTime;
     });
     return (
-        <mesh geometry={geometry} userData={{ bayHit: 'water' }}>
+        <mesh geometry={geometry} userData={{ bayHit: 'water' }} renderOrder={-1}>
             <shaderMaterial
+                transparent
                 uniforms={uniforms}
                 vertexShader={`
             varying vec3 pos;

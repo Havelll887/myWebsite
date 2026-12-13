@@ -2,11 +2,14 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useEffect, useMemo } from 'react';
 import {
+    BufferGeometry,
     DoubleSide,
+    Euler,
     Float32BufferAttribute,
     IcosahedronGeometry,
     InstancedBufferAttribute,
     InstancedBufferGeometry,
+    Quaternion,
     SRGBColorSpace,
     TextureLoader,
 } from 'three';
@@ -15,7 +18,9 @@ import {
     garden,
     isLawn,
     cover,
+    grassEdge,
     ground,
+    pier,
     randomSource,
     roadDistance,
     shore,
@@ -46,6 +51,61 @@ function outcrop() {
     smoothed.computeVertexNormals();
     shape.dispose();
     return smoothed;
+}
+
+// A shallow ribbed fan, with its lip and hinge tucked into the sand.
+function scallop() {
+    const points = [],
+        indices = [];
+    const segments = 24;
+    for (let i = 0; i <= 5; i++) {
+        const t = i / 5;
+        for (let j = 0; j <= segments; j++) {
+            const a = (j / segments - 0.5) * 1.94;
+            const r = (0.09 + t) * (Math.cos(a) ** 0.45 + (j % 2) * 0.025);
+            const y = Math.sin(Math.PI * t) * (0.27 + (j % 2) * 0.062) * Math.cos(a * 1.56);
+            const k = points.length / 3;
+            points.push(r * Math.sin(a), y - 0.049, r * Math.cos(a) - 0.51);
+            if (i && j) {
+                const prev = k - segments - 1;
+                indices.push(prev - 1, k - 1, k, prev - 1, k, prev);
+            }
+        }
+    }
+    const shell = new BufferGeometry();
+    shell.setAttribute('position', new Float32BufferAttribute(points, 3));
+    shell.setIndex(indices);
+    shell.computeVertexNormals();
+    return shell;
+}
+
+// Leave the landing and the open centre clear. Use the existing rock batch
+// and a separate seed so adding a shell never moves the garden.
+function strandline(minerals: Batch, pebble: BufferGeometry) {
+    const r = randomSource(564);
+    const shell = scallop();
+    for (let i = 0; i < 16; i++) {
+        const z = -28.4 + i * 1.45 + r() * 0.9;
+        if (Math.abs(z - pier.z) < 3) continue;
+        const x = i % 3 ? shore(z) + 1.62 + r() * 0.92 : grassEdge(z) - 0.58;
+        for (let j = 0; j < 6; j++) {
+            const u = x + (r() - 0.5) * 0.63,
+                v = z + (r() - 0.5) * 1.18;
+            if (roadDistance(u, v) < 0.92) continue;
+            const h = ground(u, v);
+            const roll = Math.atan((ground(u + 0.05, v) - h) / 0.05);
+            const pitch = Math.atan((h - ground(u, v + 0.05)) / 0.05);
+            const s = 0.024 + 0.079 * r() ** 2;
+            const tilt = new Quaternion().setFromEuler(new Euler(pitch, r() * 6.28, roll, 'ZXY'));
+            if (j < 2) {
+                const size = 0.068 + s * 0.52;
+                minerals.add(shell, j ? '#fff2d2' : '#f59c79', [u, h, v], [size, size, size], tilt);
+            } else {
+                minerals.add(pebble, j % 2 ? '#bb8667' : '#906c65', [u, h, v], [s, s * 0.36, s * 0.71], tilt);
+            }
+        }
+    }
+    shell.dispose();
 }
 
 // Unit quads carry a world position, size, texture tile and tint for each tuft.
@@ -200,7 +260,7 @@ function grove() {
             z = 6 - r() * 66;
         if (
             isLawn(x, z) ||
-            x - shore(z) < 4.2 ||
+            x < grassEdge(z) + 0.38 ||
             roadDistance(x, z) < 2.25 ||
             walls.some((w) => intersects(x, z, w, 1.02))
         )
@@ -213,7 +273,7 @@ function grove() {
             z = 16 - r() * 121;
         if (
             (x < 40 && x > -35 && z < 15 && z > garden.back - 4.1) ||
-            x - shore(z) < 5 ||
+            x < grassEdge(z) + 0.82 ||
             roadDistance(x, z) < 1.8
         )
             continue;
@@ -227,7 +287,7 @@ function grove() {
         const side = roadDistance(x, z);
         if (
             isLawn(x, z) ||
-            x - shore(z) < 4.04 + 0.41 * r() ||
+            x < grassEdge(z) + 0.41 * r() ||
             side < 1.12 + 0.38 * r() ||
             walls.slice(0, 3).some((w) => intersects(x, z, w, 0.1))
         )
@@ -253,6 +313,7 @@ function grove() {
             [0, r() * 6, 0.12]
         );
     }
+    strandline(minerals, pebble);
     // A low border frames the garden without blocking the rear windows.
     for (let i = 0; i < 330; i++) {
         const x = 4 + 26.2 * r();
@@ -270,7 +331,7 @@ function grove() {
     for (let j = 0; j < 680; j++) {
         const x = (j % 2 === 0 ? -1 : 1) * (1.37 + r() * 2.14);
         const z = 3.95 - r() * 11.5;
-        if (roadDistance(x, z) < 1.31 || x - shore(z) < 4.45) continue;
+        if (roadDistance(x, z) < 1.31 || x < grassEdge(z) + 0.27) continue;
         const s = 0.18 + r() ** 1.6 * 0.43;
         const h = 0.68 + 0.31 * r();
         frond(

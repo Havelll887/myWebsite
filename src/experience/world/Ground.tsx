@@ -3,16 +3,17 @@ import { noiseGLSL } from './Ocean';
 
 export const trailShader: MeshLambertMaterial['onBeforeCompile'] = (program) => {
     program.vertexShader =
-        'varying vec3 land;\n' +
+        'attribute float sandMask; varying float beach; varying vec3 land;\n' +
         program.vertexShader.replace(
             '#include <begin_vertex>',
             `
         #include <begin_vertex>
         land=position;
+        beach=sandMask;
     `
         );
     program.fragmentShader =
-        'varying vec3 land;\n' +
+        'varying float beach; varying vec3 land;\n' +
         noiseGLSL +
         '\n' +
         program.fragmentShader.replace(
@@ -22,16 +23,32 @@ export const trailShader: MeshLambertMaterial['onBeforeCompile'] = (program) => 
         vec2 st=land.xz;
         float n=grain(st*1.8)+.46*grain(st*8.)+.24*grain(st*36.);
         float grit=grain(st*49.);
-        float sand=smoothstep(.08,.3,diffuseColor.r-diffuseColor.g);
-        diffuseColor.rgb*=.55+.41*n+.18*grit;
-        float wet=1.-smoothstep(.07,.54,land.y+.035*n);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.38,.22)*(.73+.22*n),wet*.74);
+        float trail=smoothstep(.08,.3,diffuseColor.r-diffuseColor.g)*(1.-beach);
+        diffuseColor.rgb*=mix(.55+.41*n+.18*grit,.80+.22*n+.11*grit,beach);
+        // Small, broken wind ripples on dry sand. Fade before their spacing
+        // drops below a few screen pixels, particularly at grazing angles.
+        float footprint=max(fwidth(st.x),fwidth(st.y));
+        if(beach>0. && land.y>-.2){
+            float drift=grain(st*vec2(.81,1.42));
+            float bend=grain(st*.55);
+            float phase=st.x*24.+st.y*4.+2.*sin(st.y*2.2+st.x*.9)+6.*drift+11.*bend;
+            float ridges=sin(phase)+.35*sin(2.*phase+.8);
+            float detail=(1.-smoothstep(.03,.095,footprint))*smoothstep(.33,.76,drift);
+            float level=land.y+.09*(n-.82)+.08*(bend-.5);
+            float wet=1.-smoothstep(.16,.52,level);
+            diffuseColor.rgb*=1.+.079*beach*(1.-wet)*detail*ridges;
+            // A thin receding film picks up the sky at low viewing angles.
+            float film=(1.-smoothstep(.08,.23,level))*smoothstep(-.2,-.07,land.y);
+            float grazing=1.-clamp(normalize(cameraPosition-land).y,0.,1.);
+            vec3 tide=vec3(.61,.36,.21)*(.8+.23*n)+vec3(.25,.3,.4)*film*(.35+grazing);
+            diffuseColor.rgb=mix(diffuseColor.rgb,tide,wet*beach*.84*smoothstep(-.2,-.07,land.y));
+        }
         float speck=smoothstep(.73,.92,grain(st*vec2(14.,25.)));
-        diffuseColor.rgb*=1.-speck*.17*sand;
+        diffuseColor.rgb*=1.-speck*(.17*trail+.12*beach);
         float rut=abs(abs(st.x+.065*cos(st.y*.9))-.55);
         float groove=1.-smoothstep(.04,.102,rut+.042*(grit-.5));
         float marks=smoothstep(.4,.62,fract(st.y*9.+rut*3.));
-        diffuseColor.rgb*=1.-smoothstep(-5.6,-2.7,st.y)*groove*(.072+.19*marks)*sand;
+        diffuseColor.rgb*=1.-smoothstep(-5.6,-2.7,st.y)*groove*(.072+.19*marks)*trail;
     `
         );
 };

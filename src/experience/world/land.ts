@@ -98,6 +98,17 @@ export function shore(z: number) {
     return -10 + 2.6 * sin(-z * 0.12) + 1.3 * cos(z * 0.19) - 26 * Math.exp(-((z + 65) ** 2) / 327);
 }
 
+// Horizontal section from the tide line to the middle of the sand/grass blend.
+// Match the original beach at either end and give the pier a five-metre plateau.
+const naturalSand = 4.18;
+export function beachWidth(z: number) {
+    return naturalSand + (7.8 - naturalSand) * smooth(z, -30, -18) * (1 - smooth(z, -13, -2));
+}
+
+export function grassEdge(z: number) {
+    return shore(z) + beachWidth(z);
+}
+
 function terrace(x: number, z: number, cx: number, cz: number, w: number, d: number) {
     return 1 - smooth(Math.max(Math.abs(x - cx) - w, Math.abs(z - cz) - d), 0, 3.8);
 }
@@ -120,7 +131,11 @@ export function isLawn(x: number, z: number) {
 // Shared by the terrain, wheel contacts, camera and navigation.
 export function ground(x: number, z: number) {
     const coast = x - shore(z);
-    const sand = clamp(0.155 * coast + 0.045 * sin(2 * x + z), -3, 0.7);
+    const extra = beachWidth(z) - naturalSand;
+    // Leave the swash and the dock approach intact. The new dry shelf rises
+    // only about 10 cm before the grassy bank picks up the remaining grade.
+    const shelf = extra * smooth(coast, 3.6, 7.8) * (0.028 + 0.005 * sin(1.8 * x + 0.75 * z));
+    const sand = clamp(0.155 * coast + 0.045 * sin(2 * x + z), -3, 0.7) + shelf;
     const hills =
         0.54 * sin(x * 0.23 + z * 0.17) + 0.43 * sin(0.37 * x - 0.14 * z) + 0.19 * cos(z * 0.63 - x * 0.5);
     const raised = smooth(-z, 19, 63);
@@ -135,7 +150,7 @@ export function ground(x: number, z: number) {
     const envelope = (1 - smooth(x, 36.5, 59)) * (1 - smooth(-z, 51.1, 67)) * (1 - smooth(z, 0, 12));
     // Keep a gentle slope on the headland beside the longer lawn. The tall
     // inland hills must not rise between the shore and the rear of the house.
-    const west = smooth(coast, 3.4, 9.85);
+    const west = smooth(coast, 3.4 + extra, 9.85 + 0.45 * extra);
     y = MathUtils.lerp(y, MathUtils.lerp(sand, yardHeight(x, z), west), envelope);
     y = MathUtils.lerp(y, workshop.floor, terrace(x, z, workshop.x, workshop.z, 5.1, 4));
     y = MathUtils.lerp(y, 5.8, terrace(x, z, tower.x, tower.z, 3.8, 3.8));
@@ -221,6 +236,7 @@ export function terrain() {
     grid.translate(9, 0, -31);
     const position = grid.attributes.position;
     const colors = new Float32Array(position.count * 3);
+    const sandMask = new Uint8Array(position.count);
     const lawn = new Color('#517539'),
         sun = new Color('#aac745'),
         dirt = new Color('#d89b64');
@@ -233,17 +249,18 @@ export function terrain() {
         const x = position.getX(i),
             z = position.getZ(i),
             y = ground(x, z);
-        const d = shore(z);
         const distance = roadDistance(x, z);
         const f =
             sin(x * 0.92 + sin(z * 1.47)) +
             sin(z * 0.69 + x * 1.23) * 0.58 +
             cos(x * 0.32 + z * 0.61) +
             rng() * 0.69;
-        const sandLine = x - d - 4.18 + f * 0.24;
+        const sandLine = x - grassEdge(z);
         const lane = distance + f * 0.085;
         const paint = smooth(lane, 0.9, 1.74);
-        const grass = smooth(sandLine, -0.5, 1.3);
+        const feather = 0.94 + 0.19 * f;
+        const grass = smooth(sandLine, -feather, feather);
+        sandMask[i] = Math.round(255 * (1 - grass));
         const wheel = Math.exp(-((lane - 0.52) ** 2) * 34);
         color.copy(lawn).lerp(sun, clamp(0.43 + f * 0.13 + 0.15 * sin(x * 0.16 - z * 0.37), 0, 1));
         color.lerp(dirt, 1 - paint).lerp(track, (1 - paint) * (0.57 - 0.43 * wheel + 0.08 * f));
@@ -259,6 +276,7 @@ export function terrain() {
         position.setY(i, y + (0.024 * f * paint - 0.024 * wheel) * grass * rough);
     }
     grid.setAttribute('color', new BufferAttribute(colors, 3));
+    grid.setAttribute('sandMask', new BufferAttribute(sandMask, 1, true));
     grid.computeVertexNormals();
     return grid;
 }
