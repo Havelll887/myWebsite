@@ -99,7 +99,14 @@ export function createDiorama() {
             const detail = kind === 'timber' ? `
                 vec2 p = vec2(localPos.x+localPos.z, localPos.y*3.5+localPos.z*.65);
                 float stripe = texture2D(grain,p*vec2(.36,.74)).b;
-                outgoingLight *= .69+.61*stripe;
+                // Echo the recessed panels on the chart wall. Keep the digital
+                // sweep on the miniature and leave the cabinet in warm room light.
+                float foot=smoothstep(.01,.21,localPos.y);
+                float lip=1.-smoothstep(.006,.095,abs(localPos.y-.578));
+                float brass=smoothstep(.36,.58,diffuseColor.r)*smoothstep(.16,.31,diffuseColor.g);
+                float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+                outgoingLight+=vec3(.28,.17,.06)*brass*(.31+sheen);
+                outgoingLight *= (.69+.61*stripe)*(.52+.48*foot)*(1.-.26*lip);
             ` : kind === 'hill' ? `
                 float h = localPos.y*12.;
                 float line = abs(fract(h)-.5)/max(.002,fwidth(h));

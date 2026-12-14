@@ -1,11 +1,11 @@
 """Background-only Cycles stages, excluded from the capture GLB."""
-from math import cos, sin, pi, radians, tau
+from math import cos, sin, pi
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
-from cabin_capture_mesh import Shapes, empty, linear
+from cabin_capture_mesh import linear
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW = ROOT / "docs/dawn-bay/reviews/cabin-capture"
@@ -67,52 +67,20 @@ def light(kind, loc, target, power, tint, radius):
     return aim(bpy.data.objects.new(kind, bulb), loc, target)
 
 
-def wicker():
-    """Proxy for lounge.first. Dimensions follow furnish.ts, chair ground at Z=0."""
-    s = Shapes()
-    cane, rim, feet, linen = "E5A257", "AA5928", "99502C", "FFF0CB"
-    for i in (-1, 1):
-        for j in (-1, 1):
-            s.rod(feet, (i*.34, j*.32, 0), (i*.27, j*.27, .39), .04, 16)
-            s.cyl(rim, (i*.336,j*.317,.034), .046,.035)
-    for h, r in [(.30,.47),(.394,.516),(.42,.5)]:
-        s.cyl(rim, (0,0,h), r,.036,64,bevel=.012)
-    for i in range(64):
-        x, y = cos(tau*i/64), sin(tau*i/64)
-        s.rod(cane, (.46*x,.46*y,.30), (.5*x,.5*y,.409), .014)
-    s.lathe(linen, (0,0,.485), [(.39,-.075),(.464,-.062),(.489,-.02),
-                                  (.49,.022),(.466,.058),(.40,.073)], 64)
-    s.cyl('F4CA90', (0,0,.487),.492,.008,64)
-    def back(a, h=1):
-        r = .47+.045*h
-        return (r*sin(a), r*cos(a), .379+h*(.405+.35*cos(a)))
-    for i in range(37):
-        a = (i-18)*1.69/18
-        s.rod(cane if i%2 else 'CF8544', back(a,0), back(a), .017)
-    for h, r in ((.95,.018),(.87,.011),(1,.038),(.24,.015)):
-        s.wire(rim if h<1 else cane, [back(i*1.69/32,h) for i in range(-32,33)], r, 10)
-    s.box(linen, (0,.34,.819), (.663,.212,.588),.104,5,(-.23,0,-.02))
-    with s.at((-.04,.131,.772),(-.22,-.08,-.11)):
-        s.box('ED6806',(0,0,0),(.518,.194,.473),.089,6)
-        # Woven half-sun emblem and the horizon stitch on the front cushion.
-        fan = [(0,-.098,-.064)] + [(.093*cos(i*pi/20),-.098,-.064+.093*sin(i*pi/20)) for i in range(21)]
-        s.add("FFF3CB",fan,[list(range(len(fan)))])
-        s.box("FFF3CB",(0,-.099,-.066),(.32,.004,.01))
-        for i in range(1,10):
-            a = i*pi/10
-            s.rod("FFF3CB",(.11*cos(a),-.099,-.064+.11*sin(a)),
-                  (.164*cos(a),-.099,-.064+.164*sin(a)), .007)
-    # Striped throw over the arm, including the fold over the cane.
-    for i in range(11):
-        y = -.24+i*.026
-        path = [(.28,.555),(.358,.579),(.39,.707+y*.58),(.464,.803+y*.58),
-                (.543,.794+y*.58),(.575,.704+y*.58),(.576,.384),(.583,.241+.022*cos(i))]
-        path = [(x+.01*sin(2*i),y,h) for x,h in path]
-        color = "20847B" if i%2 else "FFF1CE"
-        s.wire(color,path,.018)
-        x,y,z = path[-1]
-        s.rod(linen,(x,y,z), (x-.009,y,z-.052), .006)
-    s.finish(empty("TerraceChairA"))
+def terrace_chair():
+    """Use the same rocker and upholstery as the web terrace, in chair-local axes."""
+    bpy.ops.import_scene.gltf(filepath=str(ROOT / "public/models/cabin-decor.glb"))
+    chair = bpy.data.objects["TerraceChairA"]
+    meshes = [obj for obj in chair.children_recursive if obj.type == "MESH"]
+    if not meshes:
+        raise ValueError("TerraceChairA has no mesh children")
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH" and obj not in meshes:
+            obj.hide_render = True
+    chair.parent = None
+    chair.matrix_world = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    return meshes
 
 
 def chair_views(folder, motion=False):
@@ -122,19 +90,26 @@ def chair_views(folder, motion=False):
     scene.render.resolution_x = scene.render.resolution_y = 640
     scene.world.node_tree.nodes["Background"].inputs[0].default_value = (.43,.56,.7,1)
     scene.world.node_tree.nodes["Background"].inputs[1].default_value = .6
-    wicker()
+    meshes = terrace_chair()
     light("AREA", (-2,-2,3.8), (0,0,.5), 235,"FFE9BC",2)
     light("AREA", (1.1,1.5,2), (0,0,.6), 210,"FFB550",1.5)
     cam = camera((0,-3,1.8),(0,0,.6),48)
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 1.57
     # The held-out view and orbit are illustrations, never presented as reconstructed data.
     angles = [(.58,1.76),(-.42,1.65),(2.14,2.07),(.88,3.56)]
-    if motion:
-        angles.extend((.58 - .14*i, 1.76 + .27*sin(i*pi/12)) for i in range(1,13))
-    for i, (a,z) in enumerate(angles):
-        cam.location = (3*sin(a),-3*cos(a),z)
-        cam.rotation_euler = (Vector((0,0,.59))-cam.location).to_track_quat("-Z","Y").to_euler()
+    angles.extend((.58 - .14*i, 1.76 + .27*sin(i*pi/12)) for i in range(1,13))
+    # Frame the entire rocker, including the footrest. Use one scale throughout
+    # the sweep so the subject cannot grow or shrink between views.
+    target = Vector((0,-.06,.535))
+    views = [Vector((3*sin(a),-3*cos(a),z)) for a,z in angles]
+    corners = [obj.matrix_world @ Vector(corner) - target for obj in meshes for corner in obj.bound_box]
+    rotations = [(target-eye).to_track_quat("-Z","Y") for eye in views]
+    radius = max(max(abs(v.x), abs(v.y)) for q in rotations
+                 for v in (q.inverted() @ c for c in corners))
+    cam.data.ortho_scale = 2.06 * radius
+    for i, (eye, rotation) in enumerate(zip(views if motion else views[:4], rotations)):
+        cam.location = eye
+        cam.rotation_euler = rotation.to_euler()
         scene.render.filepath = str(folder / f"angle{i}.png")
         bpy.ops.render.render(write_still=True)
 

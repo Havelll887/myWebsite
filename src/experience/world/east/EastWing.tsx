@@ -3,21 +3,19 @@ import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DriveSession } from '../../player/Driver';
 import { studio } from '../land';
+import { useFurnishedModel } from '../furnitureFinish';
 import { BookMotion } from './bookMotion';
 import { followBookLanguage } from './bookLanguage';
 
 export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'paused'> }) {
     const { scene, animations } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/cabin-east.glb');
-    const { root, book, spine } = useMemo(() => {
-        const root = scene.clone();
+    const root = useFurnishedModel(scene);
+    const { book, spine } = useMemo(() => {
         const clip = animations.find((animation) => animation.name === 'EastPortfolio');
         const spine = root.getObjectByName('EastBook');
         if (!clip || !spine) throw new Error('Missing EastPortfolio or EastBook in cabin-east.glb');
-        root.traverse((node) => {
-            node.castShadow = node.receiveShadow = true;
-        });
-        return { root, book: new BookMotion(root, clip), spine };
-    }, [scene, animations]);
+        return { book: new BookMotion(root, clip), spine };
+    }, [root, animations]);
     useLayoutEffect(() => followBookLanguage(root), [root]);
 
     useFrame((_, delta) => {

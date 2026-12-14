@@ -79,7 +79,7 @@ def header():
         x,y=63+19*j,55+9*(j%2)
         d.ellipse((x-17,y-7,x+17,y+7),fill=(mint,orange,pale)[j])
     text(144,56,"3DGS",55)
-    text(324,58,"/  露台藤椅",37,muted)
+    text(324,58,"/  露台摇椅",37,muted)
     text(1681,57,"流程模拟",32,muted,"rm")
     for j,title in enumerate(titles):
         x,r = bounds[j],bounds[j+1]
@@ -270,7 +270,7 @@ def workflow_preview():
         frames.append(image.resize((1152,648),Image.Resampling.LANCZOS))
         times.append(ms)
 
-    frame(1,"绕着同一把藤椅，从不同角度采集画面",1800)
+    frame(1,"绕着同一把摇椅，从不同角度采集画面",1800)
     frame(2,"匹配画面中的共同特征，估计相机位置和朝向",2000)
     for n,ms in [(240,950),(860,850),(2600,1000)]:
         gaussians(n)
