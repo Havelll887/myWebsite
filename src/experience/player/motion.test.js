@@ -1,8 +1,11 @@
 /* eslint-env jest */
-import { displays, exhibits } from '../world/studioPlan';
+import { Mesh, PerspectiveCamera, PlaneGeometry } from 'three';
+import { displays, exhibits, gardenEntry, layout, reading } from '../world/studioPlan';
+import { CabinDoors } from '../world/doorMotion';
 import { TapPair } from './taps';
 import { nearby, clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { roomCamera } from './roomCamera';
+import { pick } from './picking';
 import {
     ground,
     garden,
@@ -298,7 +301,10 @@ test('T1 follows the accepted shell and keeps three times the original rear lawn
     expect(garden.back - (workshop.z + 3.4)).toBeCloseTo(4.7);
     for (let x = garden.left; x <= garden.right; x += 0.4)
         for (let z = garden.back; z < garden.front - 0.64; z += 0.4) {
-            if (!isLawn(x, z) || Math.abs(ground(x, z) - proposal.grade(x)) > 0.001 || !passable(x, z))
+            // Only the two edges of the rear landing, steps and open leaves take up lawn.
+            const u = x - studio.x, v = z - studio.z;
+            const bySteps = v >= gardenEntry.toe - 0.67 && Math.abs(u - gardenEntry.center) < 1.94;
+            if (!isLawn(x, z) || Math.abs(ground(x, z) - proposal.grade(x)) > 0.001 || (!bySteps && !passable(x, z)))
                 throw Error('garden obstruction ' + [x, z]);
         }
     expect(passable(23, -45.1)).toBe(true);
@@ -338,7 +344,7 @@ test('walk from the right-hand entry round the terrace and gardens without cross
         [3.73, -24.2],
         [11.5, -13.21],
         [30.7, -20],
-        [23.5, -22.9],
+        [26.9, -24.9],
         [5.98, -28.65],
         [5.94, -30.5],
         [4.94, -29.61],
@@ -346,6 +352,7 @@ test('walk from the right-hand entry round the terrace and gardens without cross
         expect(passable(x, z)).toBe(false);
     for (const [x, z] of [
         [8.3, -24.2],
+        [23.5, -22.9],
         [15.9, -16.2],
         [5.84, -24.2],
         [21.1, -13.1],
@@ -358,7 +365,89 @@ test('walk from the right-hand entry round the terrace and gardens without cross
         expect(passable(x, z)).toBe(true);
 });
 
+test('garden steps meet the lawn and landing, while the sides and divider block shortcuts', () => {
+    const x = studio.x + gardenEntry.center;
+    for (const [v, rise] of [[-12.74, 0], [-12.34, 0.11], [-11.94, 0.22], [-11.54, 0.33], [-10.5, 0.33]]) {
+        const z = studio.z + v;
+        expect(onBoards(x, z)).toBe(true);
+        expect(surface(x, z)).toBeCloseTo(studio.floor + rise);
+        expect(walkingTarget(x, z)).toEqual([x, z]);
+        for (const edge of [gardenEntry.left, gardenEntry.right]) {
+            expect(passable(studio.x + edge, z)).toBe(false);
+        }
+    }
+    expect(onBoards(x, studio.z - 12.75)).toBe(false);
+    for (const u of [10, 11.81, 13.69, 14, 16]) expect(passable(studio.x + u, studio.z + layout.back)).toBe(false);
+    for (const u of [12.95, 15, 18.6]) expect(passable(studio.x + u, studio.z - 3.18)).toBe(false);
+    for (const prop of Object.values(reading)) expect(passable(studio.x + prop.x, studio.z + prop.z)).toBe(false);
+});
+
+test('a click on the bevel of a garden tread lands there without selecting the entire cabin', () => {
+    const x = 24.65, z = -33.84;
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+    const camera = new PerspectiveCamera();
+    camera.position.set(x, 4, z + 1);
+    camera.lookAt(x, 3, z);
+    camera.updateMatrixWorld();
+    const plank = new Mesh(new PlaneGeometry(1, 1));
+    plank.position.set(x, 3, z);
+    plank.userData.bayHit = 'platform';
+    plank.updateMatrixWorld();
+    const click = () => pick(plank, camera, canvas, { clientX: 50, clientY: 50 });
+    expect(click()).toBe('studio');
+    plank.geometry.rotateX(-Math.atan(2 / 12));
+    const [a, b] = click();
+    expect(a).toBeCloseTo(x);
+    expect(b).toBeCloseTo(z);
+    plank.geometry.dispose();
+    plank.material.dispose();
+});
+
+test('Ray can round the divider, descend into the garden, turn back and reach every exhibit', () => {
+    const ray = new Companion();
+    const doors = new CabinDoors();
+    const local = (u, v) => [studio.x + u, studio.z + v];
+    ray.x = studio.x + 16.6;
+    ray.z = studio.z + 1.2;
+    for (const goal of [local(12.75, -15.5), local(12.75, -7), ...exhibits]) {
+        expect(ray.go(goal)).toBe(true);
+        let crossed = false;
+        for (let i = 0; ray.goal && i < 1200; i++) {
+            const prev = surface(ray.x, ray.z);
+            ray.step(1 / 60);
+            const u = ray.x - studio.x, v = ray.z - studio.z;
+            doors.step(u, v, 1 / 60);
+            if (!passable(ray.x, ray.z) || Math.abs(surface(ray.x, ray.z) - prev) > 0.03)
+                throw Error('invalid step ' + [u, v]);
+            if (v < layout.back + 0.12 && v > layout.back - gardenEntry.sweep) {
+                expect(Math.abs(u - gardenEntry.center)).toBeLessThan(0.25);
+                expect(doors.garden.fraction).toBe(1);
+                crossed = true;
+            }
+        }
+        expect(ray.goal).toBeNull();
+        if (typeof goal === 'string') expect(ray.near).toBe(goal);
+        else expect(crossed).toBe(true);
+    }
+});
+
+test('the boom respects both sides of the partition, the closed garden door and its low transom', () => {
+    const boom = (u, v, yaw, pitch, open = 1) => roomCamera(studio.x + u, studio.z + v, yaw, pitch, 8, open);
+    expect(boom(14, -1, Math.PI, 0.2).radius).toBeLessThan(2.08);
+    expect(boom(14, -5, 0, 0.2).radius).toBeLessThan(1.71);
+    expect(boom(12.75, -6, Math.PI, 0.2, 0).radius).toBeLessThan(4.5);
+    expect(boom(12.75, -15, 0, 0.2, 0.5).radius).toBeLessThan(3.54);
+    expect(boom(12.75, -15, 0, 0.2, 1).radius).toBe(boom(12.75, -15, 0, 0.2, 0).radius);
+    expect(boom(12.75, -9, Math.PI, 0.2).radius).toBeGreaterThan(3);
+    for (const v of [-11.5, -10.5, -10]) {
+        for (const yaw of [0, Math.PI]) {
+            expect(boom(12.75, v, yaw, 1).height).toBeLessThan(gardenEntry.head - layout.level - 0.1);
+        }
+    }
+});
+
 test('the long boom retracts at the east and west garden trees without losing the open view', () => {
+    expect(roomCamera(33.5, -12.6, 0.87, 0.2, 8.4).radius).toBeLessThan(5);
     const east = roomCamera(22.4, -39.1, 1.96, 0.49, 9.25);
     expect(east.radius).toBeLessThan(7);
     expect(roomCamera(5.38, -40.42, -2.19, 0.437, 7.26).radius).toBeLessThan(4.2);

@@ -1,4 +1,4 @@
-import { displays, exhibits, lounge, layout as plan } from './studioPlan';
+import { displays, divider, exhibits, gardenEntry, lounge, layout as plan, reading } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
 export type XZ = [number, number];
@@ -177,10 +177,15 @@ export function onPier(x: number, z: number) {
 export function onBoards(x: number, z: number) {
     const u = x - studio.x,
         v = z - studio.z;
+    if (v < plan.back - 1e-6)
+        return (
+            u >= gardenEntry.left - 1e-6 &&
+            u <= gardenEntry.right + 1e-6 &&
+            v >= gardenEntry.toe - 1e-6
+        );
     return (
         u >= plan.rail - 1e-6 &&
         u <= plan.east + 1e-6 &&
-        v >= plan.back - 1e-6 &&
         (v <= plan.porch + 1e-6 || (u >= plan.stairLeft - 1e-6 && v <= plan.toe + 1e-6))
     );
 }
@@ -189,6 +194,8 @@ export function surface(x: number, z: number) {
         const v = z - studio.z;
         // The three 11 cm rises share a continuous foot trajectory.
         if (v > plan.porch) return studio.floor + (plan.level * (plan.toe - v)) / (plan.toe - plan.porch);
+        if (v < gardenEntry.landing)
+            return studio.floor + (plan.level * (v - gardenEntry.toe)) / (gardenEntry.landing - gardenEntry.toe);
         const rug = Math.abs(x - studio.x - 4) < 2.325 && Math.abs(v + 6.72) < 1.7;
         return studio.floor + plan.level + (rug ? 0.019 : 0);
     }
@@ -398,10 +405,15 @@ function obstacle(x: number, z: number, rx: number, rz: number): Barrier {
 function span(l: number, b: number, r: number, f: number) {
     return obstacle((l + r) / 2, (b + f) / 2, (r - l) / 2, (f - b) / 2);
 }
-const { west, east, back, front, rail, porch, toe, stairLeft, door, doorHalf, sideDoor, sideHalf, study } =
-    plan;
+const { west, east, back, front, rail, porch, toe, stairLeft, door, doorHalf, sideDoor, sideHalf } = plan;
+const { center, half, hinge, sweep } = gardenEntry;
+export const gardenPortal = span(center - half, back - sweep, center + half, back + 0.2);
 export const studioShell = [
-    span(west, back, east, back + 0.2),
+    span(west, back, center - half, back + 0.2),
+    span(center + half, back, east, back + 0.2),
+    // Reserve the open leaves and their projecting pulls on the landing.
+    ...[-1, 1].map((s) => obstacle(center + s * hinge, back - sweep / 2, 0.115, sweep / 2)),
+    span(divider.end, divider.study, east - 0.2, divider.cinema),
     span(east - 0.2, back, east, front),
     span(west, front - 0.2, door - doorHalf, front),
     span(door + doorHalf, front - 0.2, east, front),
@@ -409,7 +421,6 @@ export const studioShell = [
     span(west, sideDoor + sideHalf, west + 0.2, front),
     // Open glass leaves project onto the west terrace.
     ...[-1, 1].map((s) => obstacle(west - 0.63, sideDoor + s * (sideHalf + 0.04), 0.63, 0.045)),
-    obstacle(study, sideDoor + 1.3, 0.105, 0.105),
     span(rail, back, west, back + 0.28),
     span(rail, back, rail + 0.35, porch),
     span(rail, porch - 0.28, west, porch),
@@ -420,6 +431,7 @@ const risers = [
     span(west, porch - 0.07, stairLeft, porch),
     span(stairLeft - 0.04, porch, stairLeft + 0.04, toe),
     span(east - 0.04, porch, east + 0.04, toe),
+    ...[gardenEntry.left, gardenEntry.right].map((u) => span(u - 0.04, gardenEntry.toe, u + 0.04, back)),
 ];
 export const stations = exhibits.map((id) => {
     const { x, z, rx, rz } = displays[id];
@@ -436,9 +448,7 @@ export const furniture = [
     ...[1.96, 6.3].map((x) => obstacle(x, -9.98, 1.25, 0.34)),
     obstacle(9.08, -10.072, 1.95, 0.238),
     obstacle(-0.87, 4.19, 2.5, 0.28),
-    obstacle(17.94, -7.02, 0.55, 2.78),
-    obstacle(16.08, -9.62, 1.29, 0.62),
-    obstacle(15.81, -7.19, 0.63, 0.93),
+    ...Object.values(reading).map(({ x, z, rx, rz }) => obstacle(x, z, rx, rz)),
     obstacle(18.11, 1.43, 0.38, 1.5),
     obstacle(...lounge.first, 0.53, 0.53),
     obstacle(...lounge.second, 0.53, 0.53),

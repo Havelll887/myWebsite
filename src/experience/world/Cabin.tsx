@@ -1,8 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { type Group, type Mesh, type Material } from 'three';
 import type { DriveSession } from '../player/Driver';
-import { DoorMotion } from './doorMotion';
 import { studio } from './land';
 import { bayProjection, useBayPanorama } from './Sky';
 import { floorShader, timberShader } from './Workshop';
@@ -68,23 +67,20 @@ function Finish({ kind, base }: { kind: string; base: boolean }) {
 }
 export function Cabin({ scene, session }: { scene: Group; session: DriveSession }) {
     const shell = useRef<Group>(null);
-    const doors = useMemo(() => ({ entry: new DoorMotion('entry'), terrace: new DoorMotion('terrace') }), []);
     // Driver steps Ray at priority -1. Only transform the displayed meshes,
     // leaving the cached GLB and its local vertex data in the closed pose.
-    useFrame((_, dt) => {
+    useFrame(() => {
         if (!shell.current || session.paused) return;
-        const u = session.ray.x - studio.x;
-        const v = session.ray.z - studio.z;
-        const entry = doors.entry.step(u, v, Math.min(dt, 0.1));
-        const terrace = doors.terrace.step(u, v, Math.min(dt, 0.1));
+        const { entry, terrace, garden } = session.doors;
         for (const part of shell.current.children) {
             const { leaf, pivot, slide, swing } = part.userData;
             if (!leaf) continue;
             if (slide) {
-                part.position.x = slide * entry;
+                part.position.x = slide * entry.fraction;
             } else {
                 // Rotate about the hinge in cabin space: p + R * (vertex - p).
-                part.rotation.y = swing * terrace;
+                const door = leaf.startsWith('Garden') ? garden : terrace;
+                part.rotation.y = swing * door.fraction;
                 part.position.fromArray(pivot).negate().applyQuaternion(part.quaternion);
                 part.position.x += pivot[0];
                 part.position.y += pivot[1];
@@ -99,6 +95,7 @@ export function Cabin({ scene, session }: { scene: Group; session: DriveSession 
                 if (!mesh.isMesh) return null;
                 const kind = (mesh.material as Material).name;
                 const base = mesh.name === 'CabinBaseWood';
+                const platform = base || mesh.name === 'CabinBaseMetal';
                 const glass = kind === 'Glass';
                 return (
                     <mesh
@@ -108,7 +105,7 @@ export function Cabin({ scene, session }: { scene: Group; session: DriveSession 
                         receiveShadow={!glass}
                         castShadow={!glass && kind !== 'Glow'}
                         renderOrder={glass ? 2 : 0}
-                        userData={{ ...mesh.userData, bayHit: base ? 'platform' : 'studio' }}
+                        userData={{ ...mesh.userData, bayHit: platform ? 'platform' : 'studio' }}
                     >
                         <Finish kind={kind} base={base} />
                     </mesh>

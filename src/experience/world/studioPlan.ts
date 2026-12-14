@@ -1,4 +1,4 @@
-// T0 measurements, in metres from the Blender origin. +Z points to the front steps.
+// Measurements in metres from the Blender origin. +Z points to the front steps.
 // The doors, collisions, placement and the camera all use these local coordinates.
 export const layout = {
     west: -3.6,
@@ -17,6 +17,24 @@ export const layout = {
     sideHalf: 1.2,
     mailX: -1.22,
     mailZ: 8.33,
+} as const;
+// The rear leaves swing out over the landing, towards negative Z.
+export const gardenEntry = {
+    center: 12.75,
+    half: 0.9,
+    hinge: 0.94,
+    sweep: 0.96,
+    head: 2.83,
+    left: 11.49,
+    right: 14.01,
+    landing: -11.54,
+    toe: -12.74,
+} as const;
+export const divider = { end: 12.95, study: -3.29, cinema: -3.08 } as const;
+export const reading = {
+    north: { x: 16.15, z: -9.65, rx: 2.2, rz: 0.5 },
+    east: { x: 17.85, z: -7.35, rx: 0.5, rz: 1.8 },
+    table: { x: 15.445, z: -6.875, rx: 0.925, rz: 0.625 },
 } as const;
 // The sheltered end of the west deck, beyond the open side doors.
 export const lounge = {

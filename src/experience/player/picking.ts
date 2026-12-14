@@ -1,6 +1,6 @@
 import { Camera, Object3D, Raycaster, Vector2 } from 'three';
 import type { Fixture } from '../world/fixtures';
-import { onBoards, pier, type XZ } from '../world/land';
+import { onBoards, pier, surface, type XZ } from '../world/land';
 import { clearance, walkingTarget } from './motion';
 
 export type Selection = Fixture | 'dock' | XZ | 'water' | 'edge' | 'blocked' | 'halt';
@@ -31,7 +31,15 @@ export function pick(
     const { x, z } = hit.point;
     const kind = hit.object.userData.bayHit;
     if (kind === 'platform') {
-        if (!onBoards(x, z) || !hit.face || hit.face.normal.y < 0.65) return 'studio';
+        // The plank bevel rises 12 mm in 2 mm (normal.y ≈ 0.164). Pick it
+        // like the tread, but exclude vertical risers and raised trim.
+        if (
+            !onBoards(x, z) ||
+            !hit.face ||
+            hit.face.normal.y < 0.12 ||
+            Math.abs(hit.point.y - surface(x, z)) > 0.125
+        )
+            return 'studio';
         return walkingTarget(x, z) ?? 'blocked';
     }
     if (kind === 'land' || kind === 'pier') {

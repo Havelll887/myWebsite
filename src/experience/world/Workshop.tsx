@@ -5,7 +5,7 @@ import { noiseGLSL } from './Ocean';
 import { lanterns } from './furnish';
 
 import { windRose } from './prints';
-import { displays, type Exhibit } from './studioPlan';
+import { displays, reading, type Exhibit } from './studioPlan';
 
 function point(id: Exhibit) {
     const { x, z } = displays[id];
@@ -172,8 +172,9 @@ export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, rend
         ao*=smoothstep(.0,.5,length(max(abs(foot-vec2(4.,-6.71))-vec2(.92,.33),0.)));
         ao*=smoothstep(.06,.62,length(foot-vec2(-1.35,-8.87)));
         ao*=smoothstep(.01,.56,length(foot-vec2(8.54,-6.78)));
-        ao*=smoothstep(.04,.5,length(max(abs(foot-vec2(15.81,-7.19))-vec2(.54,.87),0.)));
-        ao*=smoothstep(.05,.56,length(max(abs(foot-vec2(17.88,-7.02))-vec2(.5,2.54),0.)));
+        ${Object.values(reading).map(({ x, z, rx, rz }) =>
+            `ao*=smoothstep(.05,.56,length(max(abs(foot-vec2(${x},${z}))-vec2(${rx},${rz}),0.)));`
+        ).join('\n')}
         ao*=smoothstep(0.,.49,min(edges.x,edges.y));
         float leg=min(length(abs(cart)-vec2(.555,.351)),length(abs(desk)-vec2(1.228,.391)));
         leg=min(leg,min(length(instrument-vec2(0.,-.584)),length(vec2(abs(instrument.x),instrument.y)-vec2(.506,.292))));

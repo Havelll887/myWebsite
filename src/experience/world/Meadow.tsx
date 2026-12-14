@@ -1,7 +1,7 @@
 import { useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
-import { isLawn, ground, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth } from './land';
+import { isLawn, ground, onBoards, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth } from './land';
 
 // One instanced fan of tapered, bent blades. Only the tips flutter.
 function meadow() {
@@ -58,8 +58,11 @@ function meadow() {
             (0.29 + 0.71 * growth) *
             (isLawn(x, z) ? 0.56 : near ? 1 : 1.44) *
             (0.45 + 0.55 * smooth(edge, -0.32, 0.88));
+        const hue = 0.36 + 0.36 * r() + 0.16 * patch, lean = r() * 0.94 - 0.47;
+        // Keep the existing meadow seed sequence when omitting the new rear steps.
+        if (onBoards(x, z)) continue;
         tufts.push(x, ground(x, z) - 0.058, z, size);
-        paint.push(0.36 + 0.36 * r() + 0.16 * patch, cover(x, z), r() * 0.94 - 0.47);
+        paint.push(hue, cover(x, z), lean);
     }
     grass.setIndex(indices);
     grass.setAttribute('position', new Float32BufferAttribute(blades, 3));

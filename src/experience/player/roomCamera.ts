@@ -1,5 +1,10 @@
-import { layout } from '../world/studioPlan';
-import { studio, studioShell, trees, stations, furniture, smooth, type Barrier } from '../world/land';
+import { gardenEntry, layout } from '../world/studioPlan';
+import {
+    gardenPortal, studio, studioShell, trees, stations, furniture, ground, surface, smooth, type Barrier,
+} from '../world/land';
+
+const canopyRadius = 3.65;
+const trunks = trees.map(([x, z]) => ({ x, z, base: ground(x, z) }));
 
 // A door opening leaves the boom free to travel between two rooms.
 function entry(x: number, z: number, dx: number, dz: number, box: Barrier) {
@@ -11,7 +16,7 @@ function entry(x: number, z: number, dx: number, dz: number, box: Barrier) {
     return enter > 0 && enter <= Math.min(Math.max(a, b), Math.max(c, d)) ? enter : Infinity;
 }
 
-export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoom: number) {
+export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoom: number, gardenOpen = 0) {
     const { rail, east, back, front, west, study } = layout;
     const u = x - studio.x,
         v = z - studio.z;
@@ -25,11 +30,15 @@ export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoo
     // Ease in at the sides of a canopy, before the lens reaches the branches.
     // Only shorten the boom; keep the chosen yaw, pitch and zoom in the session.
     if (offset > 0) {
-        for (const [tx, tz] of trees) {
+        const eye = surface(x, z) + 0.55;
+        for (const { x: tx, z: tz, base } of trunks) {
             const along = (tx - x) * dx + (tz - z) * dz;
             if (along <= 0 || along > outside + 4.5) continue;
             const lateral = Math.abs((tx - x) * dz - (tz - z) * dx);
-            const reach = 0.72 + 3.65 * smooth(0.55 + along * slope, 1.46, 3.18);
+            // The east lane slopes away. A low orbit can clear the trunk
+            // but climb into the far half of the crown before reaching the lens.
+            const far = Math.min(outside, along + canopyRadius);
+            const reach = 0.72 + canopyRadius * smooth(eye - base + far * slope, 1.46, 3.18);
             if (lateral >= reach) continue;
             const influence =
                 (1 - smooth(lateral, reach * 0.53, reach)) *
@@ -45,6 +54,18 @@ export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoo
     if (offset > zoom + 1 && radius === outside) return null;
     // Wall returns also matter when circling outside or looking back from the lawn.
     for (const wall of studioShell) radius = Math.min(radius, entry(x, z, dx, dz, wall));
+    // The lower garden transom spans the passage. Keep the boom outside the
+    // swing until both leaves have cleared it, even when looking in from the lawn.
+    const inPortal =
+        Math.abs(x - gardenPortal.x) <= gardenPortal.rx + 0.16 &&
+        Math.abs(z - gardenPortal.z) <= gardenPortal.rz + 0.16;
+    const portal = inPortal ? 0 : entry(x, z, dx, dz, gardenPortal);
+    if (portal < radius) {
+        // Bring a long boom back through the opening before the closing delay
+        // expires. The camera is already on Ray's side when the leaves move.
+        const retract = gardenOpen < 1 && !inPortal ? 1 : smooth(portal, 0.9, 2.45);
+        radius = portal + (radius - portal) * (1 - retract);
+    }
     let minHeight = 0;
     for (const prop of furniture) {
         const distance = entry(x, z, dx, dz, prop);
@@ -61,7 +82,11 @@ export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoo
     const westRoof = 1 - smooth(spanMin, west - 0.8, west + 1.5);
     const eastRoof = smooth(spanMax, study - 1, study + 1);
     const ceiling = Math.min(3.67 - 1.47 * westRoof, 3.67 - 1.06 * eastRoof);
-    const limit = ceiling + (1 - mix) * zoom;
+    const roofLimit = ceiling + (1 - mix) * zoom;
+    const header = gardenEntry.head - layout.level - 0.18;
+    const toDoor = Math.max(Math.abs(u - gardenEntry.center) - gardenEntry.half, Math.abs(v - back));
+    const headroom = portal < radius ? header : header + smooth(toDoor, 0.55, 1.35) * zoom;
+    const limit = Math.min(roofLimit, headroom);
     radius = Math.min(radius, (limit - 0.67) / slope);
     const distance = radius / Math.cos(pitch);
     const close = 1 - smooth(distance, 0.82, 2.75);

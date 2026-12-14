@@ -28,12 +28,11 @@ export class Batch {
 
     private frame?: Matrix4;
     // Place a whole group of parts without adding sub-meshes or draw calls.
-    place(from: XYZ, to: XYZ, turn: number, build: (batch: Batch) => void) {
+    place(from: XYZ, to: XYZ, turn: number, build: (batch: Batch) => void, scale?: XYZ) {
         const parent = this.frame;
-        this.frame = new Matrix4()
-            .makeRotationY(turn)
-            .setPosition(...to)
-            .multiply(new Matrix4().makeTranslation(-from[0], -from[1], -from[2]));
+        this.frame = new Matrix4().makeRotationY(turn).setPosition(...to);
+        if (scale) this.frame.scale(new Vector3(...scale));
+        this.frame.multiply(new Matrix4().makeTranslation(-from[0], -from[1], -from[2]));
         if (parent) this.frame.premultiply(parent);
         build(this);
         this.frame = parent;

@@ -10,7 +10,8 @@ import { Companion } from './motion';
 import { promptAnchors, type Fixture } from '../world/fixtures';
 import { pick, type Selection } from './picking';
 import type { BaySound } from '../sound';
-import { clamp, surface, onPier, onBoards } from '../world/land';
+import { clamp, studio, surface, onPier, onBoards } from '../world/land';
+import { CabinDoors } from '../world/doorMotion';
 const portraitAngle = 0.632;
 const landscapeAngle = -0.076;
 const openingPitch = 0.31;
@@ -19,6 +20,7 @@ const openingDistance = 5.6;
 export class DriveSession {
     portrait = false;
     ray = new Companion();
+    doors = new CabinDoors();
     paused = false;
     cameraYaw = landscapeAngle;
     pitch = openingPitch;
@@ -29,6 +31,7 @@ export class DriveSession {
     reset() {
         this.visitOnArrival = null;
         this.ray.reset();
+        this.doors = new CabinDoors();
         this.cameraYaw = this.portrait ? portraitAngle : landscapeAngle;
         this.pitch = this.portrait ? 0.465 : openingPitch;
         this.zoom = this.portrait ? 5.65 : openingDistance;
@@ -57,7 +60,7 @@ const directions: Record<string, string> = {
 function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt: number) {
     const { x, z } = s.ray;
     const { cameraYaw: yaw, pitch, zoom } = s;
-    const room = roomCamera(x, z, yaw, pitch, zoom);
+    const room = roomCamera(x, z, yaw, pitch, zoom, s.doors.garden.fraction);
     const target = room?.radius ?? zoom * Math.cos(pitch);
     // Pull in before the near plane touches a wall. Ease the return past a door jamb.
     const last = s.cameraRadius ?? target;
@@ -248,6 +251,7 @@ export function Driver({
         const hits = ray.boundaryHits;
         const step = model.footfall(ray.distance);
         for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
+        s.doors.step(ray.x - studio.x, ray.z - studio.z, dt);
         if (step !== model.footfall(ray.distance)) sound.step(onPier(ray.x, ray.z) || onBoards(ray.x, ray.z));
         if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
         if (ray.boundaryHits !== hits) onBoundary();

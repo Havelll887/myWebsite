@@ -1,5 +1,5 @@
 import { type Group, Raycaster, CylinderGeometry, ExtrudeGeometry, Shape, TorusGeometry } from 'three';
-import { lounge } from './studioPlan';
+import { lounge, reading } from './studioPlan';
 import { Batch, XYZ } from './batch';
 import { studio, randomSource } from './land';
 
@@ -155,7 +155,11 @@ function nautical(b: Batch) {
     }
     b.ellipsoid(brass, at(-4.501, 2.24, 0.44), [0.025, 0.037, 0.037]);
     dial.dispose();
-    // A miniature cutter on the west shelf, with a shallow curved hull.
+}
+
+function shipShelf(b: Batch) {
+    const blue = '#244653',
+        cream = '#f2da99';
     b.box(oak, at(-4.593, 1.557, -1.402), [0.41, 0.074, 2.002]);
     for (const z of [-2.12, -0.705]) {
         b.beam(wood, at(-4.756, 1.267, z), at(-4.461, 1.542, z), 0.056);
@@ -334,6 +338,8 @@ export function furnish(shell: Group) {
     // Keep the central passage open, from the main doors to the sea-facing pair.
     b.place(at(1.04, 0.32, -1.18), at(-1.35, 0.33, -8.87), Math.PI / 2, swivel);
     b.place(at(-4.725, 0.32, 0.44), at(10.41, 0.33, -10.259), -Math.PI / 2, nautical);
+    // Left of the clock, on solid wall rather than across the new doorway.
+    b.place(at(-4.725, 0.32, -1.402), at(8.68, 0.33, -10.259), -Math.PI / 2, shipShelf);
     b.place(at(-3.44, 0.32, -2.936), at(18.08, 0.33, 1.43), -Math.PI / 2, archive);
     // A freestanding drafting board and tool rail behind the two instruments.
     b.place(at(0, 0.33, -3.16), at(-1.9, 0.33, 4.09), Math.PI, pinboard);
@@ -378,13 +384,17 @@ export function furnish(shell: Group) {
     chair(b, 8.54, -6.78, '#648e81');
     b.pole(wood, at(8.6, 0.56, -8.03), 0.123, 0.469);
     b.pole(oak, at(8.6, 0.813, -8.03), 0.35, 0.071, 1, 32);
-    // The window seat returns along the north wall.
-    for (const z of [-8.29, -5.75]) b.place(at(3.68, 0.32, 1.12), at(17.88, 0.33, z), 0, bench);
-    b.place(at(3.68, 0.32, 1.12), at(16.08, 0.33, -9.62), Math.PI / 2, bench);
-    for (const z of [-7.89, -6.49]) b.box(wood, at(15.81, 0.58, z), [0.97, 0.51, 0.085]);
-    b.cushion(oak, at(15.81, 0.863, -7.19), [1.22, 0.076, 1.84]);
-    b.box('#335867', at(15.81, 0.958, -7.19), [0.49, 0.102, 0.77], [0, 0.1, 0]);
-    b.box('#eece87', at(15.81, 0.958, -7.19), [0.48, 0.072, 0.781], [0, 0.1, 0]);
+    // Fit the same seat modules between the garden jamb and the divider.
+    const { east, north, table } = reading;
+    const seat = at(3.68, 0.32, 1.12);
+    for (const s of [-0.5, 0.5]) {
+        b.place(seat, at(east.x, 0.33, east.z + s * east.rz), 0, bench, [1 / 1.43, 1, east.rz / 2.58]);
+        b.place(seat, at(north.x + s * north.rx, 0.33, north.z), Math.PI / 2, bench, [1 / 1.43, 1, north.rx / 2.58]);
+    }
+    for (const s of [-1, 1]) b.box(wood, at(table.x + s * 0.7, 0.58, table.z), [0.085, 0.51, 0.97]);
+    b.cushion(oak, at(table.x, 0.863, table.z), [2 * table.rx, 0.076, 2 * table.rz]);
+    b.box('#335867', at(table.x, 0.958, table.z), [0.77, 0.102, 0.49], [0, 0.1, 0]);
+    b.box('#eece87', at(table.x, 0.958, table.z), [0.781, 0.072, 0.48], [0, 0.1, 0]);
     // Turn the pair toward the tea table about their circular seat centres.
     for (const [[x, z], angle, colour] of [
         [lounge.first, 2.05, '#df8632'],

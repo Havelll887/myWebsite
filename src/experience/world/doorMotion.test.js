@@ -1,12 +1,13 @@
 /* eslint-env jest */
-import { DoorMotion } from './doorMotion';
-import { layout } from './studioPlan';
+import { CabinDoors, DoorMotion } from './doorMotion';
+import { gardenEntry, layout } from './studioPlan';
 import { studio } from './land';
 import { Companion } from '../player/motion';
 
 const { front, door, west, sideDoor } = layout;
 const main = [door, front];
 const sea = [west, sideDoor];
+const rear = [gardenEntry.center, layout.back];
 const hall = [4, 0];
 const lounge = [-5.92, -6.95];
 
@@ -17,23 +18,28 @@ function settle(motion, point, time = 2) {
 }
 
 test('each pair starts closed and responds only to Ray near that opening', () => {
-    const entry = new DoorMotion('entry');
-    const terrace = new DoorMotion('terrace');
+    const { entry, terrace, garden } = new CabinDoors();
     for (const point of [hall, lounge, [-2.55, -8.01], [-1.22, 8.33]]) {
         expect(settle(entry, point)).toBe(0);
         expect(settle(terrace, point)).toBe(0);
+        expect(settle(garden, point)).toBe(0);
     }
     expect(settle(entry, main)).toBe(1);
     expect(settle(terrace, main)).toBe(0);
     expect(settle(entry, sea)).toBe(0);
     expect(settle(terrace, sea)).toBe(1);
     expect(settle(terrace, lounge)).toBe(0);
+    expect(settle(garden, rear)).toBe(1);
+    expect(settle(entry, rear)).toBe(0);
+    expect(settle(terrace, rear)).toBe(0);
 });
 
-test.each(['entry', 'terrace'])('%s holds for a pause or reversal and closes after exit', (name) => {
+test.each([
+    ['entry', main, [door, front + 3.3]],
+    ['terrace', sea, [west + 2.65, sideDoor]],
+    ['garden', rear, [gardenEntry.center, layout.back + 2.65]],
+])('%s holds for a pause or reversal and closes after exit', (name, point, approach) => {
     const motion = new DoorMotion(name);
-    const point = name === 'entry' ? main : sea;
-    const approach = name === 'entry' ? [door, front + 3.3] : [west + 2.65, sideDoor];
     const starting = motion.step(...approach, 0.05);
     expect(starting).toBeGreaterThan(0);
     expect(starting).toBeLessThan(1);
@@ -45,16 +51,20 @@ test.each(['entry', 'terrace'])('%s holds for a pause or reversal and closes aft
     expect(settle(motion, hall)).toBe(0);
 });
 
-test.each([10, 30, 60])('both routes clear at full speed from either side at %i fps', (fps) => {
+test.each([10, 30, 60])('all three routes clear at full speed from either side at %i fps', (fps) => {
     for (const sign of [-1, 1]) {
         const frontDoor = new DoorMotion('entry');
         const side = new DoorMotion('terrace');
+        const garden = new DoorMotion('garden');
         for (let d = 5; d >= -0.63; d -= 4.4 / fps) {
             const a = frontDoor.step(door, front + 0.167 + sign * d, 1 / fps);
             const b = side.step(west + (sign < 0 ? -1.26 : 0) + sign * d, sideDoor, 1 / fps);
+            const v = layout.back - (sign < 0 ? gardenEntry.sweep : 0) + sign * d;
+            const c = garden.step(gardenEntry.center, v, 1 / fps);
             if (d < 0.82) {
                 expect(a).toBe(1);
                 expect(b).toBe(1);
+                expect(c).toBe(1);
             }
         }
     }
