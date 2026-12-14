@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
 import { BufferAttribute, PlaneGeometry } from 'three';
 import { ground } from './land';
+import { bayLightGLSL, skyUniforms } from './daylight';
 
 // Smooth value noise with no texture allocation, shared by land and ocean.
 export const noiseGLSL = `
@@ -37,6 +38,7 @@ const surfaceShader = `
 varying vec3 pos;
 varying float waterDepth;
 uniform float t;
+${bayLightGLSL}
 ${noiseGLSL}
 // Distance to the two closest sites. Their difference draws a broken network
 // of light on the seabed and small pockets in the foam.
@@ -107,25 +109,27 @@ void main(){
         foam+=.48*(1.-smoothstep(.11,.27,wake))+.29*(1.-smoothstep(.0,.036,abs(wake-.33-.065*sin(2.*t))))*shards;
         foam*=detail;
     }
-    vec2 dir=normalize(view.xz);
-    float angle=length(dir-vec2(-.643,-.766));
-    float sun=exp(-angle*angle*235.);
+    float sun=bayReflection(view);
+    float day=max(bayLight.x,bayLight.y);
+    vec3 tint=mix(vec3(.133,.157,.38),vec3(1.),day);
+    water*=tint;
     float highlights=smoothstep(.65,.81,ripple+.035*sun);
     float horizon=smoothstep(32.,184.,distanceToEye);
-    water=mix(water,vec3(.24,.39,.70),horizon);
-    water+=vec3(1.,.49,.18)*sun*(.014+highlights*.89*smoothstep(.018,.65,depth)+.42*horizon);
-    water+=vec3(1.,.78,.54)*.29*smoothstep(.86,.94,fine)*smoothstep(.61,.77,wide);
+    water=mix(water,bayHorizon,horizon);
+    float arc=exp(-3.*abs(view.y+baySunDir.y));
+    water+=bayGlint*sun*(.014+highlights*(.56+.48*arc)*smoothstep(.018,.65,depth)+.42*horizon);
+    water+=tint*vec3(1.,.78,.54)*.29*smoothstep(.86,.94,fine)*smoothstep(.61,.77,wide);
     float shade=(1.-smoothstep(.7,1.9,abs(p.y+16.)))*smoothstep(-19.,-17.,p.x);
     shade+=1.-smoothstep(.52,1.25,length(vec2((p.x+15.)*.44,p.y+13.46)));
     water*=1.-.39*shade;
-    water=mix(water,vec3(.90,1.,.98),clamp(foam,0.,.97));
+    water=mix(water,tint*vec3(.90,1.,.98),clamp(foam,0.,.97));
     gl_FragColor=vec4(water,opacity);
     #include <colorspace_fragment>
 }`;
 
 export function Ocean() {
     const geometry = useMemo(oceanGrid, []);
-    const uniforms = useMemo(() => ({ t: { value: 0 } }), []);
+    const uniforms = useMemo(() => ({ t: { value: 0 }, ...skyUniforms }), []);
     useFrame(({ clock }) => {
         uniforms.t.value = clock.elapsedTime;
     });

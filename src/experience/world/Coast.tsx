@@ -12,6 +12,7 @@ import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
 import { floorShader, furnitureShader, timberShader, LampGlows } from './Workshop';
+import { bindDaylight } from './cabinLight';
 
 export function useGeometry(build: () => BufferGeometry) {
     const geometry = useMemo(build, [build]);
@@ -20,12 +21,14 @@ export function useGeometry(build: () => BufferGeometry) {
 }
 
 const lampGlass: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
+    bindDaylight(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
         float opal=step(.94,diffuseColor.r)*step(.74,diffuseColor.g)*step(.36,diffuseColor.b);
         float light=abs(dot(normal,normalize(vViewPosition)));
-        outgoingLight=mix(outgoingLight,mix(vec3(1.,.38,.063),vec3(1.32,1.06,.55),light),opal);
+        vec3 core=mix(vec3(1.,.38,.063),vec3(1.32,1.06,.55),light);
+        outgoingLight=mix(outgoingLight,core,opal*lampPower());
         #include <opaque_fragment>
     `
     );
@@ -34,6 +37,7 @@ const lampGlass: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
 // Thin petals transmit some of the window light even with their backs
 // to the sun. Only the glazed pot gets a crisp environmental reflection.
 const ceramicAndLeaves: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
+    bindDaylight(shader);
     shader.vertexShader =
         'varying float height;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nheight=position.y;');
@@ -49,8 +53,8 @@ const ceramicAndLeaves: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
         float bounce=mix(.29,.49,leaf)+.21*petal;
         float rim=pow(1.-abs(dot(eye,normal)),3.);
         float glint=smoothstep(.93,.977,dot(reflectDir,normalize(vec3(-.56,.61,.57))));
-        outgoingLight+=diffuseColor.rgb*vec3(1.1,1.,.88)*bounce;
-        outgoingLight+=mix(.23*glint,.05*rim,leaf)*vec3(1.,.78,.49);
+        outgoingLight+=diffuseColor.rgb*vec3(1.1,1.,.88)*bounce*mix(.19,1.,cabinDay);
+        outgoingLight+=mix(.23*glint,.05*rim,leaf)*vec3(1.,.78,.49)*cabinDay;
         #include <opaque_fragment>
     `
         );
@@ -92,7 +96,7 @@ export function Coast({ work, session }: { work: string; session: DriveSession }
             <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={furnitureShader} />
             </mesh>
-            <Studio assets={scene} label={work} />
+            <Studio assets={scene} label={work} time={session.time} />
             {lanterns.map((p, i) => (
                 <mesh
                     key={'lamp' + i}

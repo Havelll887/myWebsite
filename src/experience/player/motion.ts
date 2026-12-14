@@ -16,6 +16,7 @@ import {
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
 import { layout } from '../world/studioPlan';
+import { clockFace } from '../world/clockPlan';
 function approachPoint(id: (typeof exhibits)[number]) {
     const [x, z] = displays[id].approach;
     return { x: studio.x + x, z: studio.z + z };
@@ -24,6 +25,7 @@ export const places = {
     dock: { x: -15, z: -16 },
     studio: approachPoint('work'),
     mail: { x: studio.x + layout.mailX, z: studio.z + layout.mailZ + 1.4 },
+    clock: { x: studio.x + clockFace.x, z: studio.z - 8.32 },
     work: approachPoint('work'),
     scan: approachPoint('scan'),
     robot: approachPoint('robot'),
@@ -40,6 +42,8 @@ export function nearby(x: number, z: number): Fixture | null {
     if (v > layout.front - 1.0 && v < layout.porch + 0.5 && Math.abs(u - layout.door) < 1.75) return 'studio';
     if (v > layout.front - 0.2 || v < layout.back + 0.2 || u < layout.west + 0.2 || u > layout.east - 0.2)
         return null;
+    if (v > clockFace.z && u < 11.85 && Math.hypot(u - clockFace.x, v - clockFace.z) < 2.32)
+        return 'clock';
     let best: Fixture | null = null,
         distance = 2.78;
     for (const id of exhibits) {

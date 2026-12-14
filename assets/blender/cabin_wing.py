@@ -30,7 +30,10 @@ def ceiling(x):
     return 4.54-.14*(x-DIVIDE)-.078
 
 
-box(wing,"书房隔墙",cream,((free_end+right)/2,y_mid,mid_z),(right-free_end,depth,height))
+# Recess the core and mouldings into the end cap. The exposed end at
+# free_end belongs to the timber alone, even when viewed down the aisle.
+core_start = free_end + .124
+box(wing,"书房隔墙",cream,((core_start+right)/2,y_mid,mid_z),(right-core_start,depth,height))
 profile(lining,"书房隔墙 · 斜顶收口",soffit,(0,y_mid,0),[
     (free_end,top),(right,top),(right,ceiling(right)),(free_end,ceiling(free_end))],depth)
 box(wing,"隔墙端木",oak,(free_end+.073,y_mid,mid_z),(.146,depth+.036,height))
@@ -39,7 +42,7 @@ box(wing,"端木铜线",brass,(free_end+.073,y_mid,F+.221),(.16,depth+.052,.016)
 for side in SIDES:
     y = y_mid+side*(depth/2+.013)
     for z,h,mat in ((F+.079,.158,trim),(F+.173,.031,honey),(top-.075,.15,oak)):
-        box(wing,"隔墙收边",mat,((free_end+right)/2,y,z),(right-free_end,.035,h))
+        box(wing,"隔墙收边",mat,((core_start+right)/2,y,z),(right-core_start,.035,h))
     span(lining,"隔墙顶线",oak,(free_end,y,ceiling(free_end)-.072),
          (right,y,ceiling(right)-.072),.12,.09)
 

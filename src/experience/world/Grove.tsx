@@ -1,4 +1,5 @@
 import { useFrame, useLoader } from '@react-three/fiber';
+import { foliageUniforms } from './daylight';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useEffect, useMemo } from 'react';
 import {
@@ -363,7 +364,7 @@ function grove() {
 export function Grove() {
     const atlas = useLoader(TextureLoader, process.env.PUBLIC_URL + '/textures/coast-foliage.webp');
     atlas.colorSpace = SRGBColorSpace;
-    const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 } }), [atlas]);
+    const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 }, ...foliageUniforms }), [atlas]);
     const { quads, wood, rocks, slabs } = useMemo(grove, []);
     useEffect(
         () => () => {
@@ -421,6 +422,7 @@ export function Grove() {
             }`}
                     fragmentShader={`
                 uniform sampler2D atlas;
+                uniform vec3 leafLight, leafHaze;
                 varying vec2 vUv;
                 varying vec3 vTint;
                 varying float haze;
@@ -428,7 +430,7 @@ export function Grove() {
                     vec4 tex=texture2D(atlas,vUv);
                     if(tex.a<.47) discard;
                     vec3 leaf=tex.rgb*vTint;
-                    gl_FragColor=vec4(mix(leaf,vec3(.417,.545,.702),haze),1.);
+                    gl_FragColor=vec4(mix(leaf*leafLight,leafHaze,haze),1.);
                     #include <colorspace_fragment>
                 }`}
                 />

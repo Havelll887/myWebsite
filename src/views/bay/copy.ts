@@ -29,6 +29,7 @@ const zh = {
     scan: '从采集到重建',
     robot: '移动机器人感知',
     prompts: {
+        clock: '调整海湾时间',
         studio: '走进工作室',
         work: '查看作品',
         scan: '扫描与重建',
@@ -63,7 +64,12 @@ const zh = {
         },
     ],
     explore: '让 Ray 带路',
-    go: { studio: '前往工作室', dock: '前往码头' },
+    go: { studio: '前往工作室', dock: '前往码头', clock: '前往落地钟' },
+    time: {
+        name: '海湾时光', auto: '跟随系统时间', manual: '自定时间', time: '时间',
+        hint: '拨动表针或拖动时间轴', cancel: '取消', apply: '确定',
+        scenes: ['清晨', '正午', '黄昏', '夜晚'],
+    },
     stop: '停止导航',
     reset: '回到岔路口',
     controls: '探索指南',
@@ -102,6 +108,7 @@ const en: typeof zh = {
     scan: 'From capture to reconstruction',
     robot: 'Mobile robot perception',
     prompts: {
+        clock: 'Set bay time',
         studio: 'Enter studio',
         work: 'Portfolio',
         scan: '3D scanning',
@@ -137,7 +144,12 @@ const en: typeof zh = {
         },
     ],
     explore: 'Follow Ray',
-    go: { studio: 'Walk to the studio', dock: 'Walk to the pier' },
+    go: { studio: 'Walk to the studio', dock: 'Walk to the pier', clock: 'Walk to the clock' },
+    time: {
+        name: 'Bay time', auto: 'Use device time', manual: 'Custom time', time: 'Time',
+        hint: 'Drag the hands or the timeline', cancel: 'Cancel', apply: 'Apply',
+        scenes: ['Dawn', 'Noon', 'Dusk', 'Night'],
+    },
     stop: 'Stop navigation',
     reset: 'Back to the fork',
     controls: 'Exploration guide',

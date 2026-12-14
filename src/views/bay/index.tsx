@@ -117,7 +117,7 @@ function Sheet({
         heading.current?.focus({ preventScroll: true });
         sheet.current?.scrollTo(0, 0);
     }, [panel]);
-    function travel(action: 'studio' | 'dock' | 'reset') {
+    function travel(action: 'studio' | 'dock' | 'clock' | 'reset') {
         actions.current?.(action);
         open(null);
     }
@@ -218,6 +218,7 @@ function Sheet({
                             <h2>{t.explore}</h2>
                             <button onClick={() => travel('dock')}>{t.go.dock}</button>
                             <button onClick={() => travel('studio')}>{t.go.studio}</button>
+                            <button onClick={() => travel('clock')}>{t.go.clock}</button>
                             <button onClick={() => travel('reset')}>{t.reset}</button>
                         </section>
                     )}

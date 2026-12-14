@@ -1,5 +1,6 @@
-import { useFrame } from '@react-three/fiber';
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo, useEffect } from 'react';
+import type { BayTime } from './bayTime';
+import { GrandClock } from './GrandClock';
 import { CanvasTexture, Mesh, SRGBColorSpace, Group } from 'three';
 import { displays, exhibits } from './fixtures';
 import { seascape } from './prints';
@@ -120,37 +121,7 @@ function chart() {
     map.colorSpace = SRGBColorSpace;
     return map;
 }
-// Local device time, updated only on second boundaries.
-function WallClock() {
-    const dial = useRef<Group>(null!);
-    const tick = useRef(-1);
-    useFrame(() => {
-        const now = Math.floor(Date.now() / 1000);
-        if (tick.current === now) return;
-        tick.current = now;
-        const time = new Date(now * 1000),
-            seconds = time.getSeconds(),
-            minutes = time.getMinutes() + seconds / 60;
-        const [hour, minute, second] = dial.current.children;
-        hour.rotation.x = (-(time.getHours() + minutes / 60) * Math.PI) / 6;
-        minute.rotation.x = (-minutes * Math.PI) / 30;
-        second.rotation.x = (-seconds * Math.PI) / 30;
-    });
-    return (
-        <group rotation-y={-Math.PI / 2} ref={dial} position={[10.41, 1.92, -10.066]}>
-            {[0.218, 0.297, 0.326].map((r, i) => (
-                <group key={r} position-x={i * 0.012}>
-                    <mesh position-y={(r - 0.061) * 0.5}>
-                        <boxGeometry args={[0.01, r + 0.061, i === 2 ? 0.013 : 0.03]} />
-                        <meshBasicMaterial color={i === 2 ? '#ae3829' : '#1a3943'} />
-                    </mesh>
-                </group>
-            ))}
-        </group>
-    );
-}
-
-export function Studio({ assets, label }: { assets: Group; label: string }) {
+export function Studio({ assets, label, time }: { assets: Group; label: string; time: BayTime }) {
     const prints = useMemo(() => Array.from({ length: 5 }, (_, i) => seascape(i)), []);
     useEffect(() => () => prints.forEach((p) => p.dispose()), [prints]);
     const survey = useMemo(chart, []);
@@ -159,7 +130,9 @@ export function Studio({ assets, label }: { assets: Group; label: string }) {
     useEffect(() => () => map.dispose(), [map]);
     return (
         <group position={[studio.x, studio.floor + 0.33, studio.z]}>
-            <WallClock />
+            <group position-y={-0.33}>
+                <GrandClock time={time} />
+            </group>
             <mesh position={[4.11, 2.59, -10.144]}>
                 <planeGeometry args={[1.628, 1.607]} />
                 <meshBasicMaterial map={survey} />

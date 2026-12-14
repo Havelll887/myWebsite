@@ -1,6 +1,16 @@
 # 曦光海湾 · 私人工作室
 
-## 第二阶段 · 网页光影和材质 · 待验收
+## 海湾时光 · 右书柜落地钟与昼夜 · 待验收
+
+2026-12-14　[落地钟近景](./reviews/cabin-clock/clock.jpg) · [手机竖屏](./reviews/cabin-clock/portrait.jpg) · [清晨](./reviews/cabin-clock/bay-dawn.jpg) · [正午](./reviews/cabin-clock/bay-noon.jpg) · [黄昏](./reviews/cabin-clock/bay-dusk.jpg) · [夜晚](./reviews/cabin-clock/bay-night.jpg)
+
+进入 `#/bay` 后从菜单选「前往落地钟」，也可以走到花园门左侧点击钟身或按 E。近景中可以拨动指针、拖时间轴或选时段。预览固定在选择的分钟，确定后接着走时。取消或 Esc 恢复预览前的模式，原来的时间在后台照常推进。「跟随系统时间」可随时恢复本机时间。手动调整只对本次游览有效，不写入设备或账号。
+
+- [落地钟](../../src/experience/world/GrandClock.tsx)和右侧窄书架由 Three.js 在网页内生成，表盘中心 (10.66, 2.38, −9.61)，半径 0.456 米。右柜与钟保留 u 8.88 至 11.28，花园门口不设家具。金鲸、日月轮、双锤和罗盘钟摆与手动调时共用一个表盘。
+- [海湾时间](../../src/experience/world/bayTime.ts)驱动[昼夜光照](../../src/experience/world/daylight.ts)，天空、海面反光、草木、玻璃和室内外照明随之变化。四张外景来自同一入口机位。日出日落按固定的美术时段过渡，不使用定位或当地天文数据。
+- [影院隔墙](../../assets/blender/cabin_wing.py)端部墙芯和收边退入木包边，消除重合表面的闪烁。已同步独立 Blender 工程和网页 GLB，原有门洞和通道不变。
+
+## 第二阶段 · 网页光影和材质 · 留档
 
 2026-12-14　[网页模型](../../public/models/bay-cabin.glb) · [遮蔽烘焙](../../assets/blender/cabin_export.py) · [墙面和金属](../../src/experience/world/cabinLight.ts) · [梁柱、地板和陈设](../../src/experience/world/Workshop.tsx)
 

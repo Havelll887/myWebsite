@@ -446,7 +446,7 @@ export const furniture = [
     obstacle(8.54, -6.78, 0.51, 0.57),
     obstacle(8.6, -8.03, 0.34, 0.34),
     ...[1.96, 6.3].map((x) => obstacle(x, -9.98, 1.25, 0.34)),
-    obstacle(9.08, -10.072, 1.95, 0.238),
+    obstacle(10.08, -9.92, 1.20, 0.38), // shelf and longcase, clear of the garden door
     obstacle(-0.87, 4.19, 2.5, 0.28),
     ...Object.values(reading).map(({ x, z, rx, rz }) => obstacle(x, z, rx, rz)),
     obstacle(18.11, 1.43, 0.38, 1.5),

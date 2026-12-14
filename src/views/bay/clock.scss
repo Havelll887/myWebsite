@@ -1,0 +1,108 @@
+.bay .bay-clock {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff4d8;
+    font: inherit;
+    touch-action: none;
+    &::backdrop { background: transparent; }
+    section {
+        position: absolute;
+        left: clamp(12px, 3vw, 64px);
+        top: 50%;
+        transform: translateY(-50%);
+        width: min(326px, 32vw);
+        box-sizing: border-box;
+        max-height: calc(100% - 20px);
+        padding: clamp(14px, 1.6vw, 22px);
+        background: linear-gradient(155deg, #183e43f5, #102531f5);
+        border: 1px solid #fbce8099;
+        border-radius: 18px;
+        box-shadow: 0 12px 40px #13213652, inset 0 0 0 4px #14212e54;
+        overflow: auto;
+        touch-action: pan-y;
+    }
+    &.below section {
+        width: min(420px, calc(100% - 24px));
+        top: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: max(10px, env(safe-area-inset-bottom));
+        padding: 12px 18px;
+    }
+    h2 { font: 500 19px/1.3 var(--serif); margin: 0; letter-spacing: .06em; }
+    time { font: 500 30px/1.25 Georgia, serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+    p { font-size: 13px; margin: 6px 0; color: #c4d9d8; }
+    .clock-title, .clock-actions, .clock-scenes, label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    input[type='range'] {
+        appearance: none;
+        width: 100%;
+        margin: 0;
+        height: 30px;
+        cursor: ew-resize;
+        background: linear-gradient(90deg, #525f9f, #e49479 25%, #ffde88 40%, #aadff5 54%, #fc9964 74%, #525f9f) center / 100% 6px no-repeat;
+        touch-action: none;
+        &::-webkit-slider-thumb {
+            appearance: none;
+            width: 17px;
+            height: 17px;
+            background: #fff2cb;
+            border: 2px solid #624d32;
+            border-radius: 50%;
+            box-shadow: 0 0 0 1px #ffdf96;
+        }
+    }
+    .clock-scenes button {
+        font-size: 13px;
+        letter-spacing: 0;
+        min-height: 34px;
+        flex: 1;
+        &[aria-pressed='true'] { color: var(--gold); background: #ffffff13; border-radius: 12px; }
+    }
+    label {
+        justify-content: flex-start;
+        gap: 9px;
+        font-size: 14px;
+        cursor: pointer;
+        min-height: 46px;
+        margin: 6px 0;
+        border-top: 1px solid #e8cea538;
+    }
+    input[type='checkbox'] {
+        appearance: none;
+        width: 34px;
+        border-radius: 12px;
+        background: #537079;
+        padding: 3px;
+        margin: 0;
+        cursor: pointer;
+        &::after { display: block; content: ''; width: 14px; height: 14px; background: white; border-radius: 50%; }
+        &:checked { background: #2a9984; }
+        &:checked::after { transform: translateX(14px); }
+    }
+    .clock-actions button {
+        min-height: 40px;
+        width: 48%;
+        border: 1px solid #cde1d34d;
+        border-radius: 10px;
+        &:last-child { background: #ffda9a; color: #16313a; }
+    }
+    @media (max-height: 525px) and (orientation: landscape) {
+        section { width: max(222px, 31vw); padding: 10px 14px; }
+        h2 { font-size: 16px; }
+        time { font-size: 22px; }
+        label { min-height: 34px; }
+        p { font-size: 12px; }
+    }
+}

@@ -1,5 +1,33 @@
 import type { MeshLambertMaterial } from 'three';
 import { noiseGLSL } from './Ocean';
+import { cabinDaylight } from './bayTime';
+
+type Modify = MeshLambertMaterial['onBeforeCompile'];
+
+// One shared uniform for every fixture, including the additive halos. Leave
+// the lamps on through twilight and switch off the last glow in daylight.
+export const lampCycle = `
+uniform float cabinDay;
+float lampPower() {
+    return 1.-smoothstep(.39,.97,cabinDay);
+}
+`;
+
+export function bindDaylight(shader: Parameters<Modify>[0], extra = '') {
+    shader.uniforms.cabinDay = cabinDaylight;
+    shader.fragmentShader = lampCycle + extra + shader.fragmentShader;
+}
+
+export const shadeLamps: Modify = (shader) => {
+    bindDaylight(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        outgoingLight*=mix(vec3(.37,.49,.68),vec3(1.),lampPower());
+        #include <opaque_fragment>
+        `
+    );
+};
 
 // Cabin-local metres. The same pools cross the material boundaries between
 // plaster, cabinets, floor and trim without adding point lights to the bay.
@@ -11,7 +39,7 @@ float pictureWash(vec3 q) {
     float dy=3.89-q.y;
     float dx=min(abs(q.x-4.11),abs(abs(q.x-4.13)-2.17));
     float cone=pool(vec2(dx/(.56+.22*max(dy,0.)),dy*.84));
-    return cone*smoothstep(-.09,.23,dy)*(1.-smoothstep(.4,.95,abs(q.z+10.08)));
+    return cone*smoothstep(-.09,.23,dy)*(1.-smoothstep(.4,.95,abs(q.z+10.08)))*lampPower();
 }
 // Three pairs of cinema sconces, with their spill cut off by the solid walls.
 float sconce(vec3 q) {
@@ -20,27 +48,55 @@ float sconce(vec3 q) {
     vec3 front=vec3(abs(q.x-15.145)-2.735,q.y-2.141,q.z-5.165);
     if(dot(east,east)<dot(d,d)) d=east;
     if(dot(front,front)<dot(d,d)) d=front;
-    return pool(d.xy*vec2(3.1,1.63))*pool(vec2(d.z*2.9,0.));
+    return pool(d.xy*vec2(3.1,1.63))*pool(vec2(d.z*2.9,0.))*mix(.19,1.,lampPower());
 }
-// Project one soft patch through the reading bay skylight. Continue it from
-// the floor over the seat and the book instead of lighting each prop separately.
+`;
+
+// Trace the same world-space direction used by the outdoor shadow map.
+// The roof is pitched, so the intersection height changes along the ray.
+export const windowLight = `
+uniform vec3 cabinSun;
 float gardenLight(vec3 q) {
-    vec2 pane=q.xz-vec2(.49,-.15)*(3.93-q.y)-vec2(14.65,-5.925);
+    float slope=cabinSun.y+.14*cabinSun.x;
+    float reach=(4.63-.14*(q.x-11.6)-q.y)/max(.1,slope);
+    vec2 pane=q.xz+cabinSun.xz*reach-vec2(14.65,-5.925);
     vec2 edge=vec2(1.76,2.325)-abs(pane);
     float opening=smoothstep(-.14,.13,min(edge.x,edge.y));
     float bar=abs(mod(pane.y,1.55)-.775);
     return opening*(.13+.87*smoothstep(.025,.12,bar));
 }
+// Sun crosses the north half of the bay, from the study to the sea.
+// Check the nearest of east/west and north, then reject blocked rays.
+float windowPatch(vec3 q){
+    vec2 toward=vec2(cabinSun.x>0.?18.7-q.x:q.x+3.5,q.z+10.4);
+    vec2 t=toward/max(abs(cabinSun.xz),vec2(.001));
+    bool side=t.x<t.y;
+    vec3 hit=q+cabinSun*min(t.x,t.y);
+    bool east=side&&cabinSun.x>0.;
+    bool transom=east&&hit.z> -3.18;
+    float top=hit.x>11.6?3.23:side?5.34:4.54;
+    float opening=smoothstep(transom?2.54:.35,transom?2.69:.54,hit.y)
+                  *(1.-smoothstep(top-.13,top+.08,hit.y));
+    if(!side) opening*=smoothstep(5.35,5.61,abs(hit.x-6.105));
+    // Don't let the study windows cast a second sun through the theatre.
+    if(q.z> -3.185 && hit.z< -3.185){
+        float crossX=q.x+cabinSun.x*(q.z+3.185)/max(.001,-cabinSun.z);
+        opening*=1.-smoothstep(12.85,13.01,crossX);
+    }
+    float frames=side? (east?(hit.z+10.3)/1.75:(hit.z+2.5)/1.3):(hit.x-12.75)/.94;
+    float post=abs(fract(frames+.5)-.5);
+    return opening*smoothstep(.015,.097,post);
+}
 `;
 
 // Only the static shell uses these finishes. Its vertices are already in
 // cabin space, so the projection stays fixed when the player turns.
-type Modify = MeshLambertMaterial['onBeforeCompile'];
 export const liningShader: Modify = (shader) => {
+    bindDaylight(shader, cabinLight);
     shader.vertexShader = 'varying vec3 lining;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\nlining=position;'
     );
-    shader.fragmentShader = 'varying vec3 lining;\n' + noiseGLSL + cabinLight + shader.fragmentShader.replace(
+    shader.fragmentShader = 'varying vec3 lining;\n' + noiseGLSL + shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
         vec3 q=lining;
@@ -52,11 +108,12 @@ export const liningShader: Modify = (shader) => {
             float edge=min(min(q.x-.71,11.5-q.x),min(q.y-.33,4.56-q.y));
             vec2 shelf=max(vec2(abs(abs(q.x-4.13)-2.17)-1.21,q.y-3.18),0.);
             vec2 chart=max(abs(q.xy-vec2(4.11,2.91))-vec2(.86,.86),0.);
+            vec2 tower=max(vec2(abs(q.x-10.08)-1.17,q.y-3.19),0.);
             float contact=(.46+.54*smoothstep(.0,.58,edge))
-                         *(1.-.59*pool(shelf*4.5))*(1.-.56*pool(chart*10.));
+                         *(1.-.59*pool(shelf*4.5))*(1.-.56*pool(chart*10.))*(1.-.64*pool(tower*5.));
             vec3 amber=vec3(1.,.61,.22);
             outgoingLight*=vec3(.72,.73,.88)+.083*fibre;
-            outgoingLight+=amber*(pictureWash(q)*.85+.09*pool((q.xy-vec2(9.,2.3))*.74));
+            outgoingLight+=amber*(pictureWash(q)*.85+lampPower()*(.063+.075*pool((q.xy-vec2(9.,2.3))*.74)));
             outgoingLight*=contact;
         } else if(q.x>12.94 && q.z>=-3.09 && q.z<5.39 && q.x<18.73){
             outgoingLight*=vec3(.62,.75,.89)+fibre*.15;
@@ -69,6 +126,7 @@ export const liningShader: Modify = (shader) => {
 
 // A thin band of sky on the dark metal and a warmer specular edge on brass.
 export const metalShader: Modify = (shader) => {
+    bindDaylight(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -78,7 +136,7 @@ export const metalShader: Modify = (shader) => {
         float brass=step(.22,diffuseColor.r);
         float band=1.-smoothstep(.02,.14,abs(r.y+.19*r.x-.12));
         vec3 sheen=mix(vec3(.072,.143,.219),vec3(.84,.47,.14),brass);
-        outgoingLight+=sheen*(.57*rim+.48*band+.12*smoothstep(0.,.8,r.y));
+        outgoingLight+=sheen*(.57*rim+.48*band+.12*smoothstep(0.,.8,r.y))*mix(.19+.28*brass,1.,cabinDay);
         #include <opaque_fragment>
         `
     );

@@ -1,5 +1,6 @@
 import { useMemo, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { foliageUniforms } from './daylight';
 import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
 import { isLawn, ground, onBoards, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth } from './land';
 
@@ -74,7 +75,7 @@ function meadow() {
 
 export function Meadow() {
     const blades = useMemo(meadow, []);
-    const uniforms = useMemo(() => ({ time: { value: 0 } }), []);
+    const uniforms = useMemo(() => ({ time: { value: 0 }, ...foliageUniforms }), []);
     useEffect(() => () => blades.dispose(), [blades]);
     useFrame(({ clock }) => {
         uniforms.time.value = clock.elapsedTime;
@@ -87,6 +88,7 @@ export function Meadow() {
                 vertexShader={`
             attribute vec4 tuft;
             attribute vec3 paint;
+            uniform vec3 leafLight, leafHaze;
             uniform float time;
             varying vec3 rgb;
             void main(){
@@ -102,7 +104,7 @@ export function Meadow() {
                 rgb=mix(root,tip,smoothstep(.04,1.21,local.y));
                 rgb+=vec3(.21,.117,.033)*smoothstep(.8,.9,local.y);
                 rgb=mix(rgb,rgb*vec3(.29,.49,.81)+vec3(.01,.02,.04),paint.y);
-                rgb=mix(rgb,vec3(.38,.49,.72),smoothstep(18.,108.,-eye.z));
+                rgb=mix(rgb*leafLight,leafHaze,smoothstep(18.,108.,-eye.z));
             }`}
                 fragmentShader={`
             varying vec3 rgb;

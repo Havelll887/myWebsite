@@ -14,6 +14,7 @@ import type { Destination } from '@/experience/player/motion';
 import { type Fixture } from '@/experience/world/fixtures';
 import type { Selection } from '@/experience/player/picking';
 import type { Copy } from './copy';
+import { ClockPanel } from './ClockPanel';
 
 export type DriveActions = (action: Destination | 'reset') => void;
 
@@ -69,7 +70,7 @@ export default function BayWorld({
 }: {
     sound: BaySound;
     paused: boolean;
-    onVisit: (id: Fixture) => void;
+    onVisit: (id: Exclude<Fixture, 'clock'>) => void;
     onReady: () => void;
     t: Copy;
     actions: MutableRefObject<DriveActions | null>;
@@ -78,11 +79,19 @@ export default function BayWorld({
     const prompt = useRef<HTMLButtonElement>(null);
     const [near, setNear] = useState<Fixture | null>(null);
     const [ready, loaded] = useState(false);
+    const [clockOpen, setClockOpen] = useState(false);
     const [notice, setNotice] = useState<'edge' | 'blocked' | 'water' | null>(null);
     useEffect(() => {
-        session.paused = paused;
-        if (paused) session.ray.brake();
-    }, [session, paused]);
+        session.paused = paused || clockOpen;
+        if (session.paused) session.ray.brake();
+    }, [session, paused, clockOpen]);
+    const visit = useCallback((id: Fixture) => {
+        if (id !== 'clock') return onVisit(id);
+        session.ray.brake();
+        session.time.begin();
+        sound.cue('open');
+        setClockOpen(true);
+    }, [onVisit, session, sound]);
     useEffect(() => {
         if (!notice) return;
         const timer = window.setTimeout(() => setNotice(null), 3000);
@@ -101,7 +110,10 @@ export default function BayWorld({
                 return;
             }
             if (!session.ray.go(action)) setNotice('blocked');
-            else sound.cue('go');
+            else {
+                if (action === 'clock') session.visitOnArrival = action;
+                sound.cue('go');
+            }
         },
         [session, sound]
     );
@@ -133,13 +145,13 @@ export default function BayWorld({
                 session.visitOnArrival = null;
                 ray.cancel();
                 ray.brake();
-                onVisit(hit);
+                visit(hit);
             } else if (ray.go(hit)) {
                 sound.cue('go');
                 session.visitOnArrival = hit;
             } else setNotice('blocked');
         },
-        [session, onVisit, sound, travel]
+        [session, visit, sound, travel]
     );
     return (
         <>
@@ -153,12 +165,13 @@ export default function BayWorld({
                     loaded(true);
                     onReady();
                 }}
-                onVisit={onVisit}
+                onVisit={visit}
                 onBoundary={onBoundary}
                 onPick={select}
             />
-            {ready && <Stick s={session} />}
-            {near && !paused && (
+            {ready && !clockOpen && <Stick s={session} />}
+            {clockOpen && <ClockPanel session={session} t={t.time} close={() => setClockOpen(false)} />}
+            {near && !paused && !clockOpen && (
                 <button
                     key={near}
                     ref={prompt}

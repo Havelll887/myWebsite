@@ -1,4 +1,4 @@
-import { type Group, Raycaster, CylinderGeometry, ExtrudeGeometry, Shape, TorusGeometry } from 'three';
+import { type Group, Raycaster, ExtrudeGeometry, Shape, TorusGeometry } from 'three';
 import { lounge, reading } from './studioPlan';
 import { Batch, XYZ } from './batch';
 import { studio, randomSource } from './land';
@@ -133,38 +133,58 @@ function archive(b: Batch) {
     }
     b.box(wood, at(-2.64, 0.893, -2.849), [0.39, 0.072, 0.314]);
 }
-function nautical(b: Batch) {
-    const blue = '#244653',
-        cream = '#f2da99';
-    // Brass clock on the west wall.
-    const face = at(-4.725, 2.24, 0.44);
-    const dial = new CylinderGeometry(1, 1, 1, 64);
-    for (const [x, r, color] of [
-        [0, 0.596, wood],
-        [0.056, 0.545, brass],
-        [0.094, 0.513, blue],
-        [0.136, 0.434, cream],
-    ] as const)
-        b.add(dial, color, [face[0] + x, face[1], face[2]], [r, 0.075, r], [0, 0, Math.PI / 2]);
-    for (let j = 0; j < 60; j++) {
-        const a = (Math.PI * j) / 30;
-        const tip = (r: number, x: number): XYZ =>
-            at(-4.725 + x, 2.24 + r * Math.cos(a), 0.44 + r * Math.sin(a));
-        b.branch(blue, tip(j % 5 ? 0.38 : 0.329, 0.181), tip(0.408, 0.181), j % 5 ? 0.005 : 0.012, 1);
-        if (j % 5 === 0) b.ellipsoid(brass, tip(0.474, 0.14), [0.012, 0.015, 0.015]);
+// Narrow companion bay beside the clock. The bottom drawer, clock case and
+// shelf fronts share a plinth line; the miniature sailboat fits the middle bay.
+function clockShelf(b: Batch) {
+    const x = 9.47;
+    const walnut = '#874326';
+    const honey = '#ba6937';
+    b.box('#583021', at(x, 1.685, -10.249), [1.16, 2.71, 0.075]);
+    for (const s of [-1, 1]) {
+        b.box(walnut, at(x + s * 0.55, 1.684, -9.963), [0.07, 2.708, 0.56]);
+        b.box(honey, at(x + s * 0.55, 1.684, -9.675), [0.046, 2.70, 0.028]);
     }
-    b.ellipsoid(brass, at(-4.501, 2.24, 0.44), [0.025, 0.037, 0.037]);
-    dial.dispose();
+    b.box(walnut, at(x, 0.581, -9.945), [1.045, 0.491, 0.54]);
+    b.box(honey, at(x, 0.61, -9.658), [0.962, 0.31, 0.027]);
+    b.box(wood, at(x, 0.61, -9.638), [0.903, 0.245, 0.022]);
+    b.ellipsoid(brass, at(x, 0.67, -9.594), [0.091, 0.041, 0.028]);
+    for (const h of [0.415, 0.849, 1.369, 1.962, 2.489, 3.038]) {
+        b.box(walnut, at(x, h, -9.966), [1.17, 0.062, 0.582]);
+        b.box(honey, at(x, h, -9.653), [1.177, 0.048, 0.048]);
+    }
+    b.box(oak, at(x, 3.092, -9.952), [1.201, 0.053, 0.651]);
+    const colors = ['#30615c', '#aa502a', '#263f50', '#98412c', '#d09450', '#415d55'];
+    const rand = randomSource(801);
+    for (const shelf of [0.88, 1.993, 2.52]) {
+        let left = x - 0.49 + (shelf === 2.52 ? 0.42 : 0);
+        while (left < x + 0.37) {
+            const w = 0.06 + rand() * 0.069, h = 0.295 + rand() * 0.119;
+            const z = -9.879 + rand() * 0.03;
+            b.box(colors[Math.floor(rand() * colors.length)], at(left + w/2, shelf + h/2, z), [w, h, 0.301]);
+            for (const dy of [0.05, h - 0.042])
+                b.box('#eab878', at(left + w/2, shelf + dy, z + 0.152), [w * 0.85, 0.009, 0.006]);
+            left += w + 0.009;
+        }
+    }
+    const vine = x - 0.302;
+    b.pole('#bb7555', at(vine, 2.598, -9.817), 0.12, 0.156, 1.2, 16);
+    for (let j = 0; j < 3; j++) {
+        let last = at(vine, 2.683, -9.818);
+        for (let i = 0; i < 7 + j; i++) {
+            const x1 = vine + 0.154 * (j - 1) + 0.038 * Math.sin(i + j);
+            const next = at(x1, 2.81 - 0.061 * i - i*i*.004, Math.min(-9.548, -9.758 + i * 0.081));
+            b.branch('#536c2d', last, next, 0.009);
+            b.ellipsoid(i%2 ? '#79963c' : '#427243', next, [0.061, 0.099, 0.034],
+                [0.11, 0.32 * j, (i%2 ? -1 : 1) * 0.59]);
+            last = next;
+        }
+    }
+    b.place(at(-4.58, 1.591, -1.402), at(x, 1.400, -9.876), -Math.PI / 2, ship, [0.72, 0.435, 0.64]);
 }
 
-function shipShelf(b: Batch) {
+function ship(b: Batch) {
     const blue = '#244653',
         cream = '#f2da99';
-    b.box(oak, at(-4.593, 1.557, -1.402), [0.41, 0.074, 2.002]);
-    for (const z of [-2.12, -0.705]) {
-        b.beam(wood, at(-4.756, 1.267, z), at(-4.461, 1.542, z), 0.056);
-        b.box(brass, at(-4.381, 1.55, z), [0.026, 0.109, 0.079]);
-    }
     b.box(blue, at(-4.583, 1.632, -1.386), [0.247, 0.081, 0.958]);
     b.ellipsoid('#a04028', at(-4.578, 1.779, -1.401), [0.13, 0.143, 0.734]);
     b.ellipsoid(cream, at(-4.578, 1.83, -1.402), [0.145, 0.072, 0.751]);
@@ -337,9 +357,7 @@ export function furnish(shell: Group) {
     const b = new Batch();
     // Keep the central passage open, from the main doors to the sea-facing pair.
     b.place(at(1.04, 0.32, -1.18), at(-1.35, 0.33, -8.87), Math.PI / 2, swivel);
-    b.place(at(-4.725, 0.32, 0.44), at(10.41, 0.33, -10.259), -Math.PI / 2, nautical);
-    // Left of the clock, on solid wall rather than across the new doorway.
-    b.place(at(-4.725, 0.32, -1.402), at(8.68, 0.33, -10.259), -Math.PI / 2, shipShelf);
+    clockShelf(b);
     b.place(at(-3.44, 0.32, -2.936), at(18.08, 0.33, 1.43), -Math.PI / 2, archive);
     // A freestanding drafting board and tool rail behind the two instruments.
     b.place(at(0, 0.33, -3.16), at(-1.9, 0.33, 4.09), Math.PI, pinboard);

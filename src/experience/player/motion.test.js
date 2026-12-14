@@ -34,6 +34,20 @@ test('Ray can navigate to either landmark and back from the other', () => {
         expect(ray.near).toEqual(name === 'dock' ? null : 'work');
     }
 });
+test('the clock can be reached from spawn and from the garden without blocking the door', () => {
+    const ray = new Companion();
+    const path = [studio.x + gardenEntry.center, studio.z - 15.5];
+    for (const goal of ['clock', path, 'clock']) {
+        expect(ray.go(goal)).toBe(true);
+        for (let i = 0; i < 1800 && ray.goal; i++) {
+            ray.step(1 / 60);
+            expect(passable(ray.x, ray.z)).toBe(true);
+        }
+        expect(ray.goal).toBeNull();
+        expect(ray.near).toBe(goal === 'clock' ? 'clock' : null);
+    }
+    expect(nearby(studio.x + gardenEntry.center, studio.z + layout.back)).toBeNull();
+});
 test('manual input cancels navigation, water and walls stop Ray', () => {
     const ray = new Companion();
     ray.go('studio');

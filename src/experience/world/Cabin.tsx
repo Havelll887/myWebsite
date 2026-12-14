@@ -5,7 +5,7 @@ import type { DriveSession } from '../player/Driver';
 import { studio } from './land';
 import { bayProjection, useBayPanorama } from './Sky';
 import { beamShader, floorShader } from './Workshop';
-import { liningShader, metalShader } from './cabinLight';
+import { liningShader, metalShader, shadeLamps } from './cabinLight';
 
 // The GLB contains closed panes. Draw only the near face of each pane. Its
 // front frame, rear frame and side doors all remain part of the physical model.
@@ -35,12 +35,13 @@ void main(){
     // inside and pick up more reflected sky at the transoms and skylights.
     float upper=smoothstep(2.55,3.72,height);
     float horizon=smoothstep(-.19,.11,ray.y);
-    vec3 reflected=texture2D(panorama,bayUV(ray),1.5).rgb;
+    vec3 reflected=baySky(ray,1.5);
     vec3 timber=vec3(.185,.109,.063);
     vec3 wash=mix(timber,vec3(.129,.32,.42),smoothstep(.35,2.1,height));
+    wash*=mix(vec3(.22,.14,.22),vec3(1.),bayLight.x);
     vec3 tint=mix(wash,reflected,horizon*(.52+.35*upper));
     float gleam=1.-smoothstep(.015,.095,abs(ray.y+.22*ray.x-.3));
-    tint+=vec3(.16,.225,.24)*gleam*(.25+.75*upper);
+    tint+=vec3(.16,.225,.24)*gleam*(.25+.75*upper)*mix(.24,1.,bayLight.x);
     float strength=.062+.122*upper+.41*fresnel+.059*horizon+.047*gleam;
     gl_FragColor=vec4(tint,strength);
     #include <colorspace_fragment>
@@ -61,7 +62,8 @@ function Glazing() {
 
 function Finish({ kind, base }: { kind: string; base: boolean }) {
     if (kind === 'Glass') return <Glazing />;
-    if (kind === 'Glow') return <meshBasicMaterial vertexColors color={[1.66, 1.25, 0.72]} />;
+    if (kind === 'Glow')
+        return <meshBasicMaterial vertexColors color={[1.66, 1.25, 0.72]} onBeforeCompile={shadeLamps} />;
     if (kind === 'Wood')
         return <meshLambertMaterial vertexColors onBeforeCompile={base ? floorShader : beamShader} />;
     if (kind === 'Metal')

@@ -12,6 +12,8 @@ import { pick, type Selection } from './picking';
 import type { BaySound } from '../sound';
 import { clamp, studio, surface, onPier, onBoards } from '../world/land';
 import { CabinDoors } from '../world/doorMotion';
+import { BayTime, cabinDaylight, daylightAt } from '../world/bayTime';
+import { ClockView } from './clockView';
 const portraitAngle = 0.632;
 const landscapeAngle = -0.076;
 const openingPitch = 0.31;
@@ -21,6 +23,8 @@ export class DriveSession {
     portrait = false;
     ray = new Companion();
     doors = new CabinDoors();
+    time = new BayTime();
+    clockView = new ClockView();
     paused = false;
     cameraYaw = landscapeAngle;
     pitch = openingPitch;
@@ -243,8 +247,13 @@ export function Driver({
         };
     }, [gl, s, onPick, camera, scene]);
     useFrame(({ camera }, delta) => {
-        if (s.paused && loaded.current) return;
         const dt = Math.min(delta, 0.1);
+        cabinDaylight.value = daylightAt(s.time.hours());
+        if (s.clockView.focus(camera as PerspectiveCamera, size.width, size.height, s.time.editing, dt)) {
+            model.rig.visible = false;
+            return;
+        }
+        if (s.paused && loaded.current) return;
         const ray = s.ray;
         ray.viewYaw = s.cameraYaw;
         const goal = ray.goal;
