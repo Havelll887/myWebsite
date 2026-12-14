@@ -1,5 +1,6 @@
 """Small original material maps for the desk. Generated in memory inside Blender."""
 from math import pi, sin, cos
+from pathlib import Path
 from random import Random
 
 import bpy
@@ -10,9 +11,11 @@ def rgb(code):
     return np.array(list(bytes.fromhex(code)), dtype=float)
 
 
-def texture(name, pixels):
+def texture(name, pixels, data=False):
     h, w, _ = pixels.shape
     image = bpy.data.images.new(name, w, h, alpha=False)
+    if data:
+        image.colorspace_settings.name = 'Non-Color'
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = np.clip(pixels[::-1] / 255, 0, 1)
     image.pixels.foreach_set(rgba.ravel())
@@ -20,16 +23,66 @@ def texture(name, pixels):
     return image
 
 
+def noise(y, x, rows, cols, seed):
+    """Tiled value noise with independent scales across and along the grain."""
+    a = np.random.default_rng(seed).standard_normal((rows, cols))
+    v, u = y*rows, x*cols
+    i, j = np.floor(v).astype(int), np.floor(u).astype(int)
+    dv, du = v-i, u-j
+    return sum(a[(i+b) % rows, (j+c) % cols]*abs(1-b-dv)*abs(1-c-du)
+               for b in (0, 1) for c in (0, 1))
+
+
+def relief(name, h, strength):
+    nz = np.ones_like(h)
+    slopes = [strength*(np.roll(h, 1, axis)-np.roll(h, -1, axis)) for axis in (1, 0)]
+    v = np.stack([slopes[0], -slopes[1], nz], axis=2)
+    return texture(name, 127.5*(1+v/np.linalg.norm(v, axis=2, keepdims=True)), data=True)
+
+
 def timber():
-    # Periodic grain in the direction of U. Board tints come from COLOR_0.
-    y, x = np.mgrid[0:256, 0:256] * (2*pi/256)
-    swell = np.sin(2*x + np.cos(y*4)) * .061 + .035*np.sin(x*3 - 2*y)
-    bands = y + swell + .017*np.sin(9*x + np.sin(y*5))
-    grain = .48*np.sin(17*bands) + .35*np.sin(34*bands) + .12*np.cos(74*bands)
-    pores = np.maximum(0, np.cos(83*bands + 4*np.sin(23*y)))**10
-    fiber = np.random.default_rng(7).normal(0, 1.6, x.shape)
-    value = grain*16 + 5*np.sin(5*bands) - pores*13 + fiber
-    return texture("DeskAsh", 236 + value[..., None] * np.array([.72, 1.02, 1.27]))
+    # Six planks across a repeat. Knot whorls bend the surrounding growth rings.
+    y, x = np.mgrid[:512, :512]/512
+    broad = noise(y, x, 13, 5, 7)
+    v = y+.007*broad+.004*np.sin(2*pi*(2*x+y))
+    knot = np.zeros_like(x)
+    for u0, v0, size in [(.61, .091, .058), (.17, .54, .047), (.82, .76, .037)]:
+        d = np.hypot(x-u0, (y-v0)*2.8)/size
+        mask = np.exp(-d*d)
+        v += (y-v0)*mask*2.5
+        knot += mask*(.68+.32*np.sin(28*d))
+    phase = 2*pi*(37*v+.2*noise(y, x, 19, 6, 8))
+    fiber = noise(v, x, 360, 28, 9)
+    pores = np.maximum(0, fiber-.83)
+    seam = np.clip(1-abs((6*y+.5) % 1-.5)*83, 0, 1)
+    boards = np.choose((6*y).astype(int), [3, -11, 7, -3, -14, 4])
+    ring = .43*np.sin(phase)+.3*np.cos(phase*2)+.15*np.sin(phase*4)
+    grain = 6*broad+22*ring+10*fiber-21*pores-64*knot-61*seam+boards
+    color = 225+grain[..., None]*np.array([.86, 1.12, 1.34])
+    # A green roughness channel and a tangent-space normal survive GLB export.
+    roughness = np.clip(112-grain*.63, 68, 178)
+    orm = np.stack([np.full_like(y, 255), roughness, np.zeros_like(y)], axis=2)
+    return dict(wood=texture('DeskAsh', color),
+                woodNormal=relief('DeskAshNormal', .33*ring+.19*fiber-.62*seam, .18),
+                woodORM=texture('DeskAshRoughness', orm, data=True))
+
+
+def finishes():
+    y, x = np.mgrid[:256, :256]/256
+    cloud = noise(y, x, 8, 8, 10)
+    grain = noise(y, x, 63, 42, 11)
+    flecks = noise(y, x, 168, 159, 12)
+    wrinkling = noise(y, x, 93, 15, 13)
+    hide = 219+9*cloud+8*grain+8*flecks+7*wrinkling
+    leather = hide[..., None]*np.array([1, .993, .96])
+    # Chips reveal a warm primer, mostly along edges handled by Ray.
+    edge = np.minimum.reduce([x, 1-x, y*.58, (1-y)*.58])
+    wear = np.clip(1.33-67*edge+.57*cloud+.65*grain+.9*flecks, 0, 1)
+    drag = noise(y, x, 122, 7, 29)
+    enamel = rgb('285654')+(5*cloud+6*grain+6*drag+5*flecks)[..., None]
+    enamel += (rgb('c0894d')-enamel)*wear[..., None]
+    return dict(seat=texture('DeskLeather', leather), enamel=texture('DeskLacquer', enamel),
+                seatNormal=relief('DeskPebble', .45*wrinkling+.55*flecks+.28*grain, .14))
 
 
 class Print:
@@ -146,12 +199,36 @@ def secondary():
     return p.image("DeskStrokes")
 
 
+def sketch():
+    # A pencil elevation with paint swatches, red band and lamp gallery.
+    p = Print(240, 300, 'fbe5bc')
+    for i, c in enumerate(('39586b', '71a5ab', 'd9653f', 'f6a545')):
+        p.block(c, 16, 24+i*17, 27, 12)
+    for i in range(42):
+        x, y = p.rng.uniform(58, 210), p.rng.uniform(89, 173)
+        p.disc('afc4c4' if y < 130 else 'f6bc82', x, y, p.rng.uniform(10, 26))
+    p.poly('466877', (10, 178), (220, 161), (225, 222), (20, 238))
+    p.poly('887652', (19, 241), (95, 189), (117, 170), (219, 148), (229, 228))
+    p.poly('aa472a', (90, 193), (112, 73), (146, 73), (167, 180))
+    p.poly('fff1d3', (98, 185), (106, 131), (151, 131), (159, 178))
+    p.poly('fff1d3', (111, 100), (115, 75), (143, 75), (148, 100))
+    p.block('453733', 112, 47, 34, 27)
+    p.block('ffd478', 116, 51, 24, 14)
+    p.block('453733', 102, 68, 55, 6)
+    p.poly('b4462e', (105, 47), (129, 23), (151, 47))
+    for j in (84, 111, 153):
+        p.block('453733', 125, j, 8, 14)
+    for i in range(4):
+        p.block('a18465', 18, 256+8*i, p.rng.randrange(80, 177), 2)
+    return p.image('DeskFieldNotes')
+
+
 def images():
     landscape = coast()
-    main = landscape.image("DeskDawn")
+    main = bpy.data.images.load(str(Path(__file__).with_name('cabin_desk_sunset.jpg')))
     photo = Print(192, 144, "193e54")
     photo.p[:] = landscape.p[256:832:2, 54:822:2]
     album = Print(192, 144, "193e54")
     album.p[:] = landscape.p[44:620:2, 604:1372:2]
-    return dict(wood=timber(), main=main, side=secondary(),
+    return dict(**timber(), **finishes(), main=main, side=secondary(), sketch=sketch(),
                 photo=photo.image("DeskSail"), album=album.image("DeskCape"))

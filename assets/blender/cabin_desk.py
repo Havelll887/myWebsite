@@ -20,12 +20,12 @@ ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "public/models/cabin-desk.glb"
 REVIEW = ROOT / "docs/dawn-bay/reviews/cabin-desk"
 FLOOR, TOP = .33, .785
-NAMES = dict(wood='DeskTimber', paint='DeskDetails', metal='DeskHardware', seat='DeskChair',
+NAMES = dict(sketch='DeskSketch', enamel='DeskEnamel', wood='DeskTimber', paint='DeskDetails', metal='DeskHardware', seat='DeskChair',
              glow='DeskLamp', indicator='DeskTowerLight', main='DeskMain', side='DeskPortrait',
              photo='DeskFrame', album='DeskAlbum')
-oak, walnut, honey, dark = ('wood:'+c for c in ('c47946', '985530', 'e6a364', '70402b'))
+oak, walnut, honey, dark = ('wood:'+c for c in ('cd783f', 'a45831', 'e7a464', '723b27'))
 sea, petrol, pine, ink = '357373', '234e53', '183c40', '162832'
-brass, bronze = 'metal:f3b454', 'metal:b57236'
+brass, bronze = 'metal:e0a35a', 'metal:9f6137'
 linen, clay, amber, paper = 'ffeac3', 'c95938', 'f4a63f', 'ffefcd'
 sides = (-1, 1)
 rand = Random(418)
@@ -42,11 +42,11 @@ def pull(x, z):
         for s in sides:
             rod(brass, (.061*s, -.009, 0), (.061*s, -.004, 0), .006)
         rim = [(cos(i*pi/12), sin(i*pi/12)) for i in range(13)]
-        pts = [(a*.055*r, -b*.046*r, h) for r, h in [(1, -.01), (1, 0), (.85, .018), (.47, .032), (.11, .037)]
-               for a, b in rim]
+        pts = [(a*.064*r, -b*.049*r, h) for radius, h in [(1, -.01), (1, 0), (.85, .018), (.47, .032), (.11, .037)]
+               for i, (a, b) in enumerate(rim) for r in [radius*(1-.12*(i%2))]]
         faces = [(k+i+1, k+i, k+i+13, k+i+14) for k in range(0, 52, 13) for i in range(12)]
         faces.extend([tuple(range(13)), tuple(reversed(range(52, 65)))])
-        submit(brass, pts, faces, [True]*48+[False, False])
+        submit(brass, pts, faces)
 
 
 def book(x, y, z, w, depth, h, c, upright=False):
@@ -85,7 +85,7 @@ def pedestal(width, left):
                            (.307, .46, .585, .716) if left else (.35, .54, .716)):
         h, mid = top-bottom-.009, (top+bottom)/2
         box(petrol, (bx, -.016, mid), (bw, .039, h), .009, 2)
-        box(sea, (bx, -.034, mid+.002), (bw-.025, .016, h-.022), .006)
+        box('enamel:ffffff', (bx, -.034, mid+.002), (bw-.025, .016, h-.022), .006)
         pull(bx, mid+.004)
     span = width-.59
     box(oak, (sign*(w-.559), -.002, .411), (.03, .055, .603), .005)
@@ -119,7 +119,7 @@ def joinery():
     for outline in (a, b):
         slab(walnut, outline, .711, .032, .008, 2)
         slab(honey, outline, .726, .009, .003)
-        slab('wood:ce8045', outline, .757, .056, .012, 3)
+        slab('wood:e29053', outline, .757, .056, .012, 3)
     # Small dovetail keys on the end grain.
     for i in range(4):
         box(walnut, (-3.165+i*.207, 6.594, .754), (.048, .003, .014), .001)
@@ -131,10 +131,16 @@ def monitor(key, center, yaw, width):
     height = width*(9/16 if key == 'main' else 16/9)
     with at(center, radians(yaw)):
         base = TOP-center[2]
-        box(ink, (0, .041, base+.014), (.406, .251, .028), .013, 2)
-        box('475459', (0, .041, base+.03), (.382, .221, .01), .004)
-        box(ink, (0, .098, base/2), (.111, .071, -base), .013, 2)
-        box(bronze, (0, .061, base+.065), (.089, .006, .015), .002)
+        lift = .074 if key == 'main' else 0
+        if lift:
+            box(walnut, (0, .036, base+.058), (1.23, .282, .032), .009, 2)
+            for s in sides:
+                box(oak, (s*.553, .036, base+.021), (.061, .253, .042), .006)
+                rod(brass, (s*.553, -.093, base+.023), (s*.553, -.086, base+.023), .009)
+        box(ink, (0, .041, base+lift+.014), (.406, .245, .028), .013, 2)
+        box('475459', (0, .041, base+lift+.03), (.382, .221, .01), .004)
+        box(ink, (0, .098, (base+lift)/2), (.111, .071, -base-lift), .013, 2)
+        box(bronze, (0, .061, base+lift+.065), (.089, .006, .015), .002)
         box('273744', (0, .043, 0), (width+.067, .08, height+.072), .03, 3)
         box('0d1923', (0, .011, 0), (width+.046, .019, height+.051), .008, 2)
         panel(key, width, height, dict(bayHit='work', slot=key))
@@ -148,8 +154,11 @@ def equipment():
     monitor('main', (-2.722, 9.017, 1.365), 50, 1.6)
     monitor('side', (-1.789, 9.644, 1.471), 7, .612)
     with at((-2.155, 8.945, TOP), pi/4):
-        box(pine, (0, .006, .006), (1.016, .368, .012), .005)
-        box('426666', (0, .006, .012), (.991, .344, .004), .001)
+        box(pine, (0, .02, .006), (1.206, .446, .012), .005)
+        box('enamel:c9c8ba', (0, .02, .012), (1.19, .431, .004), .001)
+        for s in sides:
+            box('caa46d', (0, .02+.198*s, .0141), (1.155, .003, .0002))
+            box('caa46d', (.577*s, .02, .0141), (.003, .397, .0002))
         box(ink, (-.062, .011, .031), (.594, .221, .036), .014, 2)
         box('a18366', (-.062, .011, .05), (.576, .207, .008), .003)
         for j in range(5):
@@ -233,7 +242,7 @@ def headphones():
 
 def chair():
     x, y = -1.63, 7.91
-    hide, trim, gilt, wheel = ('seat:'+c for c in ('286063', '174449', 'e5a34e', '1a292e'))
+    hide, trim, gilt, wheel = ('seat:'+c for c in ('295151', '133436', 'cf934f', '1a292e'))
     with at((x, y, 0), radians(69)):
         for i in range(5):
             with at((0, 0, 0), 2*pi*i/5):
@@ -246,54 +255,68 @@ def chair():
         disc(gilt, 0, 0, .235, .045, .175)
         disc(trim, 0, 0, .356, .123, .052)
         box('seat:77472d', (0, 0, .411), (.51, .458, .058), .027, 3)
-        box(hide, (0, 0, .461), (.557, .51, .128), .061, 5)
+        box(hide, (0, 0, .455), (.58, .529, .14), .064, 5)
         seam = []
         for j in range(4):
             for k in range(5):
                 a = pi/2*(j+k/4)
-                seam.append(((.218 if j in (0, 3) else -.218)+.061*cos(a),
-                             (.195 if j < 2 else -.195)+.061*sin(a), .472))
-        sweep('seat:82aaa0', seam, .004, True)
+                seam.append(((.226 if j in (0, 3) else -.226)+.064*cos(a),
+                             (.201 if j < 2 else -.201)+.064*sin(a), .46))
+        sweep('seat:93724a', seam, .004, True)
         for s in sides:
-            sx = .311*s
-            sweep(gilt, [(sx*.73, .107, .392), (sx*.93, .107, .399), (sx, .114, .43),
-                         (sx, .16, .64), (sx, .168, .675)], .017, n=10)
-            rod(gilt, (sx*.81, -.238, .646), (sx, -.148, .677), .015)
-            box('seat:c77a40', (sx, .01, .69), (.078, .43, .046), .021, 3)
-            box(gilt, (sx, .01, .671), (.06, .399, .014), .006)
+            sx = .316*s
+            # Steam-bent arms, broad in the hand with a turned-under nose.
+            sweep('seat:985732', [(sx*.68, .102, .382), (sx*.91, .1, .402), (sx, .111, .454),
+                                   (sx, .117, .533), (sx, .137, .615), (sx, .169, .662)], .026, n=10)
+            rod(gilt, (sx*.76, -.232, .653), (sx, -.136, .675), .019)
+            profile = [(-.214, .677), (-.147, .7), (-.015, .726), (.102, .74),
+                       (.185, .735), (.226, .716), (.225, .686), (.166, .673),
+                       (.051, .677), (-.064, .665), (-.196, .64)]
+            with at((sx, 0, 0), pi/2):
+                with at((0, 0, 0), pi/2, 'X'):
+                    slab('seat:c67740', profile[::-1], 0, .092, .013, 3)
+            rod(gilt, (sx, .12, .466), (sx+s*.029, .12, .466), .011)
         # Bent leather shell with an inset rear, piping and brass tacks.
-        with at((0, -.31, .785), radians(9), 'X'):
+        with at((0, -.30, .794), radians(9), 'X'):
             def arc(x, y, z):
-                return (x, y+.059*(x/.29)**2, z)
+                return (x, y+.086*(x/.30)**2+.012*(z/.3)**2, z)
             perimeter = []
             for j in range(4):
                 for k in range(6):
                     a = pi/2*(j+k/5)
-                    perimeter.append(((.219 if j in (0, 3) else -.219)+.066*cos(a),
-                                      (.246 if j < 2 else -.246)+.066*sin(a)))
+                    perimeter.append(((.218 if j in (0, 3) else -.218)+.09*cos(a),
+                                      (.236 if j < 2 else -.236)+.09*sin(a)))
                 if j in (0, 2):
-                    perimeter.extend((i*.062*(j-1), .312*(1-j)) for i in range(-3, 4))
+                    perimeter.extend((i*.062*(j-1), .326*(1-j)) for i in range(-3, 4))
             count = len(perimeter)
-            rings = [(.25, -.055), (.89, -.055), (.98, -.042), (1, -.017), (1, .025),
-                     (.97, .054), (.87, .068), (.25, .075)]
+            rings = [(.25, -.069), (.82, -.067), (.92, -.06), (.96, -.068), (1, -.029),
+                     (1, .015), (.97, .061), (.85, .087), (.52, .092), (.25, .084)]
             pts = [arc(r*a, d, r*b) for r, d in rings for a, b in perimeter]
             faces = [(i+k, i+count+k, (i+1)%count+count+k, (i+1)%count+k)
                      for k in range(0, len(pts)-count, count) for i in range(count)]
             faces.extend([tuple(range(count)), tuple(reversed(range(len(pts)-count, len(pts))))])
             submit(hide, pts, faces, True)
-            sweep('seat:87afa1', [arc(a, -.013, b) for a, b in perimeter], .005, True)
-            sweep(trim, [arc(a*.93, -.052, b*.93) for a, b in perimeter], .004, True)
+            sweep('seat:946541', [arc(a, -.012, b) for a, b in perimeter], .005, True)
+            sweep(trim, [arc(a*.92, -.064, b*.92) for a, b in perimeter], .004, True)
             for s in sides:
-                for i in range(7):
-                    p = arc(.241*s, -.059, (i-3)*.081)
-                    rod(gilt, p, (p[0], p[1]+.014, p[2]), .007, 8)
+                for i in range(11):
+                    for a, b in ((.261*s, (i-5)*.042), ((i-5)*.039, .278*s)):
+                        p = arc(a, -.071, b)
+                        rod(gilt, p, (p[0], p[1]+.016, p[2]), .006, 6)
+                for a, b in ((.223, .268), (.249, .243)):
+                    for t in sides:
+                        p = arc(a*s, -.071, b*t)
+                        rod(gilt, p, (p[0], p[1]+.016, p[2]), .006, 6)
             # Dawn insignia on the back, echoing the sun on Ray's pack.
-            rod(gilt, (0, -.061, .18), (0, -.049, .18), .027, 18)
-            for z, w in [(.153, .075), (.14, .052)]:
-                box(gilt, (0, -.06, z), (w, .012, .005))
-            for i in range(5):
-                a = pi/4*i
-                rod(gilt, (.039*cos(a), -.057, .18+.039*sin(a)), (.05*cos(a), -.057, .18+.05*sin(a)), .0026, 6)
+            for z, w in [(.129, .078), (.104, .098)]:
+                sweep(gilt, [arc(i*w/10, -.073, z+.005*sin(i*.65)) for i in range(-10, 11)], .003)
+            sweep(gilt, [arc(.048*cos(i*pi/16), -.073, .127+.04*sin(i*pi/16))
+                         for i in range(17)], .004)
+            for i in range(11):
+                a = pi*(i+.5)/11
+                r = .103 if i%2 else .085
+                rod(gilt, arc(.06*cos(a), -.073, .127+.054*sin(a)),
+                    arc(r*cos(a), -.073, .127+r*sin(a)), .0023, 5)
     groups['seat'].extras.update(pivot=[x, y, 0], seatHeight=.525)
 
 
@@ -331,28 +354,33 @@ def plant(x, y, h, size, pot, count):
     disc(pot, x, y, h+size*1.22, size, size*.167, 24)
     disc('623622', x, y, h+size*1.39, size*.87, size*.014, 24)
     disc('f0ad60', x, y, h+size*.24, size*.738, size*.055, 24)
-    # Each blade is folded along a central vein, then curves out of the pot.
+    # Drooping heart-shaped leaves. Keep stems in the pot and pitch each tip separately.
     for i in range(count):
-        with at((x, y, h+size*1.403), i*2.4):
-            inner = i/count
-            reach = size*rand.uniform(1.27, 1.98)*(1.12-inner*.65)
-            height = size*rand.uniform(1.3, 1.9)*(1+inner)
-            base = (reach*.32, 0, height*.34)
-            rod('50804a', (0, 0, 0), base, .004, 5)
+        inner = i/count
+        with at((x, y, h+size*1.403), i*2.4+rand.uniform(-.22, .22)):
+            reach = size*(1.56-.93*inner)*rand.uniform(.85, 1.11)
+            height = size*(.47+1.88*inner)*rand.uniform(.75, 1.21)
+            end = (reach*.56, 0, height)
+            rod('628042', (0, 0, 0), end, .0035, 5, .002)
+            width = size*rand.uniform(.37, .61)
+            droop = size*rand.uniform(.44, 1.07)
+            tilt = rand.uniform(-.58, .58)
             points, faces = [], []
-            for j in range(6):
-                t = j/5
-                breadth = size*(.015+.38*sin(pi*t)**.78)
-                z = height*(.34+.52*sin(t*pi*.82)+t*(inner-.42))
+            for j, breadth in enumerate((.21, .88, 1, .85, .54, .26, .014)):
+                t = j/6
+                a = end[0]+size*.82*t
+                z = height+.14*size*sin(pi*t)-droop*t*t
                 for s in (-1, 0, 1):
-                    points.append((reach*(.32+t*.68), s*breadth, z-abs(s)*breadth*.46))
+                    b = s*width*breadth
+                    points.append((a-abs(b)*.73*(1-t), b, z+b*tilt-abs(b)*.41))
                 if j:
                     for k in (0, 1):
                         n = 3*j+k
-                        faces.append((n-3, n, n+1, n-2))
-            leaf = rand.choice(['578635', '7b9e36', '3a713b', '85b843', '456f32', 'a3bb3e'])
+                        # Keep exactly the same diagonal on both sides of each folded leaf.
+                        faces.extend([(n-3, n, n+1), (n+1, n-2, n-3)])
+            leaf = rand.choice(['6f923d', '919f38', '477339', '8da646', '375e38', 'b2b944'])
             submit(leaf, points, faces, True)
-            submit('487036', [(a, b, c-.0015) for a, b, c in points], [f[::-1] for f in faces], True)
+            submit('527537', [(a, b, c-.001) for a, b, c in points], [f[::-1] for f in faces], True)
 
 
 def coffee():
@@ -375,12 +403,18 @@ def notes():
         for s in sides:
             with at((.115*s, 0, .025), s*.043, 'Y'):
                 box(paper, (0, 0, 0), (.223, .302, .021), .006)
-                for i in range(9):
-                    box('d2b490', (0, .112-i*.026, .0108), (.176, .002, .0006))
-                for i in range(6):
-                    box('786758', (-.021, .11-i*.026, .0112), (rand.uniform(.066, .131), .004, .0007))
+                if s == 1:
+                    with at((0, 0, .011), -pi/2, 'X'):
+                        panel('sketch', .207, .259, dict(slot='study'))
+                else:
+                    for i in range(8):
+                        box('c9ad89', (0, .1-i*.026, .0108), (.176, .002, .0006))
+                        box('876854', (-.02, .107-i*.026, .0112), (rand.uniform(.066, .131), .005, .0007))
+        for j in range(9):
+            sweep(bronze, [(.018*cos(i*pi/6), (j-4)*.032, .039+.014*sin(i*pi/6))
+                           for i in range(7)], .002, n=4)
         box(clay, (.123, -.142, .012), (.018, .104, .004))
-        with at((.11, -.01, .047), -.33):
+        with at((-.106, -.01, .048), .48):
             rod('e99130', (0, -.124, 0), (0, .093, 0), .009, 6)
             rod('f0bb75', (0, .093, 0), (0, .121, 0), .009, 6, .001)
             rod(petrol, (0, -.132, 0), (0, -.112, 0), .01)
@@ -434,7 +468,7 @@ def validate(objects, tree):
     # Include the separate image planes as well as the opaque bodies.
     from mathutils.bvhtree import BVHTree
     surfaces = [tree] + [BVHTree.FromPolygons(groups[k].positions, groups[k].faces)
-                         for k in ('main', 'side', 'photo', 'album', 'glow', 'indicator')]
+                         for k in ('main', 'side', 'photo', 'album', 'glow', 'indicator', 'sketch')]
     eye = local((-1.63, 7.91, 1.58))
     for q in [(-5.92, 6.95, 1.04), (-5.96, 8.8, 1.04), (-9.1, 7.58, 1.58)]:
         delta = local(q)-eye
@@ -476,6 +510,7 @@ def validate(objects, tree):
 
 def export():
     bpy.ops.export_scene.gltf(filepath=str(GLB), export_format='GLB', export_yup=True,
+                              export_image_format='JPEG', export_jpeg_quality=88,
                               export_vertex_color='ACTIVE', export_materials='EXPORT',
                               export_texcoords=True, export_extras=True, export_cameras=False,
                               export_lights=False, export_animations=False)
@@ -485,15 +520,19 @@ def export():
         gltf = json.loads(src.read(length))
     meshes = {m['name']: m['primitives'] for m in gltf['meshes']}
     assert set(meshes) == set(NAMES.values()), meshes.keys()
-    assert len(gltf['images']) == 5
+    assert len(gltf['images']) == 11, [img['name'] for img in gltf['images']]
+    materials = {m['name']: m for m in gltf['materials']}
+    for name in ('DeskChair', 'DeskTimber'):
+        assert 'normalTexture' in materials[name]
+    assert 'metallicRoughnessTexture' in materials['DeskTimber']['pbrMetallicRoughness']
     total = 0
     for key, name in NAMES.items():
         parts = meshes[name]
         assert len(parts) == 1
         attrs = parts[0]['attributes']
-        if key in ('main', 'side', 'photo', 'album', 'wood'):
+        if key in ('main', 'side', 'photo', 'album', 'wood', 'seat', 'enamel', 'sketch'):
             assert 'TEXCOORD_0' in attrs
-        if key in ('wood', 'paint', 'metal', 'seat'):
+        if key in ('wood', 'paint', 'metal', 'seat', 'enamel'):
             assert 'COLOR_0' in attrs
         count = gltf['accessors'][parts[0]['indices']]['count']//3
         print(name, count)
@@ -507,8 +546,8 @@ def run():
     equipment()
     chair()
     lamp()
-    plant(-3.087, 7.29, TOP, .091, clay, 16)
-    plant(-.143, 9.724, TOP, .148, 'db7445', 21)
+    plant(-3.087, 7.29, TOP, .091, 'dbc28b', 19)
+    plant(-.161, 9.707, TOP, .148, 'b65d36', 26)
     coffee()
     notes()
     keepsakes()
@@ -546,8 +585,8 @@ def preview():
     scene.world = bpy.data.worlds.new('Sky')
     scene.world.use_nodes = True
     sky = scene.world.node_tree.nodes['Background']
-    sky.inputs[0].default_value = (.55, .73, 1, 1)
-    sky.inputs[1].default_value = .26
+    sky.inputs[0].default_value = (.4, .58, 1, 1)
+    sky.inputs[1].default_value = .195
     focus = Vector((-1.69, 8.27, 1.24))
 
     def aim(obj):
@@ -561,8 +600,19 @@ def preview():
     ground = bpy.data.materials.new('Backdrop')
     ground.use_nodes = True
     bs = ground.node_tree.nodes['Principled BSDF']
-    bs.inputs['Base Color'].default_value = (*linear('394f5a'), 1)
-    bs.inputs['Roughness'].default_value = .76
+    bs.inputs['Roughness'].default_value = .66
+    # The studio floor shares the wood texture but is never part of the GLB.
+    tree = ground.node_tree
+    grain = tree.nodes.new('ShaderNodeTexImage')
+    grain.image = next(im for im in bpy.data.images if 'DeskAsh.' in im.name or im.name == 'DeskAsh')
+    color = tree.nodes.new('ShaderNodeMixRGB')
+    color.blend_type = 'MULTIPLY'
+    color.inputs[0].default_value = .56
+    color.inputs[1].default_value = (*linear('514342'), 1)
+    tree.links.new(grain.outputs[0], color.inputs[2])
+    tree.links.new(color.outputs[0], bs.inputs['Base Color'])
+    for point in bpy.context.object.data.uv_layers.active.data:
+        point.uv = (point.uv.x*64, point.uv.y*119)
     bpy.context.object.data.materials.append(ground)
 
     def light(kind, position, color, energy, size):
@@ -579,17 +629,39 @@ def preview():
         else:
             obj.data.angle = size
 
-    light('AREA', (-5.5, 5.8, 5.9), (1, .69, .4), 320, 4.2)
-    light('AREA', (2.8, 5.3, 4.4), (1, .87, .72), 405, 4)
-    light('AREA', (-2.2, 11, 4.2), (.56, .82, 1), 390, 3)
-    light('POINT', (-2.759, 7.389, 1.634), (1, .49, .105), 16, .093)
-    light('SUN', (-8.6, 6, 5.85), (1, .58, .23), 4.75, .031)
-    # Narrow shadow flags outside the shot suggest the west window.
-    for y in (5.81, 7.31, 9.02):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(-7, y-1.8, 4))
-        flag = bpy.context.object
-        flag.dimensions = (14, .227, .012)
-        flag.visible_camera = False
+    light('AREA', (-5.5, 6.7, 3.6), (.46, .72, 1), 235, 4.2)
+    light('AREA', (1.5, 5.4, 2.83), (1, .87, .74), 340, 3.6)
+    light('AREA', (.96, 8.36, 2.37), (.47, .76, 1), 68, 2.1)
+    light('AREA', (-1.65, 10.72, 2.95), (1, .56, .25), 136, 2.3)
+    light('POINT', (-2.759, 7.389, 1.599), (1, .42, .09), 23, .079)
+    light('SUN', (-9.2, 5.3, 5.12), (1, .49, .18), 8.9, .014)
+
+    # Project window and leaf shadows. The light flags are separate from the GLB.
+    verts, faces = [], []
+
+    def shadow(shape):
+        start = len(verts)
+        verts.extend((x, y, 3.15) for x, y in shape)
+        faces.append(tuple(range(start, len(verts))))
+
+    for x0, x1 in [(-24, -8.44), (-7.67, -7.56), (-5.86, -5.75), (-3.73, 20)]:
+        shadow([(x0, -15), (x1, -15), (x1, 25), (x0, 25)])
+    for y0, y1 in [(-15, 4.6), (5.94, 6.03), (7.8, 7.91), (8.65, 25)]:
+        shadow([(-8.44, y0), (-3.73, y0), (-3.73, y1), (-8.44, y1)])
+    rng = Random(113)
+    for cx, cy in [(-7.3, 5.48), (-7.02, 6.42), (-6.27, 7.95), (-5.42, 7.61),
+                   (-7.35, 7.4), (-4.19, 6.99), (-6.74, 4.81), (-5.91, 5.45)]:
+        for _ in range(56):
+            x, y = rng.gauss(cx, .357), rng.gauss(cy, .31)
+            angle, r = rng.uniform(0, pi), rng.uniform(.054, .143)
+            c, s = r*cos(angle), r*sin(angle)
+            shadow([(x+a*c-b*s, y+a*s+b*c) for a, b in
+                    [(-1, 0), (-.46, -.36), (.25, -.4), (1, 0), (.19, .35), (-.47, .29)]])
+    mesh = bpy.data.meshes.new('Light flags')
+    mesh.from_pydata(verts, [], faces)
+    flags = bpy.data.objects.new('Light flags', mesh)
+    scene.collection.objects.link(flags)
+    flags.visible_camera = flags.visible_diffuse = flags.visible_glossy = False
     REVIEW.mkdir(parents=True, exist_ok=True)
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGB'

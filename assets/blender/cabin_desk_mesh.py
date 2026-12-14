@@ -53,14 +53,27 @@ def submit(code, points, faces, smooth=False, uv=None):
     for i, f in enumerate(faces):
         batch.faces.append(tuple(start+j for j in f))
         batch.smooth.append(smooth if isinstance(smooth, bool) else smooth[i])
-    if key == 'wood':
-        # Project each face along its long edge, with a different grain offset per board.
+    if key == 'enamel':
+        # Reuse the same worn border on upright drawers and the horizontal mat.
+        plane = 1 if max(p[1] for p in points) > .1 else 2
+        width, height = (2*max(p[a] for p in points) for a in (0, plane))
+        flip = 1 if start % 5 < 2 else -1
+        for f in faces:
+            for i in f:
+                p = points[i]
+                batch.uv.append((.5+flip*.996*p[0]/width, .5+.996*p[plane]/height))
+    elif key in ('wood', 'seat'):
+        # Run grain down each timber. Project upholstered parts in their own local space.
         shift = wood_offsets.random(), wood_offsets.random()
         for face in faces:
             axes = sorted(range(3), key=lambda k: max(points[i][k] for i in face) - min(points[i][k] for i in face))
             for i in face:
-                p = points[i]
-                batch.uv.append((p[axes[2]]*.81 + shift[0], p[axes[1]]*1.38 + shift[1]))
+                x, y, z = points[i]
+                if key == 'seat':
+                    uv = ((x+.24*y)*2.5, (z+.5*y)*2.5)
+                else:
+                    uv = (points[i][axes[2]]*.51+shift[0], points[i][axes[1]]*.85+shift[1])
+                batch.uv.append(uv)
     elif uv:
         batch.uv.extend(uv)
 
@@ -150,15 +163,16 @@ def panel(key, w, h, info):
     groups[key].extras = dict(info, width=w, height=h)
 
 
-def material(name, key, image):
+def material(name, key, maps):
+    image = maps.get(key)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat.use_backface_culling = True
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
     bs = nodes.get('Principled BSDF')
-    bs.inputs['Roughness'].default_value = {'wood': .45, 'metal': .31, 'seat': .5}.get(key, .57)
+    bs.inputs['Roughness'].default_value = {'wood': .45, 'metal': .395, 'seat': .39, 'enamel': .47}.get(key, .57)
     if key == 'metal':
-        bs.inputs['Metallic'].default_value = .56
+        bs.inputs['Metallic'].default_value = .7
     if key == 'indicator':
         bs.inputs['Base Color'].default_value = (.025, .16, .17, 1)
         bs.inputs['Emission Color'].default_value = (.085, .72, .71, 1)
@@ -169,6 +183,18 @@ def material(name, key, image):
         bs.inputs['Emission Color'].default_value = (1, .57, .19, 1)
         bs.inputs['Emission Strength'].default_value = 3.2
         return mat
+    if key+'Normal' in maps:
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.image = maps[key+'Normal']
+        normal = nodes.new('ShaderNodeNormalMap')
+        link(tex.outputs[0], normal.inputs['Color'])
+        link(normal.outputs[0], bs.inputs['Normal'])
+    if key+'ORM' in maps:
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.image = maps[key+'ORM']
+        split = nodes.new('ShaderNodeSeparateColor')
+        link(tex.outputs[0], split.inputs[0])
+        link(split.outputs[1], bs.inputs['Roughness'])
     if image:
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = image
@@ -178,13 +204,13 @@ def material(name, key, image):
             bs.inputs['Emission Strength'].default_value = 1.25 if key == 'main' else .86
             bs.inputs['Roughness'].default_value = .39
             return mat
-        if key != 'wood':
+        if key not in ('wood', 'seat', 'enamel'):
             link(tex.outputs[0], bs.inputs['Base Color'])
             return mat
     vc = nodes.new('ShaderNodeVertexColor')
     vc.layer_name = "Color"
     color = vc.outputs[0]
-    if key == 'wood':
+    if image:
         mix = nodes.new("ShaderNodeMixRGB")
         mix.blend_type = 'MULTIPLY'
         mix.inputs[0].default_value = 1
@@ -219,7 +245,7 @@ def assemble(names, maps):
     objects = {}
     pts, faces = [], []
     for key, g in groups.items():
-        if key in ('paint', 'metal', 'wood', 'seat'):
+        if key in ('paint', 'metal', 'wood', 'seat', 'enamel'):
             offset = len(pts)
             faces.extend(tuple(j+offset for j in f) for f in g.faces)
             pts.extend(g.positions)
@@ -237,9 +263,9 @@ def assemble(names, maps):
             uv = mesh.uv_layers.new()
             for loop, coord in zip(uv.data, g.uv):
                 loop.uv = coord
-        if key in ('paint', 'metal', 'wood', 'seat'):
+        if key in ('paint', 'metal', 'wood', 'seat', 'enamel'):
             bake(mesh, g.colors, tree)
-        mesh.materials.append(material(name, key, maps.get(key)))
+        mesh.materials.append(material(name, key, maps))
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         for k, value in g.extras.items():

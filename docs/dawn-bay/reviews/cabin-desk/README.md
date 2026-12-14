@@ -4,13 +4,15 @@
 
 [网页模型](../../../../public/models/cabin-desk.glb) · [建模与校验脚本](../../../../assets/blender/cabin_desk.py) · [网格批处理](../../../../assets/blender/cabin_desk_mesh.py) · [程序绘制的材质与画面](../../../../assets/blender/cabin_desk_art.py)
 
-预览由 Blender 4.2 重新读取导出的 GLB 后用 Cycles 渲染。灰青地面、摄影灯、窗影和相机只用于独立预览。图中的灯塔和帆船为示意画，竖屏为抽象色条。未加入个人照片、项目履历或真实作品视频。
+预览由 Blender 4.2 回读导出的 GLB 后用 Cycles 渲染。地面、斜阳、叶影、补光和相机只用于独立预览。网页里需要由小屋环境提供实际光照。主屏和速写本以海湾灯塔为主题，竖屏为抽象色条。未加入个人照片、项目履历或真实作品视频。
+
+本轮保留原占地、交互节点和屏幕高度，在横屏下加了矮木架，放大桌垫，重做了弧形软包、弯木扶手、椅背日出纹样和两盆绿植。主机、包耳式耳机、相框与相册保留。
 
 ## 挂接
 
 - 在与建筑共用的小屋根组 `[studio.x, studio.floor, studio.z]` 下原样挂载 `/models/cabin-desk.glb` 的整棵 scene。单位米，Three 局部 `(x, y, z) = (u, 高度, v)`。模型已包含地面高度 0.33。若沿用 `Studio.tsx` 内抬高的父组，子组须抵消 0.33 米。
 - 对接时只替换原 `Computer`、其屏幕平面以及 `furnish.ts` 的 `swivel`，保留原 `work` 入口与接近点。同步替换 `land.ts` 中 work 与旧椅子的碰撞，更新 `Workshop.tsx` 里的桌灯、屏幕补光和落地阴影。此版本尚未修改这些共享文件。
-- 模型含 10 个单图元网格、31,310 个三角形、5 张内嵌贴图，1,947,672 字节。木件、配件、五金和椅子的顶点色带有近距离环境遮蔽。保留原 PBR 材质、顶点色与各节点变换。
+- 模型含 12 个单图元网格、34,852 个三角形、11 张内嵌贴图，2,465,512 字节。保留原 PBR 材质、带环境遮蔽的顶点色与各节点变换。木件使用颜色、法线和粗糙度贴图，椅子使用颜色和法线贴图，抽屉和桌垫共用带边缘磨损的颜色贴图。
 - 整组包围盒为 `(-3.340, 0.330, -10.000)` 至 `(0.1425, 2.381, -6.5925)`。桌面高 1.115，离成品地面 0.785。西窗主桌宽 0.98，向后延至 v = −10。副桌深 0.85，最右端连端木装饰为 u = 0.1425。按建筑占位书柜左缘 u = 0.91，仍有约 0.77 米间隔。桌前沿至露台门近侧 v = −3.70 相隔约 2.89 米。
 
 ### 建议碰撞矩形
@@ -33,7 +35,7 @@
 | `DeskFrame` | (−3.045, 1.229, −6.780) | 立式相框画芯，0.208 × 0.156 |
 | `DeskAlbum` | (−0.537, 1.261, −9.464) | 平放相册封面画芯，0.188 × 0.141 |
 | `DeskChair` | (−1.63, 0.33, −7.91) | 脚轮中心地面投影，坐面 y = 0.855，坐姿视点 y = 1.58 |
-| `DeskLamp` | (−2.802, 1.707, −7.380) | 发光面包围盒中心。夜间补光可放在灯下 (−2.759, 1.634, −7.389) |
+| `DeskLamp` | (−2.802, 1.707, −7.380) | 发光面包围盒中心。夜间补光可放在灯下 (−2.759, 1.599, −7.389) |
 | `DeskTowerLight` | (−1.214, 0.669, −9.222) | 主机双风扇灯环和电源指示灯的包围盒中心，独立于台灯 |
 
 两块屏幕的局部 +Z 指向观看者，原点在画面中心。`userData.bayHit` 均为 `work`，可按 `userData.slot` 的 `main` 和 `side` 区分。保留接近点 (u, v) = (−0.94, −6.32)。屏幕上方提示可放在 (−2.722, 2.294, −9.017)。
@@ -53,3 +55,14 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 省略 `--render` 可只生成 GLB，改用 `--preview-only` 可只回读现有模型渲染。支持 OptiX 的机器可追加 `--gpu`。
 
 脚本检查模型边界、所有顶点的碰撞覆盖、原接近点双屏中心射线、坐姿看向两把露台椅及海面的三条视线，并按 0.05 米以内的间距抽查工位、后侧横向通道及露台门路线。测试半径为 0.63 米。独立验证只检查本模块产生的遮挡。网页昼夜效果和作品视频交互留待接入后验收。
+
+## 横屏插画
+
+[海湾夕照贴图](../../../../assets/blender/cabin_desk_sunset.jpg) 使用内置 imagegen 工具生成，按网页材质预算编码为 1280 × 720 JPEG。建模脚本读取该文件并将其嵌入 GLB，运行时无需另行加载。
+
+<details>
+<summary>插画生成提示词</summary>
+
+A single beautiful full bleed 16:9 wide landscape illustration to be used directly as a wallpaper texture inside a cozy seaside artist's studio in a 3D world. The image itself shows only a painted view of a bay seen outdoors. No monitor or frame. Painterly gouache and oil, animation background painting, lush vivid irregular brushwork and richly detailed fine strokes but strong readable shapes. Golden hour at a secluded wild coastal bay. The air is full of soft apricot light. A tall elegant tapered IVORY lighthouse with one broad russet red painted band and a red lantern cap, glowing glass lantern room above a dark gallery, stands prominently silhouetted at the upper right third of the painting on a rugged rocky promontory green with windswept maritime pines. Small white keeper's cottage here. A grassy dune path and sunlit tiny wildflowers along the very bottom right. Left and center are open ocean painted in surprisingly luminous dark jewel teal blue and aqua with a few dancing strokes of white surf. A tiny cream-sailed boat glides across. Big bright golden setting sun low at the left quarter, dramatic molten reflection across the water. Wondrous sculptural peach and pink cumulus clouds with golden linings rising up into a blue-lavender sky, a few distant seabirds. Rich cool blue and warm vermilion complements, lost and found edges, vibrant highlights. Depth from distant hazy islands. Charming, evocative, sophisticated brush painting. Horizon at about 55% image height. Keep iconic lighthouse and sun safely in the middle 78% of the height. Absolutely no letters, text, signature, watermark, UI, people, logos, interior, furniture, windows, screens, borders or matte. Horizontal 16:9.
+
+</details>
