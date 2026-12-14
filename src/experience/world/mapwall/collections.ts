@@ -71,14 +71,29 @@ function printCover(spine: ReturnType<typeof sheet>, tile: number) {
     print(spine, 4, (tile % 16) * 128, Math.floor(tile / 16) * 512, 128, 512);
 }
 
-export function authorsRow(b: Batch) {
-    bindRow(b, articleBooks.map((book, i) => ({ ...book, angle: 0, tile: 9 + i })));
+export function authorsRow(b: Batch, metal: Batch) {
+    bindRow(b, articleBooks.map((book, i) => ({ ...book, angle: 0, tile: 9 + i })), true);
+
+    // A pair of enamel bookends with brass feet and finials. Keep the
+    // front edges outside the spine hit boxes, including the foot mouldings.
+    for (const side of [-1, 1]) {
+        const book = articleBooks[side < 0 ? 0 : articleBooks.length - 1];
+        const x = book.x + side * (book.width / 2 + .023);
+        const y = book.y, z = book.z - .108;
+        b.box('#133c42', [x, y + .152, z], [.029, .304, .252]);
+        for (const h of [.014, .302]) {
+            metal.box(gold, [x, y + h, z], [.043, .019, .266]);
+            b.box(teal, [x, y + h + .011, z], [.036, .007, .258]);
+        }
+        metal.pole(gold, [x, y + .164, z + .127], .005, .264);
+        metal.ellipsoid(gold, [x, y + .333, z + .104], [.019, .019, .019]);
+    }
 }
 
 type Book = Pick<typeof articleBooks[number], 'x' | 'y' | 'z' | 'width' | 'height' | 'leather'> &
     { angle: number; tile: number };
 
-function bindRow(b: Batch, books: Book[]) {
+function bindRow(b: Batch, books: Book[], authorSet = false) {
     const { spine, pages } = binding();
     books.forEach(({ x, y, z, width: w, height: h, angle, tile, leather: color }, i) => {
         const depth = 0.225 + h * 0.18;
@@ -93,8 +108,8 @@ function bindRow(b: Batch, books: Book[]) {
         }
         printCover(spine, tile);
         const arch = Math.min(.026, w * .235);
-        b.add(spine, '#ffffff', at(0, 0, 0), [w, h, arch], rot);
-        if (i % 5 === 1) {
+        b.add(spine, authorSet ? '#f7ffff' : '#ffffff', at(0, 0, 0), [w, h, arch], rot);
+        if (!authorSet && i % 5 === 1) {
             const ribbon = i > 1 ? '#d19539' : '#a13022';
             b.box(ribbon, at(0, h + .001, arch - .06), [.014, .003, .125], rot);
             b.box(ribbon, at(0, h - .014, arch + .002), [.014, .033, .003], rot);

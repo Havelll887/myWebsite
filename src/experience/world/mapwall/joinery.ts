@@ -190,7 +190,7 @@ function library(b: Joinery, metal: Batch) {
     row(2.18, 3.238, 1.4);
     stack(b, 1.286, 1.993, -9.892, 3);
     row(1.55, 2.078, 1.993);
-    authorsRow(b);
+    authorsRow(b, metal);
     row(1.038, 2.08, 2.52);
     row(2.852, 3.222, 2.52);
     // Slip-in paper labels behind brass bezels, with leather keepers on the lids.

@@ -107,28 +107,76 @@ editions.forEach(([ink, title, volume], i) => tile(128 * (i < 9 ? i : i + 3), i 
     }
 }));
 
-// The seven author's editions form one uninterrupted row. Keep the short
-// imprint upright, even for the volumes with long English technology names.
+// A single dawn over the bay spans the seven ivory spines. Project the
+// artwork through the same three-pixel inset as the joinery UVs.
+function baySpine(i) {
+    c.save();
+    c.translate(3 - i * 122, 0);
+    const center = articleBooks.length * 61;
+    const ink = '#134553';
+    const hill = (y, amplitude, phase, color) => {
+        c.beginPath();
+        for (let x = -4; x <= center * 2 + 4; x += 2) {
+            const rise = Math.sin(x * .028 + phase) + .4 * Math.sin(x * .053 + phase);
+            c.lineTo(x, y - amplitude * rise);
+        }
+        c.lineTo(center * 2 + 4, 512);
+        c.lineTo(-4, 512);
+        c.fillStyle = color;
+        c.fill();
+    };
+    // Headlands recede behind the gold sun. Gulls fly above the outer volumes.
+    for (let k = -6; k <= 6; k++) {
+        c.save();
+        c.translate(center, 384);
+        c.rotate(k * .237);
+        rect(-1.1, -45 + (k % 2 ? 4 : 0), 2.2, 9, '#c1792b');
+        c.restore();
+    }
+    c.beginPath();
+    c.arc(center, 384, 31, 0, Math.PI * 2);
+    c.fillStyle = '#dc8732';
+    c.fill();
+    hill(387, 10, .3, '#82b5a5');
+    hill(393, 9, 2, '#36828a');
+    hill(403, 8, 1.9, '#0d6070');
+    hill(410, 6, -.5, '#deb463');
+    hill(413, 6, -.5, ink);
+    for (const x of [178, 690, 718]) {
+        const y = x === 178 ? 349 : x === 690 ? 362 : 343;
+        c.beginPath();
+        c.moveTo(x - 12, y - 4);
+        c.quadraticCurveTo(x - 5, y - 6, x, y + 2);
+        c.quadraticCurveTo(x + 2, y - 5, x + 12, y - 7);
+        c.lineWidth = 2.5;
+        c.strokeStyle = ink;
+        c.stroke();
+    }
+    c.restore();
+}
+
 articleBooks.forEach(({ leather, topic, imprint }, i) => tile(128 * (9 + i), 0, 128, 512, () => {
     rect(0, 0, 128, 512, leather);
-    for (let k = 0; k < 580; k++) rect(rand() * 128, rand() * 512, 1, rand() * 13, '#fdebab1a');
+    rect(0, 0, 128, 120, '#104956');
+    rect(0, 118, 128, 5, '#c18b41');
+    rect(0, 127, 128, 1.7, '#b98433');
+    label(topic, 64, 88, 25, '#ffe1a1', 'Georgia', 108);
+    [...imprint].forEach((ch, j) => label(ch, 64, 232 + (j - (imprint.length - 1) / 2) * 40,
+        37, '#133543', 'Noto Serif SC'));
+    baySpine(i);
+    label(['I','II','III','IV','V','VI','VII'][i], 64, 437, 26, '#ffe3a1');
+    for (const x of [13, 96]) rect(x, 436, 19, 1.8, gold);
+    for (const y of [50, 462]) {
+        rect(0, y - 10, 128, 20, '#082c33');
+        for (const s of [-1, 1]) rect(0, y + s * 8, 128, 2, '#b9833e');
+        rect(0, y - 2, 128, 4, gold);
+    }
+    // Cotton weave, deeper hinge shadows at the edges of each volume.
+    for (let k = 0; k < 580; k++) rect(rand() * 128, rand() * 512, 1, rand() * 13, '#46261018');
     const edge = c.createLinearGradient(0, 0, 128, 0);
-    for (const [p, v] of [[0,'#100809e0'],[.18,'#130a0542'],[.4,'#f0d8b015'],[.7,'#feefc900'],[1,'#0e0809eb']])
+    for (const [p, v] of [[0,'#160e0cc9'],[.14,'#35190b34'],[.37,'#fffae512'],[.7,'#feefc900'],[1,'#1d0e0abb']])
         edge.addColorStop(p, v);
     rect(0, 0, 128, 512, edge);
-    rule(13, 17, 102, 478, gold, 1.5);
-    for (const y of [50, 462]) {
-        rect(0, y - 11, 128, 22, '#140c0a83');
-        for (const s of [-1, 1]) rect(0, y + s * 8, 128, 2, '#dc9540');
-        rect(0, y - 3, 128, 5, light);
-    }
-    rect(14, 79, 100, 54, '#1e120fb0');
-    label(topic, 64, 107, 23, light, 'Georgia', 94);
-    for (const y of [78, 132, 379]) rect(13, y, 102, 2, gold);
-    [...imprint].forEach((ch, j) => label(ch, 64, 259 + (j - (imprint.length - 1) / 2) * 43,
-        39, '#ffe4a2', 'Noto Serif SC'));
-    label(['I','II','III','IV','V','VI','VII'][i], 64, 415, 26);
-    for (const x of [25, 103]) rect(x - 2, 411, 5, 5, gold);
 }));
 
 // Coordinates run along each bent blade. Paired veins sweep from the stalk

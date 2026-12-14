@@ -56,13 +56,13 @@
 
 ## 作者藏书与预览挂接
 
-[左书柜第二层右格](./books.jpg)放置七册作者藏书。按提供的文章截图从新到旧排列，书脊采用技术名、中文短题和卷号。每册的完整标题由 [articles.ts](../../../../src/experience/world/mapwall/articles.ts) 保存。书与其他陈设共用一个网格，没有额外的点击层。
+[左书柜第二层右格](./books.jpg)放置七册作者藏书。按提供的文章截图从新到旧排列。七册统一高 0.416 米，象牙白书脊配海青题签和包铜书挡，海湾日出从左至右贯穿全套。书脊正中保留中文短题，上下分别印技术名和卷号。每册的完整标题由 [articles.ts](../../../../src/experience/world/mapwall/articles.ts) 保存。书与其他陈设共用一个网格，没有额外的点击层。
 
 从 `./mapwall` 导入 `articleBooks`。每册的 `anchor` 是凸面书脊中心，`hitSize` 是以该点为中心的宽、高、深，单位为米，坐标空间与地图一致。后续如接入阅读器，可用局部射线与七个包围盒相交，按 `title` 关联原文。当前仅有模型与元数据，未设文章地址、点击事件或弹窗。
 
 ## 资源与验证
 
-- MapWall 共 55,160 个三角面，含右柜替换陈设为 78,626 面，主画面仍为 4 批绘制。整钟约 13,795 面。复用房间木纹、原钟机芯和昼夜参数，无新增实时光源或逐帧回调。
+- MapWall 共 55,568 个三角面，含右柜替换陈设为 79,034 面，主画面仍为 4 批绘制。整钟约 13,795 面。复用房间木纹、原钟机芯和昼夜参数，无新增实时光源或逐帧回调。
 - [海图贴图](../../../../public/models/cabin-mapwall-chart.webp) 为 2048 × 864 的 WebP，约 593 KiB。罗盘缩至首版的 60%。页面直接加载成品。地标位置变化时，用 [chart.cjs](./chart.cjs) 重新烘图，保持插画和锚点使用同一投影。生成环境需要 `ts-node`、`@napi-rs/canvas`、Georgia 与 Noto Serif SC。在项目根目录执行 `node docs/dawn-bay/reviews/cabin-mapwall/chart.cjs` 即可。
-- [书柜贴图](../../../../public/models/cabin-mapwall-shelf.webp) 为 2048 × 1024 的 WebP，约 623 KiB。书脊、纸页、两种植物的叶脉、星图球和标本盒纸签共用这张图。修改短题或排序后，在与海图相同的环境执行 `node docs/dawn-bay/reviews/cabin-mapwall/shelf.cjs` 重新生成。
+- [书柜贴图](../../../../public/models/cabin-mapwall-shelf.webp) 为 2048 × 1024 的 WebP，约 621 KiB。书脊、纸页、两种植物的叶脉、星图球和标本盒纸签共用这张图。修改短题或排序后，在与海图相同的环境执行 `node docs/dawn-bay/reviews/cabin-mapwall/shelf.cjs` 重新生成。
 - 已逐册验证七个书脊中心的射线命中、图集槽位和选取区域间距。已通过模块 TypeScript、ESLint、几何外包围、锚点和摆锤全行程检查。离屏 WebGL 渲染覆盖正午、傍晚和夜间，检查了时分针角度和钟面射线命中。桌面及竖屏分别用 `ClockView` 回算 12 个整点的指向与半径。共享页面联调与行走测试留待合并阶段。
