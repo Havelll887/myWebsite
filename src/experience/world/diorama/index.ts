@@ -75,10 +75,10 @@ export function createDiorama() {
     root.position.set(...dioramaPlan.center);
     map.position.y = dioramaPlan.sea;
     root.add(map);
-    const flood = new Group();
-    flood.name = 'LowRoad';
-    flood.position.set(...incident);
-    map.add(flood);
+    const plaza = new Group();
+    plaza.name = 'StationSquare';
+    plaza.position.set(...incident);
+    map.add(plaza);
 
     const kit = new Kit(), grain = surfaceMap();
     const day = { value: 0.5 }, clock = { value: 0 }, scan = { value: -5 };
@@ -213,7 +213,7 @@ export function createDiorama() {
     }
     update(0);
     return {
-        root, anchors: { flood, surface: map, van: railway.van }, telemetry, update,
+        root, anchors: { plaza, surface: map, patrol: railway.patrol }, telemetry, update,
         dispose() {
             root.removeFromParent();
             const materials = new Set<Material>();

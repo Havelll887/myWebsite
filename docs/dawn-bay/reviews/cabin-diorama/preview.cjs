@@ -12,7 +12,7 @@ const modules = {
     controls: path.join(three, '../examples/jsm/controls/OrbitControls.js'),
 };
 for (const file of ['batch', 'surfaceMap', 'studioPlan']) modules['../' + file] = path.join(world, file + '.ts');
-for (const file of ['plan', 'kit', 'coast', 'town', 'transport', 'index', 'labels'])
+for (const file of ['plan', 'kit', 'coast', 'town', 'square', 'transport', 'index', 'labels'])
     modules['./' + file] = path.join(world, 'diorama', file + '.ts');
 
 const sources = Object.entries(modules).map(([key, file]) => {

@@ -1,7 +1,7 @@
 import { CylinderGeometry } from 'three';
 import { type XYZ } from '../batch';
 import { type Kit, cream, iron, copper, petrol, amber, gold, white, panel, strip, tau } from './kit';
-import { bank, rail, along, route, depot, hospital, viaduct } from './plan';
+import { bank, rail, along, route, depot, forecourt, incident, viaduct } from './plan';
 import { beacon } from './coast';
 
 const stone = ['#deb88b', '#c9c7ae', '#95b4ab', '#d09073', '#efd7ac', '#e4c199'];
@@ -168,17 +168,17 @@ function avenues(kit: Kit) {
         route(west, [-3.48, bank, 0.62], [-3.39, bank, -0.02], depot),
         route(depot, [-2.5, bank, -0.42], [-1.67, bank, -0.445], [-1.13, bank, -0.63],
             [-0.36, bank, -0.6], [0.6, bank, -0.588]),
-        route(hospital, [-0.21, bank, 0.673], [-0.208, bank, 0.254], [-0.4, bank, -0.24],
+        route(forecourt, [-0.21, bank, 0.673], [-0.208, bank, 0.254], [-0.4, bank, -0.24],
             [-0.401, bank, -0.61], [-0.402, bank, -1.21], [-0.36, bank, -1.42]),
         route(east, [4.147, bank, -0.915], [3.732, bank, -1.138], [3.268, bank, -1.25], [2.94, bank, -1.36]),
-        route(hospital, [0.34, bank, 0.84], [0.642, bank, 0.67], [0.74, bank, 0.14], [1.083, bank, 0.17]),
+        route(forecourt, [0.34, bank, 0.84], [0.642, bank, 0.67], [0.74, bank, 0.14], [1.083, bank, 0.17]),
     ];
     for (const path of paths) {
         strip(b, '#d1bfa3', path, 0.147, 0, 0.001, 0, 24);
         strip(b, '#647176', path, 0.099, 0, 0.003, 0, 24);
         for (const p of path.getSpacedPoints(18)) kit.shadows.push([p.x, p.z, 0.155]);
     }
-    for (const [x, , z] of [depot, hospital, west, east]) {
+    for (const [x, , z] of [depot, forecourt, west, east]) {
         b.pole(cream, [x, bank + 0.002, z], 0.187, 0.005, 1, 24);
         b.pole('#455463', [x, bank + 0.005, z], 0.166, 0.005, 1, 24);
         kit.shadows.push([x, z, 0.31]);
@@ -187,6 +187,10 @@ function avenues(kit: Kit) {
 
 export function town(kit: Kit) {
     avenues(kit);
+    const [x, y, z] = incident;
+    kit.model.pole('#c9b38e', [x, y - 0.004, z], 0.29, 0.007, 1, 32);
+    kit.model.pole('#83938e', [x, y, z], 0.26, 0.003, 1, 32);
+    kit.shadows.push([x, z, 0.398]);
     block(kit, -0.73, -1.06, 0.36, 0.37, 10, 0.15, true);
     const blocks = [
         [-1.98, -1.12, 3], [-1.62, -1.28, 4], [-1.31, -1.69, 3], [-1.31, -1.14, 5],
@@ -195,7 +199,7 @@ export function town(kit: Kit) {
         [-3.19, -0.53, 2], [-2.71, -0.65, 3], [-2.27, -0.667, 4], [-1.83, -0.68, 2],
         [-2.59, 0.23, 2], [-2.21, 0.123, 2], [-1.91, 0.841, 2], [-2.27, 1.511, 2],
         [-0.86, 0.047, 3], [-0.438, 0.355, 2], [0.036, 0.449, 3], [0.43, 0.586, 4],
-        [0.32, 1.091, 2], [1.31, 1.52, 3], [1.54, 1.89, 2], [1.41, -1.98, 2],
+        [1.31, 1.52, 3], [1.54, 1.89, 2], [1.41, -1.98, 2],
         [1.85, -1.93, 3], [2.81, -1.78, 4], [3.28, -1.78, 6], [3.61, -1.52, 5],
         [4.026, -1.283, 3], [3.52, -0.53, 2],
     ];

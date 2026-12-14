@@ -1,9 +1,10 @@
 import {
     type CatmullRomCurve3, Color, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-    type Material, RingGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, DoubleSide, AdditiveBlending,
+    type Material, RingGeometry, Vector3, CylinderGeometry, DoubleSide, AdditiveBlending,
 } from 'three';
+import { squareScene } from './square';
 import { Batch, type XYZ } from '../batch';
-import { amber, copper, cream, gold, heading, iron, type Kit, petrol, strip, white } from './kit';
+import { amber, copper, cream, gold, heading, iron, type Kit, strip, white } from './kit';
 import { along, bypass, direct, dispatch, incident, rail, street, viaduct } from './plan';
 
 function deck(kit: Kit, path: CatmullRomCurve3, railway: boolean) {
@@ -64,8 +65,8 @@ function arches({ model: b, lit, glints }: Kit) {
 }
 
 function vehicle(train: boolean, emergency = false) {
-    const b = new Batch(), length = train ? 0.281 : 0.139;
-    const body = emergency ? '#ff9820' : '#fff2d1', side = train ? 0.059 : 0.038;
+    const b = new Batch(), length = train ? 0.281 : emergency ? 0.162 : 0.139;
+    const body = emergency ? '#f3f8ff' : '#fff2d1', side = train ? 0.059 : emergency ? 0.045 : 0.038;
     b.box(iron, [0, 0.013, 0], [length - 0.016, 0.023, side * 1.78]);
     b.box(body, [0, 0.038, 0], [length, 0.037, side * 2]);
     b.box('#1b3747', [0, 0.066, 0], [length - 0.036, 0.043, side * 1.97]);
@@ -78,7 +79,7 @@ function vehicle(train: boolean, emergency = false) {
             for (let j = -2; j <= 2; j++)
                 b.box('#ffbd64', [0.043 * j, 0.066, side * s], [0.033, 0.029, 0.005]);
         }
-        if (emergency) b.box('#ff5823', [0, 0.107, s * 0.02], [0.03, 0.019, 0.031]);
+        if (emergency) b.box('#17468a', [0, 0.036, side * s], [0.147, 0.016, 0.004]);
     }
     if (train) b.box('#9fb1aa', [0, 0.104, 0], [0.131, 0.013, 0.071]);
     return b.geometry();
@@ -94,8 +95,14 @@ function pose(path: CatmullRomCurve3, t: number, side = 0, reverse = false) {
 function traffic(material: Material) {
     const cars = new InstancedMesh(vehicle(false), material, 10);
     const train = new InstancedMesh(vehicle(true), material, 3);
-    const van = new Mesh(vehicle(false, true), material);
-    van.matrixAutoUpdate = false;
+    const patrol = new Mesh(vehicle(false, true), material);
+    patrol.matrixAutoUpdate = false;
+    // A white livery, narrow blue stripe and small two-colour lightbar. No insignia.
+    const bar = new Batch();
+    for (const s of [-1, 1])
+        bar.box(s < 0 ? '#1e79ff' : '#ff3932', [0, 0.107, s * 0.021], [0.032, 0.019, 0.038]);
+    const beacon = new Mesh(bar.geometry(), new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    patrol.add(beacon);
     // Conservative fixed bounds stop moving batches being culled at their first position.
     for (const [mesh, path] of [[cars, viaduct], [train, rail]] as const) {
         for (let i = 0; i < mesh.count; i++)
@@ -120,11 +127,13 @@ function traffic(material: Material) {
             cars.setMatrixAt(i, m.scale(new Vector3(fade, fade, fade)));
         }
         train.instanceMatrix.needsUpdate = cars.instanceMatrix.needsUpdate = true;
-        van.matrix.copy(pose(state.returnTrip ? bypass : direct, state.progress, 0, state.returnTrip));
-        van.matrixWorldNeedsUpdate = true;
+        patrol.matrix.copy(pose(state.returning ? direct : bypass, state.progress, 0, state.returning));
+        const active = state.stage === 'responding' || state.stage === 'onsite';
+        beacon.material.color.setScalar(active ? 1.65 + 0.85 * Math.sin(seconds * 7) : 0.42);
+        patrol.matrixWorldNeedsUpdate = true;
         return bridgeCars;
     }
-    return { cars, train, van, update };
+    return { cars, train, patrol, update };
 }
 
 export function transport(kit: Kit, vehicleMaterial: Material) {
@@ -132,7 +141,7 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
     deck(kit, viaduct, false);
     arches(kit);
     const fleet = traffic(vehicleMaterial);
-    const red = new Batch(), green = new Batch();
+    const square = squareScene(), guide = new Batch();
     for (const path of [direct, bypass]) {
         const main = path === direct;
         strip(kit.model, '#c2ae8f', path, 0.251, 0, -0.005);
@@ -143,50 +152,30 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
             const a = along(path, t), b = along(path, t + 0.021);
             kit.model.beam('#f3d698', a.toArray(), b.toArray(), 0.007);
             if (i % 3 === 0) kit.lamp(along(path, t, main ? -0.116 : 0.116).toArray(), 0.074);
-            if (main) red.beam('#ffffff', along(path, t, 0, 0.009).toArray(),
-                along(path, t + 0.027, 0, 0.009).toArray(), 0.032);
         }
     }
-    strip(green, '#10f9ce', bypass, 0.042, 0, 0.009);
+    strip(guide, '#10f9ce', bypass, 0.042, 0, 0.009);
     for (let j = 1; j < 12; j++) for (const s of [-1, 1])
-        green.beam('#defff5', along(bypass, j / 12, 0, 0.016).toArray(),
-            along(bypass, j / 12 + 0.014, s * 0.039, 0.016).toArray(), 0.016);
+        guide.beam('#defff5', along(bypass, j / 12, 0, 0.016).toArray(),
+            along(bypass, j / 12 - 0.014, s * 0.039, 0.016).toArray(), 0.016);
     const [x, , z] = incident;
-    for (const s of [-1, 1]) {
-        const p: XYZ = [x + 0.19 * s, street + 0.074, z - 0.047 * s];
-        kit.model.pole(petrol, p, 0.013, 0.15, 1, 6);
-        red.pole('#ffffff', [p[0], p[1] + 0.09, p[2]], 0.03, 0.061, 1, 8);
-    }
     const glow = (color: string) => new MeshBasicMaterial({ color, vertexColors: color === 'white',
         transparent: true, depthWrite: false, toneMapped: false });
-    const alarm = new Mesh(red.geometry(), glow('white'));
-    const detour = new Mesh(green.geometry(), glow('white'));
+    const routeLight = new Mesh(guide.geometry(), glow('white'));
     const clock = { value: 0 };
-    detour.material.onBeforeCompile = shader => {
+    routeLight.material.onBeforeCompile = shader => {
         shader.uniforms.phase = clock;
         shader.vertexShader = 'varying float u;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\nu=position.x*.67+position.z*.34;');
         shader.fragmentShader = 'varying float u;uniform float phase;\n' + shader.fragmentShader.replace(
             '#include <opaque_fragment>', `
-                float pulse = pow(.5+.5*cos(u*16.+phase*6.),5.);
+                float pulse = pow(.5+.5*cos(u*16.-phase*6.),5.);
                 outgoingLight += vec3(.66,.23,.29)*pulse;
                 #include <opaque_fragment>`);
     };
-    const pool = new RingGeometry(0, 1, 36, 7);
-    const positions = pool.attributes.position, colors: number[] = [];
-    const deep = new Color('#136793'), edge = new Color('#63deed');
-    for (let i = 0; i < positions.count; i++) {
-        const a = (i % 37) * Math.PI / 18, r = Math.floor(i / 37) / 7;
-        const radius = r * (1 + r * (0.12 * Math.cos(a * 5) + 0.06 * Math.sin(a * 9)));
-        positions.setXY(i, Math.cos(a) * radius, Math.sin(a) * radius);
-        colors.push(...deep.clone().lerp(edge, r ** 3 + 0.28 * Math.sin(r * 17) ** 2).toArray());
-    }
-    pool.computeBoundingSphere();
-    pool.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    const water = new Mesh(pool, glow('white'));
     const ring = new Mesh(new RingGeometry(0.949, 1, 52), glow('#ffc23e'));
-    const fence = new Mesh(new CylinderGeometry(0.42, 0.42, 0.42, 48, 1, true), glow('#ff5237'));
-    fence.position.set(x, street + 0.224, z);
+    const fence = new Mesh(new CylinderGeometry(0.306, 0.306, 0.29, 48, 1, true), glow('#ff5237'));
+    fence.position.set(x, street + 0.153, z);
     fence.material.side = DoubleSide;
     fence.material.forceSinglePass = true;
     fence.material.blending = AdditiveBlending;
@@ -201,30 +190,25 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
                 diffuseColor.a *= edge+.46*pow(1.-vBand.y,2.);
                 #include <opaque_fragment>`);
     };
-    for (const p of [water, ring]) {
-        p.position.set(x, street + (p === water ? 0.03 : 0.039), z);
-        p.rotation.set(-Math.PI / 2, 0, -0.7);
-    }
-    water.renderOrder = 1;
+    ring.position.set(x, street + 0.012, z);
+    ring.rotation.x = -Math.PI / 2;
     ring.renderOrder = 2;
     return {
-        parts: [fleet.train, fleet.cars, fleet.van, alarm, detour, water, ring, fence],
-        van: fleet.van,
+        parts: [fleet.train, fleet.cars, fleet.patrol, square.people, routeLight, ring, fence],
+        patrol: fleet.patrol,
         update(seconds: number, state: ReturnType<typeof dispatch>) {
             clock.value = seconds;
             const bridgeCars = fleet.update(seconds, state);
             const pulse = (seconds * 0.82) % 1;
-            const signal = state.stage === 'warning' ? '#ffad29' :
-                state.stage === 'draining' ? '#ff9853' : '#ff4536';
-            for (const item of [alarm, ring, fence]) item.material.color.set(signal);
+            square.update(state.time);
+            const signal = state.stage === 'argument' ? '#ffb539' :
+                state.stage === 'resolved' ? '#44ffd3' : state.stage === 'onsite' ? '#65d8ff' : '#ff4536';
+            for (const item of [ring, fence]) item.material.color.set(signal);
             fence.material.opacity = state.alert * (0.84 + 0.16 * Math.sin(seconds * 4));
-            alarm.material.opacity = state.alert * (0.82 + 0.18 * Math.cos(seconds * 5.15));
-            detour.material.opacity = state.divert;
-            water.material.opacity = state.water * 0.94;
-            water.scale.set(0.31 * state.water, 0.17 * state.water, 1);
+            routeLight.material.opacity = state.guidance;
             ring.material.opacity = state.alert * (1 - pulse * pulse);
-            ring.scale.setScalar(0.09 + pulse * 0.49);
-            for (const part of [alarm, detour, water, ring, fence]) part.visible = part.material.opacity > 0;
+            ring.scale.setScalar(0.10 + pulse * 0.31);
+            for (const part of [routeLight, ring, fence]) part.visible = part.material.opacity > 0;
             return bridgeCars;
         },
     };

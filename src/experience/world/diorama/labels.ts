@@ -1,23 +1,21 @@
 import { type Camera, Vector3 } from 'three';
 import type { createDiorama } from './index';
-import { depthAt } from './plan';
 
 type Diorama = ReturnType<typeof createDiorama>;
 type Rect = { x: number; y: number; w: number; h: number };
-const colors = {
-    watch: '#6dd9ff', warning: '#ffba45', closed: '#ff604e', draining: '#ff9853', clear: '#4bf6c5',
-};
 const stages = {
-    watch: '水深监测', warning: '积水预警', closed: '积水警情', draining: '积水回落', clear: '警情解除',
-};
-const actions = {
-    watch: '正常通行', warning: '准备绕行', closed: '封路绕行', draining: '维持封路', clear: '恢复通行',
+    patrol:     { color: '#6dd9ff', event: '日常巡逻', car: '巡逻中', step: -1 },
+    argument:   { color: '#ffba45', event: '发生口角', car: '待命', step: -1 },
+    reported:   { color: '#ff6754', event: '双方推搡', car: '待命', step: 0 },
+    responding: { color: '#ff6754', event: '肢体冲突', car: '出警中', step: 1 },
+    onsite:     { color: '#6dd9ff', event: '现场劝阻', car: '已到场', step: 2 },
+    resolved:   { color: '#4bf6c5', event: '双方分开', car: '已处置', step: 3 },
 };
 
 const symbols = {
-    rain: '<path d="M5 14a4 4 0 0 1-.1-8 6 6 0 0 1 11.5 1A3.6 3.6 0 1 1 18 14M8 14l-2 5m7-5-2 5m7-5-2 5"/>',
+    office: '<path d="M2 20h20M5 20V7h14v13M3 7l9-5 9 5M10 20v-5h4v5M8 11h2m4 0h2"/>',
     bridge: '<path d="M1 16h22M2 15Q12-5 22 15M6 10v9m12-9v9M12 6v9"/>',
-    van: '<path d="M2 16V6h12v10m0-7h4l4 4v3h-2M8 16h8m-14 0h2M6 10h4M8 8v4M6 3h4"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/>',
+    car: '<path d="M3 17V11l3-5h12l3 5v6Zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3M9 3h6"/>',
 };
 const icon = (paths: string) => `<g transform="translate(12 8)" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${paths}</g>`;
@@ -29,14 +27,14 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
     svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;' +
         'font:600 15px "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden';
     svg.setAttribute('fill', '#effaff');
-    svg.setAttribute('aria-label', '曦光海湾防汛模拟监测');
+    svg.setAttribute('aria-label', '曦光海湾接处警模拟');
     container.appendChild(svg);
     const clock = document.createElementNS(svg.namespaceURI!, 'g');
     clock.innerHTML = `<g transform="translate(26 27)">
         <circle r="10" fill="none" stroke="#61e1ed" stroke-width="1.5"/>
         <path d="M0 0L8 -7A10 10 0 0 1 10 1Z" fill="#6bf2ef"/><circle r="3" fill="#6bf2ef"/>
-        <text x="19" y="5" fill="#c9effd">防汛模拟</text>
-        <text x="93" y="5" font-family="Consolas,monospace" fill="#80ebfa">00:00</text>
+        <text x="19" y="5" fill="#c9effd">接处警模拟</text>
+        <text x="109" y="5" font-family="Consolas,monospace" fill="#80ebfa">00:00</text>
     </g>`;
     svg.appendChild(clock);
     const time = clock.querySelectorAll('text')[1];
@@ -97,23 +95,24 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
             <text x="${w - 12}" y="26" text-anchor="end" fill="currentColor"></text>`);
     }
     const bridge = small('bridge', '河口大桥', 191);
-    const rain = small('rain', '西山雨强', 195);
-    const van = small('van', '抢险车 01', 179);
-    const flood = tag(253, 96, `
+    const office = small('office', '西山警务室', 189);
+    const car = small('car', '巡逻警车 01', 191);
+    const report = tag(253, 96, `
         <path data-mark="" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/>
         <path data-symbol="" stroke="#071729" stroke-linecap="round" stroke-width="2.6"/>
-        <text x="45" y="28" font-size="17">滨海下穿道</text>
+        <text x="45" y="28" font-size="17">滨海站西广场</text>
         <rect x="161" y="9" width="80" height="25" rx="3" fill="currentColor"/>
         <text x="201" y="27" text-anchor="middle" fill="#051b27"></text>
-        <path d="M13 42H240" stroke="currentColor" opacity=".32"/>
-        <text x="12" y="81" font-family="Consolas,monospace" font-weight="bold" font-size="35"></text>
-        <text x="56" y="79" fill="#a8c1cf">cm</text>
-        <text x="93" y="78" fill="currentColor"></text>
-        <path d="M166 81H239" stroke="#436077"/>
-        <path class="series" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/>
-        <circle class="sample" cx="238" r="3.3" fill="currentColor"/>`);
-    const plot = flood.panel.querySelector('.series')!, dot = flood.panel.querySelector('.sample')!;
-    const mark = flood.panel.querySelector('[data-mark]')!, symbol = flood.panel.querySelector('[data-symbol]')!;
+        <path d="M30 52H222" stroke="#466379" stroke-width="2"/>
+        <path data-progress="" stroke="currentColor" stroke-width="2"/>
+        ${['接警','出警','到场','办结'].map((title,i) =>
+            `<g data-step="" transform="translate(${30 + i * 64} 52)">
+                <circle r="5" fill="#041b2d" stroke="currentColor" stroke-width="2"/>
+                <text y="29" text-anchor="middle" fill="currentColor">${title}</text>
+            </g>`).join('')}`);
+    const mark = report.panel.querySelector('[data-mark]')!, symbol = report.panel.querySelector('[data-symbol]')!;
+    const progress = report.panel.querySelector('[data-progress]')!;
+    const steps = report.panel.querySelectorAll<SVGGElement>('[data-step]');
 
     function update(camera: Camera) {
         const { anchors, telemetry: data } = model;
@@ -127,37 +126,33 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
         }
         labels.length = 0;
         labels.push({ x: 0, y: 0, w: 176, h: 50 });
-        const stamp = [Math.floor(data.time * 5), data.stage, data.bridgeCars, data.rain].join('/');
+        const { color, event, car: status, step } = stages[data.stage];
+        const stamp = [Math.floor(data.time), data.stage, data.bridgeCars].join('/');
         if (stamp !== lastStamp) {
             lastStamp = stamp;
             time.textContent = '00:' + String(Math.floor(data.time)).padStart(2, '0');
-            const warning = data.stage !== 'watch' && data.stage !== 'clear';
-            mark.setAttribute('d', warning ? 'M24 10L36 31H12Z' : 'M24 9Q3 32 24 33Q45 32 24 9Z');
-            symbol.setAttribute('d', warning ? 'M24 17v6m0 4v1' : 'M19 24l4 4 6-7');
-            flood.field(1, stages[data.stage]);
-            flood.field(2, String(Math.round(data.depth)));
-            flood.field(4, data.stage === 'closed' && data.divert === 0 ? '道路封闭' : actions[data.stage]);
-            let path = '';
-            for (let i = 0; i <= 36; i++) {
-                const level = depthAt(data.time - (36 - i) / 3);
-                path += (i ? ' L' : 'M') + (166 + i * 2) + ' ' + (81 - level * 0.78).toFixed(1);
-            }
-            plot.setAttribute('d', path);
-            dot.setAttribute('cy', String(81 - data.depth * 0.78));
-            van.field(1, data.time >= 21 ? '已归队' : data.time > 11.1 ? '绕行中' :
-                data.time >= 10 ? '已调度' : data.time >= 6 ? '待命' : '通行中');
+            const done = data.stage === 'resolved';
+            mark.setAttribute('d', done ? 'M24 9a12 12 0 1 0 .1 0' : 'M24 10L36 31H12Z');
+            symbol.setAttribute('d', done ? 'M18 21l4 4 7-8' : 'M24 17v6m0 4v1');
+            report.field(1, event);
+            progress.setAttribute('d', 'M30 52H' + (30 + Math.max(0, step) * 64));
+            steps.forEach((node, i) => {
+                node.style.color = i <= step ? color : '#92aaba';
+                node.firstElementChild!.setAttribute('fill', i <= step ? color : '#041b2d');
+            });
+            car.field(1, status);
             bridge.field(1, data.bridgeCars + ' 辆在桥');
-            rain.field(1, data.rain + ' mm/h');
+            office.field(1, step === 0 ? '已接警' : step === 1 || step === 2 ? '已派警' : '值守中');
         }
         const compact = width < 790 || height < 420;
-        anchors.flood.localToWorld(v.set(0, 0.05, 0));
-        flood.place(camera, colors[data.stage], compact ? 0 : 32, compact ? -64 : -141);
-        anchors.van.localToWorld(v.set(0, 0.126, 0));
-        van.place(camera, '#4bf6c5', -65, compact ? 54 : 88);
+        anchors.plaza.localToWorld(v.set(0, 0.286, 0));
+        report.place(camera, color, compact ? 0 : -40, compact ? -64 : -172, data.stage !== 'patrol');
+        anchors.patrol.localToWorld(v.set(0, 0.025, 0.085));
+        car.place(camera, '#4bf6c5', -65, compact ? 54 : 88);
         anchors.surface.localToWorld(v.set(1.91, 0.86, -0.66));
-        bridge.place(camera, colors.watch, 56, -74, !compact);
-        anchors.surface.localToWorld(v.set(-3.56, 1.17, -1.39));
-        rain.place(camera, colors.watch, 47, -54, !compact);
+        bridge.place(camera, stages.patrol.color, 56, -74, !compact);
+        anchors.surface.localToWorld(v.set(-3.19, 0.31, -0.53));
+        office.place(camera, stages.patrol.color, -34, -110, !compact);
     }
     return { update, dispose: () => svg.remove() };
 }

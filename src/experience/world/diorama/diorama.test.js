@@ -1,42 +1,75 @@
 /* eslint-env jest */
-import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { squareScene } from './square';
 import { createDiorama } from './index';
 import { createDioramaLabels } from './labels';
-import { bypass, cycle, depthAt, direct, dispatch, incident, street, viaduct } from './plan';
+import { bypass, cycle, depot, direct, dispatch, forecourt, street, viaduct } from './plan';
 
 // The shared Batch imports this ESM-only helper for cushions. This model uses
 // the other primitives, so Jest's CommonJS transform need not load the addon.
 jest.mock('three/examples/jsm/geometries/RoundedBoxGeometry.js', () => ({}));
 
-test('the low road clears before warning and the return van takes the marked bypass', () => {
-    expect(dispatch(6)).toMatchObject({ depth: 10, progress: 1 });
-    expect(dispatch(8)).toMatchObject({ alert: 1, divert: 0, progress: 1 });
-    expect(dispatch(16)).toMatchObject({ alert: 1, divert: 1, returnTrip: true, depth: 33 });
-    expect(dispatch(24)).toMatchObject({ water: 0, divert: 0, alert: 0, progress: 0 });
-    expect(dispatch(cycle)).toEqual(dispatch(0));
-    let minDistance = Infinity;
-    for (let frame = 0; frame < 10 * cycle; frame++) {
-        const state = dispatch(frame / 10);
-        if (!state.water) continue;
-        const path = state.returnTrip ? bypass : direct;
-        const distance = path.getPointAt(state.progress).distanceTo(new Vector3(...incident));
-        minDistance = Math.min(minDistance, distance);
+test('the two figures approach and separate, and the officer joins them only after arrival', () => {
+    const { people, update } = squareScene();
+    const bounds = new Box3(), matrix = new Matrix4();
+    function pose(time) {
+        update(time);
+        const positions = [];
+        for (let i = 0; i < people.count; i++) {
+            people.getMatrixAt(i, matrix);
+            positions.push(new Vector3().setFromMatrixPosition(matrix));
+        }
+        return { width: bounds.setFromPoints(positions).getSize(new Vector3()).x, parts: people.count };
     }
-    expect(minDistance).toBeGreaterThan(0.45);
+    try {
+        const gesture = pose(5);
+        expect(pose(6.42).width).toBeLessThan(gesture.width);
+        expect(pose(7.5).width).toBeGreaterThan(gesture.width);
+        expect(pose(15.9).parts).toEqual(gesture.parts);
+        expect(pose(18).parts).toBeGreaterThan(gesture.parts);
+        expect(pose(21).width).toBeGreaterThan(gesture.width);
+        expect(pose(23).parts).toEqual(gesture.parts);
+    } finally {
+        people.geometry.dispose();
+        people.material.dispose();
+        people.dispose();
+    }
 });
 
-test('both underpasses clear the van roof across the width of the bridge', () => {
+test('the patrol leaves after the argument escalates and returns without jumping at the loop', () => {
+    expect(dispatch(4)).toMatchObject({ stage: 'argument', guidance: 0 });
+    expect(dispatch(6.4)).toMatchObject({ stage: 'reported', progress: 0, guidance: 0 });
+    expect(dispatch(12)).toMatchObject({ stage: 'responding', progress: 0.5, guidance: 1 });
+    expect(dispatch(16)).toMatchObject({ stage: 'onsite', progress: 1 });
+    expect(dispatch(22)).toMatchObject({ stage: 'resolved', progress: 1, guidance: 0 });
+    expect(dispatch(cycle)).toEqual(dispatch(0));
+    const model = createDiorama();
+    try {
+        const position = time => {
+            model.update(time);
+            return new Vector3().setFromMatrixPosition(model.anchors.patrol.matrix);
+        };
+        expect(position(7.9).distanceTo(new Vector3(...depot))).toBeLessThan(0.001);
+        expect(position(12).distanceTo(bypass.getPointAt(0.5))).toBeLessThan(0.001);
+        expect(position(18).distanceTo(new Vector3(...forecourt))).toBeLessThan(0.001);
+        expect(position(28.01).distanceTo(position(27.99))).toBeLessThan(0.02);
+    } finally {
+        model.dispose();
+    }
+});
+
+test('both underpasses clear the patrol car roof across the width of the bridge', () => {
     const span = viaduct.getSpacedPoints(500);
     for (const path of [direct, bypass]) {
         const road = path.getSpacedPoints(200);
         const crossing = span.filter(p => road.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 0.19));
         expect(crossing.length).toBeGreaterThan(0);
-        // 71 mm deck thickness, 116.5 mm van including its amber lamps.
+        // 71 mm deck thickness, 116.5 mm patrol car including its lightbar.
         expect(Math.min(...crossing.map(p => p.y)) - 0.071 - street).toBeGreaterThan(0.1165);
     }
 });
 
-test('simulated depth, event labels and tracked response change together', () => {
+test('the incident label tracks the response and clears after the square is calm', () => {
     const model = createDiorama();
     const container = document.createElement('div');
     const labels = createDioramaLabels(container, model);
@@ -47,17 +80,18 @@ test('simulated depth, event labels and tracked response change together', () =>
     camera.lookAt(model.root.position.clone().add(new Vector3(-0.07, 0.63, 0)));
     camera.updateMatrixWorld();
     try {
-        for (const [time, title, status] of [[0, '水深监测', '正常通行'], [6, '积水预警', '准备绕行'],
-            [9, '积水警情', '道路封闭'], [16, '积水警情', '绕行中'], [20.9, '积水警情', '封路绕行'],
-            [22, '积水回落', '维持封路'], [24, '警情解除', '恢复通行'], [28, '水深监测', '正常通行']]) {
+        for (const [time, title, status] of [[4, '发生口角', '待命'], [6.4, '双方推搡', '已接警'],
+            [10, '肢体冲突', '出警中'], [18, '现场劝阻', '已到场'], [22, '双方分开', '已处置']]) {
             model.update(time);
             labels.update(camera);
             expect(svg.textContent).toContain(title);
             expect(svg.textContent).toContain(status);
-            expect(svg.textContent.replace(/\s/g, '')).toContain(Math.round(depthAt(time)) + 'cm');
             expect(svg.textContent).toContain(model.telemetry.bridgeCars + ' 辆在桥');
-            expect(svg.querySelector('[data-mark]').parentNode.firstElementChild.getAttribute('d')).toMatch(/^M0 0H253/);
+            expect(svg.querySelector('[data-mark]').parentNode.parentNode.style.display).toBe('');
         }
+        model.update(24);
+        labels.update(camera);
+        expect(svg.querySelector('[data-mark]').parentNode.parentNode.style.display).toBe('none');
     } finally {
         labels.dispose();
         model.dispose();
@@ -65,7 +99,7 @@ test('simulated depth, event labels and tracked response change together', () =>
     expect(container.childElementCount).toBe(0);
 });
 
-test('the scan crosses from the mountains to the estuary and returns as the water clears', () => {
+test('the scan crosses from the mountains to the estuary and returns after resolution', () => {
     expect(dispatch(6).scan).toBeLessThan(-4.5);
     expect(dispatch(9.5).scan).toBeCloseTo(0);
     expect(dispatch(16).scan).toBeGreaterThan(4.5);
@@ -87,10 +121,10 @@ test('cabinet, miniature and moving fleet occupy the reserved cabin bounds', () 
         expect(bounds.max.z).toBeCloseTo(-2.2);
         expect(bounds.min.y).toBeCloseTo(0.33);
         expect(bounds.max.y).toBeLessThan(2.5);
-        const anchor = model.anchors.flood.getWorldPosition(new Vector3());
-        expect(anchor.x).toBeCloseTo(4.745);
+        const anchor = model.anchors.plaza.getWorldPosition(new Vector3());
+        expect(anchor.x).toBeCloseTo(6.437);
         expect(anchor.y).toBeCloseTo(1.194);
-        expect(anchor.z).toBeCloseTo(-4.19);
+        expect(anchor.z).toBeCloseTo(-3.463);
     } finally {
         model.dispose();
     }
