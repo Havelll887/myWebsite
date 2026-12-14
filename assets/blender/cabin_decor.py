@@ -47,7 +47,7 @@ def finish(key):
     color.layer_name = "Dye"
     tree.links.new(color.outputs['Color'], shader.inputs['Base Color'])
     shader.inputs['Roughness'].default_value = {
-        'Glaze': .23, 'Glass': .13, 'Brass': .31, 'Cloth': .9, 'Record': .29
+        'Glaze': .23, 'Glass': .13, 'Brass': .31, 'Cloth': .96, 'Record': .29
     }.get(key, .61)
     if key == 'Brass':
         shader.inputs['Metallic'].default_value = .61
@@ -163,64 +163,112 @@ class Batch:
         return node(name, parent, data=mesh)
 
 
-# U-shaped continuous steam-bent arm rail. All radial dimensions include
-# the rounded return at each end, so the wrap stays clear of the glass-side walk.
-def rim(t, z, offset=0):
-    r = (abs(cos(t))**2.65 + abs(sin(t))**2.65)**(-1/2.65)
-    return Vector(((.455*r+offset)*cos(t), (.443*r+offset)*sin(t), z))
+# Upholstered chaise. Base profile runs from the headboard to the footrest in
+# (Y, Z, slope). The upholstered side and seat follow the same lumbar curve.
+slope = 50*pi/180
 
 
-def arm_z(t):
-    if sin(t) < -.26:
-        # Shorten the two outer spokes where the hand grip curls down.
-        return .696-.044*(max(0, -sin(t)-.5)/.14)**1.5
-    return .696 + .292*(.5+.5*sin(pi*(sin(t)-.37)/1.26))
+def back(s):
+    return (.27*sin(slope)+s*cos(slope), .311+.27*(1-cos(slope))+s*sin(slope), slope)
 
 
-def rattan(parent):
+def curve(a):
+    return (.27*sin(a), .311+.27*(1-cos(a)), a)
+
+
+profile = [back(s) for s in (.73,.696,.58,.472,.41,.38,.35,.31,.2,.1,0)]
+profile += [curve(slope*t) for t in (.8,.55,.32,.14,0)]
+profile += [(-.09,.311,0),(-.162,.32,-.19),(-.25,.343,-.23),(-.306,.354,-.1),
+            (-.34,.355,0),(-.377,.352,.16),(-.4,.347,.26),(-.43,.337,.38),
+            (-.485,.311,.5),(-.59,.245,.59),(-.7,.171,.54),(-.744,.148,.41),
+            (-.771,.139,.31),(-.79,.134,.22)]
+
+
+def pad_point(row, x, h):
+    y,z,p = row
+    return (x,y-h*sin(p),z+h*cos(p))
+
+
+# Each chamber bulges away from the stitching. Both the crown height and the
+# compression along the sides change at a seam, even in silhouette.
+loft = (.099,.174,.199,.184,.156,.124,.154,.182,.202,.191,.162,
+        .143,.129,.142,.158,.165,.169,.187,.199,.193,.167,.15,.121,.154,
+        .183,.201,.192,.172,.138,.101)
+
+
+def mattress(b):
+    for shell in (True,False):
+        rings, seam = [], []
+        for i,row in enumerate(profile):
+            edge = min(i,len(profile)-1-i)
+            if shell:
+                width = (.318,.365,.381)[min(2,edge)]
+                center,depth = -.012, (.021 if edge==0 else .049)
+            else:
+                width = (.306,.346,.366)[min(2,edge)]-.14*max(0,.18-loft[i])
+                center,depth = .088,(.023 if edge==0 else loft[i]-.088)
+            seam.append((width,center))
+            ring = []
+            for t in circle(36):
+                x = spow(cos(t),.53)
+                d = max(depth,.079) if sin(t)<0 and not shell and edge else depth
+                ring.append(pad_point(row,width*x,center+d*spow(sin(t),.71)))
+            rings.append(ring)
+        def dye(i,j):
+            if shell:
+                return "256763" if j<18 else "174949"
+            if j>=18:
+                return "E1B987"
+            if i in (4,5,11,12,21,22):
+                return "EFD9B4"
+            return "FFF0D4" if 1<j<16 else "F9E2C0"
+        b.grid(rings,dye,caps=True)
+        # Piped seam wraps front to back without any exposed wood.
+        for s in sides:
+            b.tube([pad_point(row,s*w,h) for row,(w,h) in zip(profile,seam)],.0055,
+                   "589B91" if shell else "E2B67A",5)
+        for row in (profile[0],profile[-1]):
+            w,h = seam[0]
+            b.tube([pad_point(row,x,h) for x in (-w,w)],.0055,"5A9589" if shell else sand,5)
+
+
+def upholstery(parent):
     b = Batch()
-    # Splayed legs and paired binding collars.
-    for x in sides:
-        for y in sides:
-            foot = (.305*x, .29*y, 0)
-            b.leg(foot, (.278*x, .26*y, .31), .032, .042, teak)
-            for h, c in ((.009, walnut), (.032, cane), (.094, honey)):
-                b.lathe((x*(.305-h*.09), y*(.29-h*.1)), [(.037,h),(.037,h+.013)], c, 9)
-    for h, r, c in ((.135,.021,teak),(.164,.013,cane),(.292,.021,teak),(.326,.018,cane)):
-        b.tube([rim(t,h,-.013) for t in circle(40)], r, c, 7, loop=True)
-    b.grid([[rim(t,h,-.033) for t in circle(36)] for h in (.269,.341)], walnut, caps=True)
-    for j, t in enumerate(circle(52)):
-        b.tube([rim(t-.023,.142,-.014),rim(t+.023,.301,-.014)],
-               .011, (oak,cane,teak,cane)[j%4], 5, caps=False)
-    for i, h in enumerate((.203,.223)):
-        b.tube([rim(t,h,-.014+.014*cos(26*t+i*pi)) for t in circle(104)],
-               .007, (honey,oak)[i], 4, loop=True)
-    # The spokes bow out very slightly under the tension of the weft.
-    span = pi+1.39
-    def reed(t, a, d=0):
-        return rim(t, .316 + (arm_z(t)-.316)*a, d+.009*sin(pi*a))
-    for j in range(33):
-        t = span*j/32-.695
-        b.tube([reed(t,a) for a in (0,.5,1)], .020 if j%8 == 0 else .012,
-               (teak,cane,oak,honey)[j%4], 7 if j%8==0 else 5, caps=False)
-    for i, a in enumerate((.13,.18,.48,.53,.805,.855,.905)):
-        b.tube([reed(span*j/64-.695, a, .014*cos(j*pi/2+i*pi)) for j in range(65)],
-               .0072, (honey,oak,cane,wheat,cane,oak,honey)[i], 4, caps=False)
-    # Rolled hand grips curl down into the lower rail.
-    rail = [rim(-.695,.305), rim(-.748,.49), rim(-.755,.565), rim(-.737,.616),
-            rim(-.698,.653), rim(-.628,.678), rim(-.54,.692)]
-    rail += [rim(t,arm_z(t)) for t in [u*(pi+.92)-.46 for u in unit(38)]]
-    rail += [Vector((-x,y,z)) for x,y,z in rail[:7][::-1]]
-    b.tube(rail, .029, "C47732", 9)
-    for side in sides:
-        for t in (-.49, .14, .82):
-            for j in range(-2, 3):
-                a = t+j*.021
-                p, q = [rim(k,arm_z(k)) for k in (a-.009,a+.009)]
-                p.x *= side
-                q.x *= side
-                b.tube([p,q], .032, (wheat,teak,honey)[abs(j)], 8, caps=False)
-    b.emit(parent, 'Cane')
+    # Recessed hardwood feet with polished ferrules are the only hard surfaces.
+    for s in sides:
+        for t in sides:
+            foot = (s*.338,t*.301,0)
+            b.leg(foot,(s*.332,t*.295,.032),.031,.036,brass)
+            b.leg((s*.332,t*.295,.031),(s*.308,t*.263,.182),.036,.054,walnut)
+    b.emit(parent,'Wood')
+    b = Batch()
+    # Upholstered chassis with a narrow shadow reveal underneath the top layer.
+    b.grid([[(w*spow(cos(t),.36),d*spow(sin(t),.36),h) for t in circle(32)]
+            for w,d,h in ((.363,.325,.105),(.424,.364,.128),(.439,.378,.192),
+                          (.438,.389,.29),(.39,.371,.34))],
+           lambda i,j: ("123F40","185051","1C5C5C","286B67")[i],caps=True)
+    for s in sides:
+        # Broad waterfall arms: one soft side panel and a separately padded rail
+        # tapering into a round bolster at the front.
+        arm = [(.413,.592,.27,.18),(.392,.649,.202,.58),(.34,.697,.161,.87),
+               (.239,.732,.141,1),(.105,.746,.133,1.04),(-.06,.736,.137,1.05),
+               (-.2,.718,.143,1.02),(-.301,.692,.171,.95),(-.37,.648,.246,.84),
+               (-.407,.569,.344,.6),(-.418,.494,.401,.25)]
+        for cap in (False,True):
+            def section(row,t):
+                y,top,bottom,w = row
+                if cap:
+                    bottom = top-min(.181*w,(top-bottom)*.49)
+                else:
+                    top -= .119*w
+                x = s*.393 + (.102 if cap else .087)*w*spow(cos(t),.73 if cap else .49)
+                return x,y,(top+bottom)/2+(top-bottom)/2*spow(sin(t),.8 if cap else .52)
+            b.grid([[section(row,t) for t in circle(24)] for row in arm],
+                   (lambda i,j: "38827B" if j<12 else "2F736F") if cap else "236361",
+                   caps=True)
+            if cap:
+                b.tube([section(row,0 if s>0 else pi) for row in arm],.0045,"83B7A3",6)
+    b.emit(parent,'Cloth',parent.name+'Upholstery')
 
 
 # Puffed canvas cover. Rings pinch at the seam and the corners pull away
@@ -255,32 +303,29 @@ def pillow(b, center, angles, size, color, welt, sun=False):
 
 
 def blanket(b):
-    # Wrap one textile continuously across the rolling arm, with fluted folds,
-    # short twisted tassels, two fine contrasting hems and a free hanging end.
-    def point(u, v):
-        t = -.66+.9*u
-        wrinkle = .011*sin(8*pi*u+.8*v) + .004*cos(13*pi*u-1.7*v)
-        h = arm_z(t)
+    # A woven throw turns over the starboard arm and pools slightly on the seat.
+    def point(u,v):
+        y = -.034-.306*u
+        h = .654-.021*u-.033*u*u
+        edge = .496+.052*u
+        ripple = .014*sin(8*pi*u+.9*v)+.005*cos(13*pi*u-1.5*v)
+        if v < -.8:
+            return (.269+.252*(v+.8),y+.014*sin(4*u),edge+ripple*.59-.012*v)
         if v < 0:
-            d = -.052+.005*v + wrinkle
-            h += v*(h-.49)
-        elif v <= 1:
-            d = -(.052-wrinkle)*cos(pi*v)
-            h += (.053+wrinkle)*sin(pi*v)
-        else:
-            d = .049+wrinkle+.008*(v-1)
-            h -= (v-1)*(.416+.025*cos(5*pi*u)+.014*sin(11*pi*u))
-        return rim(t,h,d)
-    rows = [-1,-.65,-.31,0,.16,.32,.5,.68,.84,1,1.25,1.55,1.81,1.89,1.93,1.97,2]
+            return (.269+ripple,y,h+(v/.8)*(h-edge-.008))
+        if v<=1:
+            return (.393-(.124-ripple)*cos(pi*v),y,h+(.115+ripple)*sin(pi*v))
+        return (.517+ripple+.009*(v-1),y,h-(v-1)*(.385+.02*cos(5*pi*u)+.013*sin(10*pi*u)))
+    rows = [-1.34,-1.17,-1,-.8,-.66,-.36,0,.16,.32,.5,.68,.84,1,1.25,1.55,1.81,1.89,1.93,1.97,2]
     def stripe(i,j):
-        if i in (13,15):
-            return sand if i==13 else milk
+        if i in (16,18):
+            return sand if i==16 else milk
         return (cream,cream,cream,aqua,sea,sea,sea,aqua)[j%8]
     b.grid([[point(u,v) for u in unit(36)] for v in rows], stripe, wrap=False)
     for u in (0,1):
         b.tube([point(u,v) for v in rows],.004,cream,5)
     for j, u in enumerate(unit(30)):
-        p = point(u,2)
+        p = Vector(point(u,2))
         b.tube([p,p+Vector((.003,.002*sin(j),-.016)),p+Vector((.006,.008*sin(j),-.068+.012*sin(3*j)))],
                [.004,.003,.005], cream if j%3 else sand,4)
 
@@ -288,20 +333,18 @@ def blanket(b):
 def chair(name, u, v, angle, first):
     chair_root = placed(name,u,v,angle)
     node(name+'Seat', chair_root, (0,-.09,.48))
-    rattan(chair_root)
+    node(name+'Head', chair_root, pad_point(back(.56),0,.251+.079*sqrt(1-.23**2)))
+    node(name+'Heel', chair_root, pad_point(profile[26],0,loft[26]))
+    upholstery(chair_root)
     b = Batch()
-    sections = [(.315,-.111),(.326,-.062),(.351,-.035),(.394,-.027),(.436,-.034),
-                (.462,-.058),(.477,-.12),(.48,-.22)]
-    b.grid([[rim(t,h,d) for t in circle(36)] for h,d in sections],
-           lambda i,j: ("D19C66","ECC58E","F5D8A5","FFE8BF","FFF0D6",milk,milk)[i],caps=True)
-    for h,d in ((.341,-.04),(.45,-.041)):
-        b.tube([rim(t,h,d) for t in circle(36)],.005,sand,5,loop=True)
-    pillow(b,(0,.285,.739),(-.19, -.055 if first else .056,0),(.336,.103,.278),cream,sand)
+    mattress(b)
+    pillow(b,pad_point(back(.56),0,.251),(slope-pi/2,0,0),(.308,.079,.124),
+           "FFEBCC","B69A69")
     if first:
-        pillow(b,(-.04,.113,.682),(-.286,.122,-.07),(.239,.091,.217),"E86B0A","FFBC56",True)
+        pillow(b,(-.044,.117,.66),(-.569,.105,-.044),(.226,.09,.202),"E86B0A","FFBC56",True)
         blanket(b)
     else:
-        pillow(b,(.055,.106,.671),(-.269,-.127,.09),(.241,.094,.209),"FBEBCC","338080")
+        pillow(b,(.028,.117,.65),(-.572,-.102,.054),(.232,.09,.19),"379894",cream)
     b.emit(chair_root,'Cloth')
     return chair_root
 
@@ -452,6 +495,96 @@ def daisies():
     b.emit(group,'Petals')
 
 
+def gramophone(metal):
+    # A return tube clears the platter, turning into a double-walled fluted bell.
+    # The scallops and rolled lip remain inside the 470 mm depth of the cabinet.
+    c = Vector((-.607,-.006,1.35))
+    axis = Vector((.61,-.695,.4)).normalized()
+    x = Vector((-axis.y,axis.x,0)).normalized()
+    y = axis.cross(x)
+    stem = (-.939,.129)
+    metal.lathe(stem,[(.047,.842),(.047,.881),(.038,.888),(.028,.953),(.034,.964),
+                      (.034,.98),(.023,.987)],lambda i,j: (brass,walnut,"875327",brass,
+                                                        "B37835",brass)[i],16)
+    pipe = [Vector((*stem,.974)),Vector((*stem,1.012)),Vector((-.986,.135,1.05)),
+            Vector((-1.025,.141,1.092)),Vector((-1.039,.154,1.144)),
+            Vector((-1.026,.171,1.197)),Vector((-.981,.19,1.225)),
+            Vector((-.909,.201,1.23)),Vector((-.837,.2,1.219)),c-.285*axis]
+    metal.tube(pipe,.023,"C48A42",12)
+    metal.tube([c-.294*axis,c-.268*axis],.037,brass,16)
+    metal.tube([c-.265*axis,c-.256*axis],.04,"8D5223",16)
+    flare = [(.28,.028),(.246,.034),(.201,.042),(.158,.056),(.121,.076),(.084,.105),
+             (.056,.141),(.035,.184),(.018,.23),(.006,.262),(0,.282)]
+    def petal(t,i,delta=0):
+        h,r = flare[i]
+        k = (.5+.5*cos(10*t))*(r/.282)**1.3
+        return c + (.016*k-h)*axis + (r*(1+.046*k)+delta)*(cos(t)*x+sin(t)*y)
+    steps = circle(60)
+    inside = ["47271B","6D3618","8D4219","A95A1D","C87B25","D98B2F",
+              "F3B744","FBC354","E9A339","C27927"]
+    outside = ["95602E","B1752D","CA8433","D8A044","EAB24E",
+               "E1A642","D8973C","BD7428","B27630","CC8736"]
+    metal.grid([[petal(t,i) for t in steps] for i in range(11)],
+               lambda i,j: outside[i])
+    metal.grid([[petal(t,i,-.005) for t in steps] for i in range(10,-1,-1)],
+               lambda i,j: inside[9-i] if j%6 not in (2,3) else outside[9-i])
+    metal.tube([petal(t,10,-.002) for t in steps],.008,"FFD275",8,loop=True)
+    for t in circle(10):
+        metal.tube([petal(t+pi/10,i,-.005) for i in range(4,11)],
+                   .0026,"FFDA7D",5,caps=False)
+    metal.tube([c-.275*axis,c-.273*axis],.026,"291B18",18)
+
+
+def moon_record(b):
+    # An LP peeks out from behind its illustrated paper sleeve.
+    x,y,z = .193,-.145,.388
+    b.grid([[(x+r*cos(t),y-off,z+r*sin(t)) for t in circle(48)]
+            for r,off in ((.157,0),(.157,.005),(.146,.005),(.142,.005),(.127,.005),
+                          (.124,.005),(.089,.005))],
+           lambda i,j: ["111421","121624","353340","161B27","363644","101A29"][i],
+           caps=True,smooth=False)
+    x,z = .055,.389
+    b.box((x,-.159,z),(.334,.016,.334),"0E2336",.003)
+    # Normalised XZ artwork, facing -Y. All layers are flat-coloured geometry.
+    def art(points,color,depth):
+        points=list(points)
+        if sum(a*d-b*c for (a,b),(c,d) in zip(points,points[1:]+points[:1])) < 0:
+            points.reverse()
+        b.patch([(x+.155*u,-.168-.0005*depth,z+.155*v) for u,v in points],
+                [tuple(range(len(points)))],color,False)
+    def disk(u,v,r,color,d):
+        art([(u+r*cos(t),v+r*sin(t)) for t in circle(24)],color,d)
+    art([(-1,-1),(1,-1),(1,1),(-1,1)],"C69355",0)
+    art([(-.973,-.973),(.973,-.973),(.973,.973),(-.973,.973)],"133052",1)
+    disk(-.419,.468,.325,"FBD38C",2)
+    disk(-.303,.563,.285,"133052",3)
+    for a,h,r in ((-.77,.776,.045),(-.83,.089,.036),(.037,.68,.043),
+                  (.31,.817,.063),(.417,.323,.026),(.846,.766,.041),(.106,.278,.054)):
+        art([(a+(r if i%2==0 else .29*r)*cos(t),h+(r if i%2==0 else .29*r)*1.55*sin(t))
+             for i,t in enumerate(circle(8))],cream,4)
+    # Humpback, pale throat pleats and swept pectoral fin.
+    art([(-.809,-.143),(-.742,-.024),(-.57,.087),(-.32,.13),(-.116,.116),
+         (.2,.001),(.426,-.02),(.55,.04),(.607,.209),(.573,.311),(.396,.381),
+         (.276,.538),(.468,.521),(.613,.473),(.669,.391),(.72,.514),(.889,.616),
+         (.876,.458),(.793,.333),(.706,.295),(.678,.096),(.62,-.064),
+         (.517,-.194),(.346,-.282),(.134,-.354),(-.201,-.431),(-.51,-.407),
+         (-.703,-.319),(-.785,-.23)],"42BEBE",5)
+    art([(-.808,-.136),(-.72,-.194),(-.519,-.228),(-.31,-.224),(-.096,-.181),
+         (.224,-.167),(.409,-.134),(.55,-.084),(.391,-.228),(.132,-.355),
+         (-.196,-.437),(-.519,-.406),(-.726,-.316)],cream,6)
+    for j in range(4):
+        a=-.704+.079*j
+        art([(a,-.239),(a+.082,-.337-.013*j),(a+.22,-.385-.011*j),
+             (a+.09,-.32-.01*j)],"79B3BD",7)
+    disk(-.525,-.112,.03,ink,7)
+    disk(-.529,-.105,.011,milk,8)
+    art([(-.244,-.169),(-.133,-.147),(.009,-.195),(.121,-.352),(.315,-.493),
+         (.17,-.488),(.011,-.442),(-.186,-.309)],"1F7596",8)
+    for j,(h,color) in enumerate(((-.564,"246383"),(-.669,"319B9D"),(-.805,"14486B"))):
+        art([(-.968,-.965),(.968,-.965)]+[(.968-1.936*t,h+.08*sin(8*t+j*1.6))
+            for t in unit(24)],color,9+j)
+
+
 def sideboard():
     group = placed('FrontWindowConsole',9.40,4.855,pi)
     b, metal = Batch(), Batch()
@@ -464,7 +597,7 @@ def sideboard():
         b.box((s*.395,0,.466),(.045,.419,.5),teak,.006)
     b.box((0,.192,.467),(2.15,.032,.524),"482622")
     b.box((0,0,.191),(2.254,.448,.059),teak,.009)
-    b.box((0,0,.731),(2.3,.47,.058),oak,.009)
+    b.box((0,0,.731),(2.3,.47,.058),"B66A3A",.009)
     b.box((0,-.213,.696),(2.22,.013,.019),walnut)
     metal.box((0,-.232,.725),(2.27,.005,.006),brass)
     # Tambour slider on the left, two wide recessed drawers on the right.
@@ -477,7 +610,10 @@ def sideboard():
         metal.tube([(-.513,-.207,h),(-.513,-.222,h)],.008,brass)
     for h in (.339,.572):
         b.box((.737,-.178,h),(.632,.066,.223),teak,.007)
-        b.box((.737,-.213,h),(.576,.012,.169),"C57A42",.004)
+        b.box((.737,-.213,h),(.576,.012,.169),"AC5D30",.004)
+        for s in sides:
+            b.box((.737,-.22,h+.071*s),(.543,.003,.004),walnut)
+            b.box((.737+s*.27,-.22,h),(.004,.003,.144),walnut)
         metal.tube([(.648,-.228,h+.028),(.826,-.228,h+.028)],.007,brass,8)
         for x in (.655,.819):
             metal.tube([(x,-.211,h+.028),(x,-.228,h+.028)],.006,brass)
@@ -489,20 +625,16 @@ def sideboard():
         b.box((x,-.022,.221+h/2),(.019,.314,h),colors[i%7])
         for a in (.26,.48):
             b.box((x,-.182,a),(.015,.008,.009),honey)
-    b.box((.151,-.119,.394),(.346,.039,.346),sea,.005)
-    b.box((.151,-.142,.394),(.315,.01,.316),"F5C377")
-    def jacket(points, c, d):
-        b.patch([(.151+x,-.148-d*.001,.394+z) for x,z in points],
-                [tuple(range(len(points)))],c,False)
-    jacket([(-.018+.086*cos(t),.033+.086*sin(t)) for t in circle(26)],rust,0)
-    jacket([(-.158,-.157),(.158,-.157),(.158,.02),(.04,-.013),(-.09,.021),(-.158,.018)],aqua,1)
-    jacket([(-.158,-.157),(.158,-.157),(.158,-.061),(.067,-.034),(-.158,-.072)],ink,2)
-    jacket([(-.047,-.065),(.091,-.065),(.072,-.085),(-.024,-.085)],teak,3)
-    jacket([(.008,-.047),(.049,.073),(.049,-.047)],milk,4)
-    jacket([(.057,-.047),(.057,.033),(.096,-.047)],cream,4)
+    moon_record(b)
+    gramophone(metal)
+
+
     # Belt-drive turntable, static pickup and separate LP with a centred spindle.
     b.box((-.711,0,.783),(.551,.392,.039),walnut,.006)
-    b.box((-.711,0,.817),(.558,.396,.045),cane,.008)
+    b.box((-.711,0,.817),(.558,.396,.045),"843D1C",.008)
+    metal.box((-.711,-.198,.804),(.525,.005,.005),brass)
+    metal.box((-.711,-.198,.831),(.525,.005,.005),brass)
+    metal.box((-.711,-.20,.817),(.094,.008,.021),brass,.002)
     b.box((-.711,0,.843),(.533,.377,.014),"225058",.004)
     platter = (-.773,-.005)
     metal.lathe(platter,[(.165,.848),(.165,.869)],"CC9754",40)
@@ -520,6 +652,9 @@ def sideboard():
     b.box((-.597,-.122,.887),(.029,.048,.021),ink,.003,(0,0,-.69))
     for x in (-.488,-.538):
         metal.lathe((x,-.155),[(.016,.848),(.016,.869)],brass,12)
+    metal.tube([(-.442,0,.82),(-.377,0,.82),(-.375,-.069,.848),(-.327,-.069,.848)],
+               .007,brass,8)
+    b.tube([(-.35,-.069,.848),(-.296,-.069,.848)],[.012,.016],walnut,10)
     node("FrontWindowTea",group,(.271,0,.79))
     b.box((.28,0,.779),(.609,.318,.038),walnut,.012)
     for x,y,h,r,c in ((.077,.053,.172,.067,sea),(.233,.05,.131,.062,rust)):
@@ -527,11 +662,14 @@ def sideboard():
         metal.lathe((x,y),[(r,.783+h),(r,.795+h),(r-.009,.801+h)],brass,16)
         metal.hoop((x,y),r,.823,.0025,brass,16,4)
         b.box((x,y-r,.804+.49*h),(.042,.004,.048),cream)
+        for s in sides:
+            b.box((x+s*.006,y-r-.003,.804+.49*h),(.009,.002,.02),sea,.0007,(0,s*.54,0))
     for x in (.389,.517):
         b.lathe((x,-.057),[(.032,.798),(.032,.807),(.052,.833),(.056,.871),
                             (.05,.871),(.048,.857)],cream,18)
         b.lathe((x,-.057),[(.048,.856),(.049,.86)],"97430E",18)
         b.hoop((x,-.057),.055,.863,.003,sea,18)
+        metal.hoop((x,-.057),.053,.853,.0018,brass,18)
     # A single fluted fabric shade. No lights or animation enter the GLB.
     xy = (.889,.019)
     b.lathe(xy,[(.077,.76),(.105,.784),(.118,.863),(.101,.936),(.053,.974),

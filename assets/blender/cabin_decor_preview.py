@@ -92,14 +92,16 @@ def panel(path, label, size, at, target, lens, near, names):
 with TemporaryDirectory(dir=reviews, ignore_cleanup_errors=True) as scratch:
     path = Path(scratch)
     # Camera over the seaward handrail. Its near plane cuts the rail, not the mat.
-    out = np.full((976,2240,4),.87,dtype=np.float32)
+    out = np.full((1120,2672,4),.85,dtype=np.float32)
     out[:,:,3] = 1
-    out[:,:1512] = panel(path,"terrace",(1512,976),(-9.8,7.50,2.42),(-6.32,7.71,.475),35.5,2.61,
+    out[:,:1568] = panel(path,"terrace",(1568,1120),(-8.85,6.03,2.96),(-6.17,7.55,.673),34.5,2.74,
                          ("TerraceChairA","TerraceChairB","TerraceTable","TerraceDaisies"))
-    out[492:,1520:] = panel(path,"console",(720,484),(9.925,-2.305,1.94),(9.4,-4.855,.949),33,.1,
+    out[376:,1576:] = panel(path,"console",(1096,744),(8.936,-2.175,1.938),(9.4,-4.855,1.09),33.3,.1,
                             ("FrontWindowConsole",))
-    out[:484,1520:] = panel(path,"runner",(720,484),(4.18,-2.04,2.87),(4,-4.44,.457),30.5,.1,
-                            ("EntryRunner",))
+    out[:368,1576:2120] = panel(path,"brass",(544,368),(9.255,-3.721,1.914),
+                                (10.15,-4.831,1.512),37.6,.1,())
+    out[:368,2128:] = panel(path,"album",(544,368),(9.578,-3.793,.799),
+                           (9.394,-4.696,.72),45,.1,())
 
     result = bpy.data.images.new("CabinDecor",width=out.shape[1],height=out.shape[0],float_buffer=True)
     result.pixels.foreach_set(out.ravel())

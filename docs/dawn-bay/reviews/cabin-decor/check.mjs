@@ -29,15 +29,15 @@ scene.traverse(obj => {
 });
 console.log({ draws, tris, bytes: data.length });
 for (const [name, x, z, radius, yaw] of [
-    ['TerraceChairA', -5.92, -6.95, .53, -2.05],
-    ['TerraceChairB', -5.96, -8.8, .53, -.895],
+    ['TerraceChairA', -5.92, -6.95, null, -2.05],
+    ['TerraceChairB', -5.96, -8.8, null, -.895],
     ['TerraceTable', -6.96, -7.91, .45],
     ['TerraceDaisies', -6.38, -6.25, .22],
 ]) {
     const obj = scene.getObjectByName(name);
     near(obj.position.distanceTo(new Vector3(x, .33, z)), 0);
-    // Only the woven mat is allowed outside the table's collision square.
-    obj.traverse(child => {
+    // The table's woven mat can extend beyond its collision square.
+    if (radius) obj.traverse(child => {
         if (!child.isMesh) return;
         const p = child.geometry.attributes.position;
         for (let i = 0; i < p.count; i++) {
@@ -47,18 +47,31 @@ for (const [name, x, z, radius, yaw] of [
     });
     if (yaw === undefined) continue;
     const seat = obj.getObjectByName(name + 'Seat');
-    const at = point(seat.name);
     near(seat.position.distanceTo(new Vector3(0, .48, .09)), 0);
     near(seat.getWorldDirection(new Vector3()).distanceTo(new Vector3(Math.sin(yaw), 0, Math.cos(yaw))), 0);
-    const ray = new Raycaster(at.clone().add(new Vector3(0, 1, 0)), new Vector3(0, -1, 0));
-    const [hit] = ray.intersectObject(obj, true);
-    near(hit.point.distanceTo(at), 0);
-    assert.equal(hit.object.name, name + 'Cloth');
+    for (const anchor of ['Head', 'Seat', 'Heel']) {
+        const at = point(name + anchor);
+        const ray = new Raycaster(at.clone().add(new Vector3(0, 1, 0)), new Vector3(0, -1, 0));
+        const [hit] = ray.intersectObject(obj, true);
+        near(hit.point.distanceTo(at), 0);
+        assert.equal(hit.object.name, name + 'Cloth');
+    }
     const copy = obj.clone();
     copy.position.set(0, 0, 0);
     copy.quaternion.identity();
     copy.updateMatrixWorld(true);
-    near(bounds(copy).min.y, 0);
+    const local = bounds(copy);
+    near(local.min.y, 0);
+    // Separating plane perpendicular to the long axis, with a 440 mm tabletop radius.
+    const table = obj.worldToLocal(point('TerraceTable'));
+    const clearance = table.z - .44 - local.max.z;
+    assert.ok(clearance > .07);
+    console.log(name, 'minimum forward clearance (m)', clearance.toFixed(3));
+    const [cx, cz, halfX, halfZ] = name.endsWith('A')
+        ? [-5.972, -6.977, .82, .663] : [-6.005, -8.764, .798, .742];
+    const actual = roots.get(name);
+    const collider = new Box3(new Vector3(cx-halfX, .3, cz-halfZ), new Vector3(cx+halfX, 1.45, cz+halfZ));
+    assert.ok(collider.containsBox(actual));
 }
 for (const [name, box] of roots) {
     near(box.min.y, .33);
