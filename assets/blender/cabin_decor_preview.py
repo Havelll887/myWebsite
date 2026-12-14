@@ -19,6 +19,20 @@ scene = bpy.context.scene
 for file in ("bay-cabin.glb", "cabin-decor.glb"):
     bpy.ops.import_scene.gltf(filepath=str(root / "public/models" / file))
 
+# Optional comparison only. Apply transforms in this temporary scene after import.
+study = "--layout-study" in sys.argv
+if study:
+    for key, (u,v,angle) in {
+        "TerraceChairA": (-5.98, -6.9, 1.71),
+        "TerraceChairB": (-6.13, -9.01, 1.405),
+        "TerraceTable": (-6.36, -7.94, 0),
+        "TerraceDaisies": (-6.66, -6.24, 0),
+    }.items():
+        obj = bpy.data.objects[key]
+        obj.location = (u,-v,.33)
+        obj.rotation_mode = 'XYZ'
+        obj.rotation_euler = (0,0,-angle)
+
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 24
 scene.cycles.max_bounces = 5
@@ -95,7 +109,7 @@ with TemporaryDirectory(dir=reviews, ignore_cleanup_errors=True) as scratch:
     # Camera over the seaward handrail. Its near plane cuts the rail, not the mat.
     out = panel(path,"terrace",(1568,1120),(-8.85,6.03,2.96),(-6.17,7.55,.673),34.5,2.74,
                 ("TerraceChairA","TerraceChairB","TerraceTable","TerraceDaisies"))
-    if "--terrace" not in sys.argv:
+    if not study and "--terrace" not in sys.argv:
         out = np.pad(out, ((0,0),(0,1104),(0,0)), constant_values=.85)
         out[:,:,3] = 1
         out[376:,1576:] = panel(path,"console",(1096,744),(8.936,-2.175,1.938),(9.4,-4.855,1.09),33.3,.1,
@@ -109,4 +123,4 @@ with TemporaryDirectory(dir=reviews, ignore_cleanup_errors=True) as scratch:
     result.pixels.foreach_set(out.ravel())
     scene.render.image_settings.file_format = 'JPEG'
     scene.render.image_settings.quality = 95
-    result.save_render(str(reviews / "preview.jpg"),scene=scene)
+    result.save_render(str(reviews / ("layout-study.jpg" if study else "preview.jpg")),scene=scene)
