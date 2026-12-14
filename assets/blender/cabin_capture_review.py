@@ -218,7 +218,7 @@ def preview(model):
     light("AREA",(.39,-5.12,2.79),(-2,-2.5,.91),360,"FFB966",1.03)
     light("AREA",(-1.71,.35,3.7),focal,112,"FFE8C8",3.3)
     light("AREA",(-3.38,-2.89,2.87),(-.71,-2.49,.96),86,"BEDCFF",2.3)
-    light("POINT",(-.874,-2.895,1.519),focal,6.3,"FFB44C",.071)
+    light("POINT",(-1.074,-2.944,1.806),(-1.1,-2.6,1.13),5.7,"FFCF92",.095)
     scene.use_nodes = True
     glare = scene.node_tree.nodes.new("CompositorNodeGlare")
     glare.glare_type = 'FOG_GLOW'

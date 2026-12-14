@@ -11,8 +11,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 folder = Path(sys.argv[1])
 rng = np.random.default_rng(2408)
-navy, panel, mint, pale, gold = '#10202C', '#192E3B', '#64F6CF', '#FFF9E8', '#FFB35A'
-atlas = Image.new('RGB', (2048,1024), navy)
+navy, panel, mint, pale, gold = '#12171E', '#1B232C', '#7CE6D8', '#F3F5F6', '#EAAA59'
+atlas = Image.new('RGB', (2560,1024), navy)
 d = ImageDraw.Draw(atlas)
 views = [Image.open(folder/f'angle{k}.png').convert('RGBA') for k in range(4)]
 
@@ -72,17 +72,33 @@ def tile(rect,index):
 
 
 def monitor():
-    d.rounded_rectangle((32,29,101,94),14,mint)
+    d.rounded_rectangle((32,29,101,94),6,mint)
     for i in range(3):
         dot(55+i*12,66+(i%2)*10,6,navy)
     text(126,58,"3DGS",55)
-    text(312,59,"/   露台藤椅",39)
-    text(1685,60,"模拟演示",31,mint,'rm')
+    text(312,59,"/   露台藤椅",34)
+    text(1685,60,"模拟演示",28,mint,'rm')
+    for j in range(4):
+        x = 1203+j*69
+        if j==0:
+            line([(x,44),(x+9,79),(x+15,67),(x+29,61),(x,44)],mint,4)
+        elif j==1:
+            d.ellipse((x-1,43,x+34,78),outline=pale,width=3)
+            line([(x-10,61),(x+43,61)],pale,3)
+            line([(x+16,34),(x+16,87)],pale,3)
+        elif j==2:
+            line([(x,65),(x+13,47),(x+32,47),(x+20,65),(x,65),(x,81),(x+20,81),
+                  (x+32,64),(x+32,47),(x+20,65),(x+20,81)],pale,3)
+        else:
+            for i in range(3):
+                line([(x,46+14*i),(x+34,46+14*i)],pale,3)
+                dot(x+8+18*(i%2),46+14*i,5,pale)
+    line([(33,108),(1698,108)],"#34414D",2)
     for x,r in [(27,407),(421,914),(928,1699)]:
-        d.rounded_rectangle((x,121,r,841),18,panel)
+        d.rounded_rectangle((x,121,r,817),4,panel)
     for x,n,caption in [(54,"01","采集"),(452,"02","相机位姿"),(962,"03","3DGS 重建")]:
-        text(x,177,n,40,mint)
-        text(x+70,177,caption,40)
+        text(x,177,n,34,mint)
+        text(x+56,177,caption,33)
     for x in (400,907):
         line([(x,472),(x+23,495),(x,518)],mint,8)
     for i,(top,idx,caption) in enumerate([(236,1,"现场视频"),(534,3,"手持扫描")]):
@@ -117,10 +133,13 @@ def monitor():
     chair(0,951,167,744,'splat')
     d.arc((1007,543,1646,792),7,170,fill=mint,width=6)
     d.polygon([(1641,676),(1626,709),(1656,714)],mint)
-    d.rounded_rectangle((1390,142,1673,210),22,'#285051')
+    d.rounded_rectangle((1390,142,1673,210),4,'#233C40')
     d.arc((1415,160,1464,192),-27,291,fill=mint,width=4)
     d.polygon([(1461,168),(1463,152),(1446,163)],mint)
-    text(1480,173,"自由查看",39,mint)
+    text(1480,173,"自由查看",32,mint)
+    line([(38,836),(1684,836)],'#3F5461',6)
+    line([(38,836),(759,836)],mint,6)
+    dot(759,836,11,mint)
     d.polygon([(48,882),(48,936),(96,909)],pale)
     for i in range(10):
         x = 137+i*142
@@ -138,8 +157,37 @@ def handset():
     dot(1924,505,9,mint)
     dot(1898,570,37,pale)
     d.polygon([(1885,550),(1918,570),(1885,590)],navy)
-    d.rectangle((1750,652,2046,799),'#C99156')
-    text(1897,720,"移动感知   /   概念车",28,"#392519","mm")
+    d.rectangle((1750,652,2046,799),'#26343D')
+    text(1897,720,"移动感知   /   概念车",26,"#D8D6C8","mm")
+
+
+def inspector():
+    """Image-space samples from the model, with a real histogram of the rendered colours."""
+    x = 2052
+    text(x+25,51,"视角检查",33)
+    text(2524,51,"模拟",24,mint,"rm")
+    line([(x+21,95),(2526,95)],'#35444D',2)
+    for i in range(10):
+        u = x+32+48*i
+        line([(u,116),(u,559)],panel,2)
+        line([(x+30,123+i*48),(2523,123+i*48)],panel,2)
+    # Sparse point view from the other side of the same asset.
+    cloud = np.asarray(views[3].resize((448,448),Image.Resampling.LANCZOS))
+    yy,xx = np.nonzero(cloud[:,:,3]>170)
+    for j in rng.choice(len(xx),9700):
+        u,v = int(xx[j]),int(yy[j])
+        hue = (77+int(cloud[v,u,1])//2, 116+int(cloud[v,u,0])//2, 194+int(cloud[v,u,2])//5)
+        dot(x+24+u,106+v,rng.uniform(.55,1.5),hue)
+    for k in range(4):
+        u,v = x+39+(k%2)*420,130+(k//2)*409
+        line([(u,v+24*(1-k//2*2)),(u,v),(u+24*(1-k%2*2),v)],mint,3)
+    line([(x+21,580),(2526,580)],'#35444D',2)
+    text(x+25,621,"影像直方图",25)
+    for k,c in enumerate(("#F69164",mint,"#7CAEF0")):
+        hist = np.histogram(cloud[yy,xx,k],bins=96,range=(0,256))[0]
+        h = np.log1p(hist)
+        line([(x+29+i*4.6,759-96*float(value/h.max())) for i,value in enumerate(h)],c,3)
+    line([(x+25,768),(2521,768)],'#98A7AA',2)
 
 
 def wood():
@@ -153,5 +201,6 @@ def wood():
 
 monitor()
 handset()
+inspector()
 wood()
 atlas.save(folder/'atlas.png',optimize=True)

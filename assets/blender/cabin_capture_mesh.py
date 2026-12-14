@@ -159,7 +159,7 @@ class Shapes:
         self.part = name
         with self.at(loc):
             self.add("Display:ffffff", [(i*w/2,0,j*h/2) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]],
-                     [(0,1,2,3)], [(i/2048,1-j/1024) for i,j in [(x,b),(r,b),(r,y),(x,y)]])
+                     [(0,1,2,3)], [(i/2560,1-j/1024) for i,j in [(x,b),(r,b),(r,y),(x,y)]])
 
     def finish(self, root, folder=None):
         # Short contact rays only. Keep the preview sun, lamp light and floor out of the asset.
