@@ -1,6 +1,30 @@
 # 曦光海湾 · 私人工作室
 
-## 第一阶段 · 书房花园门与影院围护 · 待验收
+## 第二阶段 · 网页光影和材质 · 待验收
+
+2026-12-14　[网页模型](../../public/models/bay-cabin.glb) · [遮蔽烘焙](../../assets/blender/cabin_export.py) · [墙面和金属](../../src/experience/world/cabinLight.ts) · [梁柱、地板和陈设](../../src/experience/world/Workshop.tsx)
+
+保留第一阶段的建筑外形、三组门和室内通道。以下是网页实际画面，沿用目前的桌椅、挂画和书柜。沙盘、转角工位和新软装尚未接入。
+
+| 机位 | 原画面 | 调整后 | 短时帧率，前 → 后 |
+| --- | --- | --- | --- |
+| 右翼外墙 | [原图](./reviews/cabin-light/wing-before.jpg) | [杉木、壁灯、檐下高窗](./reviews/cabin-light/wing-after.jpg) | 85.3 → 96.2 |
+| 从正门看主厅 | [原图](./reviews/cabin-light/hall-before.jpg) | [檐梁、画灯与柜体投影](./reviews/cabin-light/hall-after.jpg) | 88.6 → 92.7 |
+| 书房 | [原图](./reviews/cabin-light/study-before.jpg) | [天窗、坐榻、书本与茶几](./reviews/cabin-light/study-after.jpg) | 96.8 → 105.8 |
+
+在同一台 Intel Iris Xe 设备上用独立 Chrome 无头窗口打开开发版 `#/bay`，1280 × 720、设备像素比 1。仅在测试窗口固定相机。每次切换后预热 6 帧，取 16 个动画帧间隔计算平均帧率。样本较短，用于排查显著掉帧，不代表持续帧率或性能提升。下列数值依次为世界坐标相机位置和目标点。
+
+- 右翼 (34.40, 5.23, −9.12) → (22.35, 5.41, −20.79)
+- 主厅 (16.25, 4.96, −17.35) → (16.93, 5.36, −29.76)
+- 书房 (24.08, 4.96, −26.09) → (28.16, 4.66, −30.23)
+
+### 光照与后续调整
+
+- 独立后台执行 `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin.py -- --export` 即可重导。大型静态木构件与墙面在接缝附近增加采样点，用半球 32 条射线计算 0.78 米内的环境遮蔽，存入线性顶点色。门扇、玻璃、发光面不参与遮挡。GLB 共 28 个网格、63,726 个三角形、3,905,424 字节。可编辑工程保持原样。
+- 网页沿用原有日照和动态阴影，局部用材质模拟画灯和壁灯的暖色反光、窗格投影及接触阴影。18 处灯晕共用一次绘制。影院实墙下半部不再透入整片窗光，玻璃在斜视时加强天空反射。
+- 后续布置沙盘和工位时，同步调整 `pictureWash`、后墙书架、现有沙发及茶几的阴影范围。书房桌面和桌脚参考 `studioPlan.ts` 中的 `reading.table`。灯具若移动，需一并调整相应照明位置与 `glowGeometry`。这些局部投影不会自动追踪改动后的家具。
+
+## 第一阶段 · 书房花园门与影院围护 · 留档
 
 2026-12-14　[独立工程](../../assets/blender/cabin.blend) · [网页模型](../../public/models/bay-cabin.glb) · [右翼立面](./reviews/cabin-structure/wing.png) · [影院内墙](./reviews/cabin-structure/cinema.png) · [花园入口](./reviews/cabin-structure/garden.png)
 

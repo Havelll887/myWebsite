@@ -11,7 +11,7 @@ import { cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
-import { floorShader, timberShader, LampGlows } from './Workshop';
+import { floorShader, furnitureShader, timberShader, LampGlows } from './Workshop';
 
 export function useGeometry(build: () => BufferGeometry) {
     const geometry = useMemo(build, [build]);
@@ -90,7 +90,7 @@ export function Coast({ work, session }: { work: string; session: DriveSession }
                 <meshLambertMaterial vertexColors onBeforeCompile={floorShader} />
             </mesh>
             <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
+                <meshLambertMaterial vertexColors onBeforeCompile={furnitureShader} />
             </mesh>
             <Studio assets={scene} label={work} />
             {lanterns.map((p, i) => (

@@ -9,6 +9,8 @@ import json
 from struct import pack
 
 import bpy
+from math import cos, sin, sqrt
+from mathutils.bvhtree import BVHTree
 
 
 def y_up(v):
@@ -27,7 +29,75 @@ def surface(mat):
     return mat.get("surface", "Wood")
 
 
+def opaque_shell(groups):
+    """Static neighbours only. An open door must not leave a baked shadow."""
+    points, triangles = [], []
+    for group, _ in groups:
+        for obj in group.all_objects:
+            if obj.type != "MESH" or (obj.parent and obj.parent.get("leaf")):
+                continue
+            mesh = obj.data
+            if surface(mesh.materials[0]) in ("Glass", "Glow"):
+                continue
+            start = len(points)
+            points.extend(obj.matrix_world @ p.co for p in mesh.vertices)
+            triangles.extend(tuple(start+i for i in t.vertices) for t in mesh.loop_triangles)
+    return BVHTree.FromPolygons(points, triangles, all_triangles=True)
+
+
+def contact_grid(obj, mesh, layer):
+    """Bake short-range occlusion into the existing RGB stream on large timbers.
+
+    Split the planar faces near the joints so a dark corner doesn't shade the
+    whole span. Preserve the original topology on trim, shaped boards and doors.
+    """
+    if layer not in ("Lower", "Upper") or len(mesh.vertices) != 8 or len(mesh.polygons) != 6:
+        return False
+    mat = mesh.materials[0]
+    kind = surface(mat)
+    if kind not in ("Wood", "Stone") or max(p.area for p in mesh.polygons) < .32:
+        return False
+    if any(len(f.vertices) != 4 for f in mesh.polygons):
+        return False
+    points = [obj.matrix_world @ v.co for v in mesh.vertices]
+    if any((points[a]+points[c]-points[b]-points[d]).length > .0001
+           for a,b,c,d in (f.vertices for f in mesh.polygons)):
+        return False
+    verts, idx = vertices[layer,kind], indices[layer,kind]
+
+    def stations(length):
+        if length < .65:
+            return (0, 1)
+        inset = min(.28, .27/length)
+        return (0, inset, 1-inset, 1)
+
+    for face in mesh.polygons:
+        a,b,_,d = (points[i] for i in face.vertices)
+        u,v = b-a,d-a
+        n = u.cross(v).normalized()
+        axes = (u.normalized(),v.normalized())
+        rays = [axes[0]*x+axes[1]*y+n*z for x,y,z in hemisphere]
+        xs,ys = (stations(u.length),stations(v.length)) if face.area >= .2 else ((0,1),(0,1))
+        for j,y in enumerate(ys):
+            for i,x in enumerate(xs):
+                p = a+u*x+v*y
+                # Keep the probe just inside the face, clear of coplanar seams.
+                origin = p+n*.006+axes[0]*((.5-x)*.021)+axes[1]*((.5-y)*.021)
+                hits = (shell.ray_cast(origin,ray,.78)[3] for ray in rays)
+                occlusion = sum((1-h/.78)**2 for h in hits if h is not None)/len(rays)
+                color = tuple(round(255*c*(1-weight*occlusion)) for c,weight in
+                              zip(mat.diffuse_color,(.90,.83,.65)))
+                k = len(verts)
+                verts.append((y_up(p),y_up(n),color))
+                if i and j:
+                    prev = k-len(xs)
+                    idx.extend((prev-1,prev,k,prev-1,k,k-1))
+    return True
+
+
 def append_faces(obj, mesh, layer):
+    if contact_grid(obj, mesh, layer):
+        return
     mesh.calc_loop_triangles()
     world = obj.matrix_world
     assert world.determinant() > 0, obj.name
@@ -62,7 +132,14 @@ for joint,pivot,turn in openings["moving"]:
     leaves[key] = dict(leaf=key, slide=joint["slide"], swing=joint["swing"],
                        pivot=[pivot[0],pivot[2],-pivot[1]])
 deps = bpy.context.evaluated_depsgraph_get()
-for group, layer in [(base,"Base"), (walls,"Lower"), (glass,"Lower"), (lid,"Upper")]:
+groups = [(base,"Base"), (walls,"Lower"), (glass,"Lower"), (lid,"Upper")]
+shell = opaque_shell(groups)
+# Deterministic cosine-weighted disk lifted onto a hemisphere.
+hemisphere = []
+for i in range(32):
+    r = sqrt((i+.5)/32)
+    hemisphere.append((r*cos(2.399963*i), r*sin(2.399963*i), sqrt(1-r*r)))
+for group, layer in groups:
     for obj in sorted(group.all_objects, key=lambda o:o.name):
         if obj.type == "MESH":
             owner = obj.parent.get("leaf") if obj.parent else None
