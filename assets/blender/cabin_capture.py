@@ -397,8 +397,12 @@ def main():
     if not args.review_only:
         with tempfile.TemporaryDirectory(dir=HERE,prefix="cabin_capture_") as temp:
             folder = Path(temp)
-            chair_views(folder)
-            subprocess.run([args.python,str(HERE/"cabin_capture_art.py"),temp],check=True)
+            chair_views(folder, motion=args.render)
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            art = [args.python,str(HERE/"cabin_capture_art.py"),temp]
+            if args.render:
+                art.append("--motion")
+            subprocess.run(art,check=True)
             build(folder)
     if args.render or args.review_only:
         preview(MODEL)

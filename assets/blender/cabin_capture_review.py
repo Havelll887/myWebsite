@@ -33,6 +33,7 @@ def studio():
             for d in prefs.devices:
                 d.use = d.type == "OPTIX"
             scene.cycles.device = 'GPU'
+            scene.cycles.denoiser = 'OPTIX'
     except (KeyError, TypeError):
         pass
     return scene
@@ -114,7 +115,7 @@ def wicker():
     s.finish(empty("TerraceChairA"))
 
 
-def chair_views(folder):
+def chair_views(folder, motion=False):
     scene = studio()
     scene.cycles.samples = 8
     scene.render.film_transparent = True
@@ -127,7 +128,11 @@ def chair_views(folder):
     cam = camera((0,-3,1.8),(0,0,.6),48)
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = 1.57
-    for i, (a,z) in enumerate([(.58,1.76),(-.42,1.65),(2.14,2.07),(.88,3.56)]):
+    # The held-out view and orbit are illustrations, never presented as reconstructed data.
+    angles = [(.58,1.76),(-.42,1.65),(2.14,2.07),(.88,3.56)]
+    if motion:
+        angles.extend((.58 - .14*i, 1.76 + .27*sin(i*pi/12)) for i in range(1,13))
+    for i, (a,z) in enumerate(angles):
         cam.location = (3*sin(a),-3*cos(a),z)
         cam.rotation_euler = (Vector((0,0,.59))-cam.location).to_track_quat("-Z","Y").to_euler()
         scene.render.filepath = str(folder / f"angle{i}.png")
@@ -236,4 +241,12 @@ def preview(model):
     scene.render.image_settings.color_mode = "RGB"
     REVIEW.mkdir(parents=True,exist_ok=True)
     scene.render.filepath = str(REVIEW/"preview.jpg")
+    bpy.ops.render.render(write_still=True)
+
+    # Same seated review angle as at-desk.jpg, keeping the whole process in focus.
+    seated = camera((-2.09,-1.25,1.665),(-1.898,-2.8,1.555),24)
+    seated.data.dof.use_dof = True
+    seated.data.dof.focus_distance = 1.52
+    seated.data.dof.aperture_fstop = 3.8
+    scene.render.filepath = str(REVIEW/"at-desk.jpg")
     bpy.ops.render.render(write_still=True)
