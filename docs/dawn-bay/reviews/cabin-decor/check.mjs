@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const data = await readFile(new URL('../../../../public/models/cabin-decor.glb', import.meta.url));
 // Node has no bitmap decoder. Read the actual embedded PNG headers here.
-// The Blender preview separately decodes both images and renders the materials.
+// The Blender preview separately decodes the images and renders the materials.
 globalThis.self = globalThis;
 globalThis.createImageBitmap = async blob => {
     const png = Buffer.from(await blob.arrayBuffer());
@@ -32,10 +32,13 @@ scene.traverse(obj => {
     const { attributes, index } = obj.geometry;
     const { position, normal, color } = attributes;
     assert.ok(normal.count === position.count && color.count === position.count);
-    if (obj.name.startsWith('TerraceChair') || ['TerraceTableWood','TerraceJute'].includes(obj.name)) {
-        const image = obj.material.map.image;
-        assert.equal(image.width, 256);
-        assert.equal(image.height, 256);
+    const mat = obj.material;
+    if (['BayDecor_Teak', 'BayDecor_Canvas', 'BayDecor_Jute'].includes(mat.name)) {
+        const maps = mat.name === 'BayDecor_Teak' ? [mat.map] : [mat.map, mat.normalMap];
+        for (const { image } of maps) {
+            assert.equal(image.width, 256);
+            assert.equal(image.height, 256);
+        }
         assert.ok(attributes.uv.count === position.count && attributes.uv.array.every(Number.isFinite));
     }
     for (const attr of [position, normal, color]) assert.ok(attr.array.every(Number.isFinite));
@@ -61,6 +64,9 @@ for (const [name, x, z, radius, yaw] of [
         }
     });
     if (yaw === undefined) continue;
+    assert.equal(obj.getObjectByName(name + 'Cloth').material.name, 'BayDecor_Canvas');
+    assert.equal(obj.getObjectByName(name + 'Wood').material.name, 'BayDecor_Teak');
+    assert.ok(obj.getObjectByName(name + 'Brass').material.metalness > .5);
     const seat = obj.getObjectByName(name + 'Seat');
     near(seat.position.distanceTo(new Vector3(0, .43356, .09)), 0);
     near(seat.getWorldDirection(new Vector3()).distanceTo(new Vector3(Math.sin(yaw), 0, Math.cos(yaw))), 0);
@@ -126,6 +132,8 @@ near(cabinet.max.z, 5.09);
 near(point('FrontWindowVinyl').y, 1.2);
 near(point('FrontWindowTea').y, 1.12);
 near(point('TeaService').y, .782);
+assert.equal(scene.getObjectByName('TerraceJute').material.name, 'BayDecor_Jute');
+assert.equal(scene.getObjectByName('CitrusTea').material.name, 'BayDecor_Glaze');
 assert.ok(roots.get('EntryRunner').max.y < .355);
 
 // Check the approach and return routes plus the window-side walk.

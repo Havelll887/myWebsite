@@ -20,10 +20,10 @@ for file in ("bay-cabin.glb", "cabin-decor.glb"):
     bpy.ops.import_scene.gltf(filepath=str(root / "public/models" / file))
 
 # Preview the transforms and embedded surfaces directly from the web asset.
-for key in ('BayDecor_Teak','BayDecor_Canvas'):
-    mat = bpy.data.materials[key]
-    tex = next(n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE')
-    assert tuple(tex.size) == (256,256) and tex.has_data, key
+for key,count in (('Teak',1),('Canvas',2),('Jute',2)):
+    mat = bpy.data.materials['BayDecor_'+key]
+    maps = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE']
+    assert len(maps) == count and all(tuple(im.size)==(256,256) and im.has_data for im in maps), key
 
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 24

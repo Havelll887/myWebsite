@@ -1,4 +1,4 @@
-# 曦光海湾 · 露台与公共区软装 05
+# 曦光海湾 · 露台与公共区软装 06
 
 ![两把柚木摇椅面向海，米白长垫从靠背铺到脚端](./preview.jpg)
 
@@ -12,7 +12,9 @@
 
 本版独立 GLB 采用上轮试排的朝海摆位。两把椅子分别向内转约 8° 和 9.5°，茶桌在两侧扶手之间。每把椅子有两条柚木弧形摇脚，接触弧半径为 1.39 米。静止时两侧都在局部 Z = 0 处触地。木地板上的椭圆编织毯避开四条摇脚。侧面图仅展示 B 椅，临时隐藏 A 椅、茶桌和花盆。
 
-垫套参考 [Ottena 的分段长垫](https://www.ottena.co.uk/steamer-chair-cushion) 和 [Fritz Hansen 的绑带式椅垫](https://fritzhansen.com/products/barriere-cushion-for-steamer-deck-chair-barchacus)。依现有椅架重新建模，靠背、坐面与腿托以布带相连，常规厚度约 5.2 厘米。织纹和木纹由脚本生成，作为两张 256 × 256 的 PNG 内嵌于 GLB。
+垫套参考 [Ottena 的分段长垫](https://www.ottena.co.uk/steamer-chair-cushion) 和 [Fritz Hansen 的绑带式椅垫](https://fritzhansen.com/products/barriere-cushion-for-steamer-deck-chair-barchacus)。依现有椅架重新建模，靠背、坐面与腿托以布带相连，常规厚度约 5.2 厘米。长垫靠近滚边处增加一道压缝。
+
+模型内嵌五张 256 × 256 的 PNG。细帆布、斜纹黄麻和柚木各有一张颜色贴图，帆布和黄麻另有各自的法线贴图。两把椅子的铰钉、垫圈和摇脚铜件分别合并到 `TerraceChairABrass` 和 `TerraceChairBBrass`。茶盘与茶饮共用 `CitrusTea` 网格，玻璃单独透明绘制。接入时保留 GLB 材质、顶点色和法线贴图。
 
 ## 挂接与占地
 
@@ -57,4 +59,4 @@ node docs/dawn-bay/reviews/cabin-decor/check.mjs
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin_decor_preview.py -- --terrace --rocker
 ```
 
-GLB 共 3,158,980 字节、68,353 个三角形、15 个单材质网格。Three.js 独立检查覆盖坐向、三处姿态锚点、每椅 30 处衬垫、椅子克隆、摇脚弧面与地毯净空、桌沿间距、柜体边界及碰撞范围。Node 检查内嵌 PNG 文件头及 UV，Blender 读回并渲染纹理。西门接近、窗侧通行、前廊返回、正门和影院五条路线按至多 5 厘米步长抽查，最近处距本模块实物包围 0.760 米，超过 Ray 的 0.63 米避让半径。结果仅覆盖本模块静态几何，网页实时日夜观感和实际行走留待整合后核对。
+GLB 共 3,511,000 字节、70,741 个三角形、17 个单材质网格。Three.js 独立检查覆盖坐向、三处姿态锚点、每椅 30 处衬垫、椅子克隆、摇脚弧面与地毯净空、桌沿间距、柜体边界及碰撞范围。Node 检查内嵌 PNG 文件头、UV 及材质分配，Blender 读回并渲染纹理。西门接近、窗侧通行、前廊返回、正门和影院五条路线按至多 5 厘米步长抽查，最近处距本模块实物包围 0.760 米，超过 Ray 的 0.63 米避让半径。结果仅覆盖本模块静态几何，网页实时日夜观感和实际行走留待整合后核对。
