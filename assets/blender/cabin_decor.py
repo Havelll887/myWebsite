@@ -3,7 +3,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/b
 """
 import sys
 from functools import lru_cache
-from math import cos, sin, pi, tau, sqrt, copysign
+from math import atan, cos, sin, pi, tau, sqrt, copysign
 from pathlib import Path
 
 import bpy
@@ -163,25 +163,23 @@ class Batch:
         return node(name, parent, data=mesh)
 
 
-# Upholstered chaise. Base profile runs from the headboard to the footrest in
-# (Y, Z, slope). The upholstered side and seat follow the same lumbar curve.
+# Teak chaise. Station zero is the low point of the seat. The back follows
+# an arc into a straight 50 degree rake, the front rolls gently over the knee.
 slope = 50*pi/180
+slats = [i*.072-.666 for i in range(23)]
+head_station = .797
 
 
-def back(s):
-    return (.27*sin(slope)+s*cos(slope), .311+.27*(1-cos(slope))+s*sin(slope), slope)
-
-
-def curve(a):
-    return (.27*sin(a), .311+.27*(1-cos(a)), a)
-
-
-profile = [back(s) for s in (.73,.696,.58,.472,.41,.38,.35,.31,.2,.1,0)]
-profile += [curve(slope*t) for t in (.8,.55,.32,.14,0)]
-profile += [(-.09,.311,0),(-.162,.32,-.19),(-.25,.343,-.23),(-.306,.354,-.1),
-            (-.34,.355,0),(-.377,.352,.16),(-.4,.347,.26),(-.43,.337,.38),
-            (-.485,.311,.5),(-.59,.245,.59),(-.7,.171,.54),(-.744,.148,.41),
-            (-.771,.139,.31),(-.79,.134,.22)]
+def deck(s):
+    if s >= 0:
+        angle = min(s/.18,slope)
+        straight = max(0,s-.18*slope)
+        return (-.102+.18*sin(angle)+straight*cos(angle),
+                .381+.18*(1-cos(angle))+straight*sin(angle), angle)
+    a = min(1,-s/.255)
+    b = max(0,(-s-.255)/.48)
+    z = .381+.046*a*a*(3-2*a)-.132*b*b*(3-2*b)
+    return -.102+s,z,atan(.132*6*b*(1-b)/.48-.046*6*a*(1-a)/.255)
 
 
 def pad_point(row, x, h):
@@ -189,86 +187,107 @@ def pad_point(row, x, h):
     return (x,y-h*sin(p),z+h*cos(p))
 
 
-# Each chamber bulges away from the stitching. Both the crown height and the
-# compression along the sides change at a seam, even in silhouette.
-loft = (.099,.174,.199,.184,.156,.124,.154,.182,.202,.191,.162,
-        .143,.129,.142,.158,.165,.169,.187,.199,.193,.167,.15,.121,.154,
-        .183,.201,.192,.172,.138,.101)
+def plank(b, i, station):
+    # Vary the cut on each board. Grain ribbons share the top surface vertices
+    # with the bevel, so no extra texture, overlay or draw call is needed.
+    y,z,p = deck(station)
+    w = .032 if station >= 0 else .032/cos(p)
+    rings = []
+    for u in unit(6):
+        x = .724*(u-.5)
+        d = .0025*sin(i*4.1+6*u)
+        e = .003*sin(i*1.7+5*u)
+        section = [(-w+.004,-.027),(w-.004,-.027),(w,-.023),(w,-.005),
+                   (w-.005,0),(.012+d,0),(.008+d+.001*cos(u*8),0),
+                   (-.009+e,0),(-.016+e,0),(.005-w,0),(-w,-.005),(-w,-.023)]
+        rings.append([(x,y+v*cos(p)-h*sin(p),z+v*sin(p)+h*cos(p)) for v,h in section])
+    base,light,vein = (("C67A3D","D48C4B","B96D37"),("D18A4C","DF9A56","C77D41"),
+                       ("C37A40","D68A48","BC7338"),("D38A47","E19652","C77D3E"),
+                       ("CA8142","D88F4E","BE7237"))[i%5]
+    palette = (teak,oak,teak,light,base,vein,base,light,base,light,teak,oak)
+    b.grid(rings,lambda k,j: palette[j],caps=True,smooth=False)
 
 
-def mattress(b):
-    for shell in (True,False):
-        rings, seam = [], []
-        for i,row in enumerate(profile):
-            edge = min(i,len(profile)-1-i)
-            if shell:
-                width = (.318,.365,.381)[min(2,edge)]
-                center,depth = -.012, (.021 if edge==0 else .049)
-            else:
-                width = (.306,.346,.366)[min(2,edge)]-.14*max(0,.18-loft[i])
-                center,depth = .088,(.023 if edge==0 else loft[i]-.088)
-            seam.append((width,center))
-            ring = []
-            for t in circle(36):
-                x = spow(cos(t),.53)
-                d = max(depth,.079) if sin(t)<0 and not shell and edge else depth
-                ring.append(pad_point(row,width*x,center+d*spow(sin(t),.71)))
-            rings.append(ring)
-        def dye(i,j):
-            if shell:
-                return "256763" if j<18 else "174949"
-            if j>=18:
-                return "E1B987"
-            if i in (4,5,11,12,21,22):
-                return "EFD9B4"
-            return "FFF0D4" if 1<j<16 else "F9E2C0"
-        b.grid(rings,dye,caps=True)
-        # Piped seam wraps front to back without any exposed wood.
-        for s in sides:
-            b.tube([pad_point(row,s*w,h) for row,(w,h) in zip(profile,seam)],.0055,
-                   "589B91" if shell else "E2B67A",5)
-        for row in (profile[0],profile[-1]):
-            w,h = seam[0]
-            b.tube([pad_point(row,x,h) for x in (-w,w)],.0055,"5A9589" if shell else sand,5)
+def rail(b, rows, x, width, depth, palette):
+    # Section in the X / surface-normal plane. Broad eased edges catch the sun.
+    section = [(-.79,-1),(.79,-1),(1,-.73),(1,.54),(.93,.85),(.76,1),
+               (-.76,1),(-.93,.85),(-1,.54),(-1,-.73)]
+    b.grid([[pad_point(row,x+width*u,h*depth) for u,h in section] for row in rows],
+           lambda k,j: palette[(0,1,2,3,3,2,3,3,2,1)[j]],caps=True,smooth=False)
 
 
-def upholstery(parent):
+def arm_top(y):
+    return .702+.083*y-.18*(y+.045)**2
+
+
+def teak_frame(parent):
     b = Batch()
-    # Recessed hardwood feet with polished ferrules are the only hard surfaces.
-    for s in sides:
-        for t in sides:
-            foot = (s*.338,t*.301,0)
-            b.leg(foot,(s*.332,t*.295,.032),.031,.036,brass)
-            b.leg((s*.332,t*.295,.031),(s*.308,t*.263,.182),.036,.054,walnut)
+    for i,s in enumerate(slats):
+        plank(b,i,s)
+    # The centre of each stringer is 59 mm below the contact surface.
+    stations = [.96-1.665*u for u in unit(40)]
+    spine = []
+    for s in stations:
+        row = deck(s)
+        _,y,z = pad_point(row,0,-.059)
+        spine.append((y,z,row[2]))
+    for side in sides:
+        x = .358*side
+        rail(b,spine,x,.036,.041,(walnut,"884321","A65A2D","D38C49"))
+        b.tube([pad_point(row,x+.036*side,.014) for row in spine],.0035,honey,5)
+        # Through pins and flush plugs at the ends of the boards.
+        for i,s in enumerate(slats):
+            if -.3<s<.17:
+                continue
+            row = deck(s)
+            b.tube([pad_point(row,.332*side,h) for h in (-.003,.001)],
+                   .007,brass if i%4==0 else "8B4B28",7)
+        # Paired tapered cross legs. The rear leg passes behind the front one.
+        for xx,foot,top,h in ((.318,.406,-.319,.365),(.376,-.354,.228,.54)):
+            top_x = side*xx
+            def leg_points(t,scale):
+                y = foot+(top-foot)*t
+                return [(top_x+u*.031*scale,y+v*.05*scale,h*t)
+                        for u,v in ((-.8,-1),(.8,-1),(1,-.86),(1,.86),
+                                    (.8,1),(-.8,1),(-1,.86),(-1,-.86))]
+            b.grid([leg_points(t,r) for t,r in ((0,.76),(.09,.78),(.66,1.1),(1,1))],
+                   lambda k,j: walnut if not k else ("9C5127" if j%2==0 else "CB8346"),
+                   caps=True,smooth=False)
+        # Solid curved arm and a shaped front support, no exposed upholstery frame.
+        ys = (.36,.337,.294,.22,.13,.02,-.1,-.21,-.31,-.359,-.385,-.402)
+        hand = [(y,arm_top(y)-.026,atan(.083-.36*(y+.045))) for y in ys]
+        rail(b,hand,side*.409,.061,.027,(walnut,teak,"BF7234","E09A55"))
+        b.tube([(side*.409,y,z) for y,z in ((-.317,.364),(-.321,.446),
+                (-.348,.527),(-.346,.575),(-.317,.609))],
+               [.036,.028,.025,.029,.036],teak,10)
+        # Bronze shoulder washers and recessed walnut dowels.
+        for y,z,d in ((-.057,.259,.407),(-.317,.363,.439),(.338,.675,.469)):
+            b.tube([(side*(d-.03),y,z),(side*(d+.006),y,z)],.032,walnut,14)
+            b.tube([(side*(d+.005),y,z),(side*(d+.011),y,z)],.024,brass,14)
+            b.tube([(side*(d+.01),y,z),(side*(d+.014),y,z)],.011,"794425",10)
+    for y,z in ((-.264,.088),(.235,.087)):
+        b.box((0,y,z),(.753 if y<0 else .655,.046,.048),teak,.005)
     b.emit(parent,'Wood')
-    b = Batch()
-    # Upholstered chassis with a narrow shadow reveal underneath the top layer.
-    b.grid([[(w*spow(cos(t),.36),d*spow(sin(t),.36),h) for t in circle(32)]
-            for w,d,h in ((.363,.325,.105),(.424,.364,.128),(.439,.378,.192),
-                          (.438,.389,.29),(.39,.371,.34))],
-           lambda i,j: ("123F40","185051","1C5C5C","286B67")[i],caps=True)
-    for s in sides:
-        # Broad waterfall arms: one soft side panel and a separately padded rail
-        # tapering into a round bolster at the front.
-        arm = [(.413,.592,.27,.18),(.392,.649,.202,.58),(.34,.697,.161,.87),
-               (.239,.732,.141,1),(.105,.746,.133,1.04),(-.06,.736,.137,1.05),
-               (-.2,.718,.143,1.02),(-.301,.692,.171,.95),(-.37,.648,.246,.84),
-               (-.407,.569,.344,.6),(-.418,.494,.401,.25)]
-        for cap in (False,True):
-            def section(row,t):
-                y,top,bottom,w = row
-                if cap:
-                    bottom = top-min(.181*w,(top-bottom)*.49)
-                else:
-                    top -= .119*w
-                x = s*.393 + (.102 if cap else .087)*w*spow(cos(t),.73 if cap else .49)
-                return x,y,(top+bottom)/2+(top-bottom)/2*spow(sin(t),.8 if cap else .52)
-            b.grid([[section(row,t) for t in circle(24)] for row in arm],
-                   (lambda i,j: "38827B" if j<12 else "2F736F") if cap else "236361",
-                   caps=True)
-            if cap:
-                b.tube([section(row,0 if s>0 else pi) for row in arm],.0045,"83B7A3",6)
-    b.emit(parent,'Cloth',parent.name+'Upholstery')
+
+
+def seat_cushion(b):
+    # The loose cushion stops just beyond the knee. Its top centre meets the
+    # original seat anchor while the timber stays visible along all four edges.
+    rows = [(.067,.521,.017,.261),(.055,.511,.043,.303),(.016,.481,.063,.333),
+            (-.038,.445,.063,.339),(-.09,.427,.053,.341),(-.161,.436,.057,.341),
+            (-.246,.455,.057,.341),(-.32,.467,.055,.34),(-.365,.467,.051,.337),
+            (-.405,.464,.04,.313),(-.421,.459,.014,.274)]
+    b.grid([[(w*spow(cos(t),.49),y,z+d*spow(sin(t),.67)) for t in circle(32)]
+            for y,z,d,w in rows],lambda i,j: "FFF0D4" if j<16 else "EACD9D",caps=True)
+    for sign in sides:
+        b.tube([(sign*w,y,z) for y,z,d,w in rows],.0045,sea,5)
+    for y,z,d,w in (rows[0],rows[-1]):
+        b.tube([(-w,y,z),(w,y,z)],.0045,sea,5)
+    # Leather ties loop around the head rail behind the removable neck cushion.
+    for sign in sides:
+        b.grid([[pad_point(deck(s),sign*.191+dx,h) for dx in (-.018,.018)]
+                for s,h in ((.685,.003),(.943,.003),(.957,-.007),(.957,-.027),
+                            (.943,-.032),(.69,-.032))],"81421F",wrap=False)
 
 
 # Puffed canvas cover. Rings pinch at the seam and the corners pull away
@@ -305,17 +324,17 @@ def pillow(b, center, angles, size, color, welt, sun=False):
 def blanket(b):
     # A woven throw turns over the starboard arm and pools slightly on the seat.
     def point(u,v):
-        y = -.034-.306*u
-        h = .654-.021*u-.033*u*u
-        edge = .496+.052*u
-        ripple = .014*sin(8*pi*u+.9*v)+.005*cos(13*pi*u-1.5*v)
+        y = -.021-.31*u
+        h = arm_top(y)-.021
+        edge = .483+.034*u
+        ripple = .008*sin(8*pi*u+.9*v)+.003*cos(13*pi*u-1.5*v)
         if v < -.8:
-            return (.269+.252*(v+.8),y+.014*sin(4*u),edge+ripple*.59-.012*v)
+            return (.33+.196*(v+.8),y+.014*sin(4*u),edge+ripple*.59-.012*v)
         if v < 0:
-            return (.269+ripple,y,h+(v/.8)*(h-edge-.008))
+            return (.33+ripple,y,h+(v/.8)*(h-edge-.008))
         if v<=1:
-            return (.393-(.124-ripple)*cos(pi*v),y,h+(.115+ripple)*sin(pi*v))
-        return (.517+ripple+.009*(v-1),y,h-(v-1)*(.385+.02*cos(5*pi*u)+.013*sin(10*pi*u)))
+            return (.409-(.079-ripple)*spow(cos(pi*v),.59),y,h+(.038+ripple)*sin(pi*v)**.52)
+        return (.488+ripple+.009*(v-1),y,h-(v-1)*(.385+.02*cos(5*pi*u)+.013*sin(10*pi*u)))
     rows = [-1.34,-1.17,-1,-.8,-.66,-.36,0,.16,.32,.5,.68,.84,1,1.25,1.55,1.81,1.89,1.93,1.97,2]
     def stripe(i,j):
         if i in (16,18):
@@ -333,13 +352,13 @@ def blanket(b):
 def chair(name, u, v, angle, first):
     chair_root = placed(name,u,v,angle)
     node(name+'Seat', chair_root, (0,-.09,.48))
-    node(name+'Head', chair_root, pad_point(back(.56),0,.251+.079*sqrt(1-.23**2)))
-    node(name+'Heel', chair_root, pad_point(profile[26],0,loft[26]))
-    upholstery(chair_root)
+    node(name+'Head', chair_root, pad_point(deck(head_station),0,.082+.086*sqrt(1-.23**2)))
+    node(name+'Heel', chair_root, pad_point(deck(slats[0]),0,0))
+    teak_frame(chair_root)
     b = Batch()
-    mattress(b)
-    pillow(b,pad_point(back(.56),0,.251),(slope-pi/2,0,0),(.308,.079,.124),
-           "FFEBCC","B69A69")
+    seat_cushion(b)
+    pillow(b,pad_point(deck(head_station),0,.082),(slope-pi/2,0,0),(.278,.086,.101),
+           "FFEBCC",sea)
     if first:
         pillow(b,(-.044,.117,.66),(-.569,.105,-.044),(.226,.09,.202),"E86B0A","FFBC56",True)
         blanket(b)

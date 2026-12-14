@@ -54,7 +54,7 @@ for (const [name, x, z, radius, yaw] of [
         const ray = new Raycaster(at.clone().add(new Vector3(0, 1, 0)), new Vector3(0, -1, 0));
         const [hit] = ray.intersectObject(obj, true);
         near(hit.point.distanceTo(at), 0);
-        assert.equal(hit.object.name, name + 'Cloth');
+        assert.equal(hit.object.name, name + (anchor === 'Heel' ? 'Wood' : 'Cloth'));
     }
     const copy = obj.clone();
     copy.position.set(0, 0, 0);
@@ -68,7 +68,7 @@ for (const [name, x, z, radius, yaw] of [
     assert.ok(clearance > .07);
     console.log(name, 'minimum forward clearance (m)', clearance.toFixed(3));
     const [cx, cz, halfX, halfZ] = name.endsWith('A')
-        ? [-5.972, -6.977, .82, .663] : [-6.005, -8.764, .798, .742];
+        ? [-6, -6.994, .817, .68] : [-6.031, -8.742, .805, .755];
     const actual = roots.get(name);
     const collider = new Box3(new Vector3(cx-halfX, .3, cz-halfZ), new Vector3(cx+halfX, 1.45, cz+halfZ));
     assert.ok(collider.containsBox(actual));
