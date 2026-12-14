@@ -1,5 +1,6 @@
 """Typeset the portfolio's original ink layers as one UV atlas (system Python + Pillow)."""
 import sys
+from random import Random
 from math import sin,cos,pi
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -16,9 +17,24 @@ def tile(bg=paper):
     global canvas,draw
     canvas = Image.new('RGB',(W,H),bg)
     draw = ImageDraw.Draw(canvas)
+    # Laid paper with a few short fibres. Keep the flat areas compressible in
+    # the two 3x3 atlases, and preserve the solid ink printed on top.
+    rng = Random(19)
+    base = canvas.getpixel((0,0))
+    for j in range(1250):
+        x,y = rng.randrange(W),rng.randrange(H)
+        delta = rng.choice((-16,-11,-7,9)) if bg==paper or bg=='#fff2d5' else rng.choice((-5,5))
+        col = tuple(max(0,min(255,ch+delta)) for ch in base)
+        draw.line((x,y,x+rng.randrange(2,9),y+rng.randrange(-2,3)),col)
 
 
 def pack(index):
+    if index:
+        # Inset shadows follow the gutter on either side of the binding.
+        tint = ImageDraw.Draw(canvas,'RGBA')
+        for i in range(63):
+            x=W-i-1 if index%2 else i
+            tint.line((x,0,x,H),(93,46,14,round(44*(1-i/63)**3)))
     atlas.paste(canvas,(W*(index%3),H*(index//3)))
 
 
@@ -39,14 +55,22 @@ def dot(x,y,r,c):
 
 def frame(color):
     draw.rounded_rectangle((35,34,W-35,H-34),16,outline=color,width=2)
-    for x in (48,W-48):
-        for y in (47,H-47):
-            draw.polygon([(x-6,y),(x,y-6),(x+6,y),(x,y+6)],color)
+    for x,s in ((53,1),(W-53,-1)):
+        for y,t in ((52,1),(H-52,-1)):
+            draw.polygon([(x-7,y),(x,y-7),(x+7,y),(x,y+7)],gilt)
+            rule((x+12*s,y),(x+52*s,y),color,2)
+            rule((x,y+12*t),(x,y+52*t),color,2)
 
 
 def cover():
     tile('#123e46')
     frame(brass)
+    for j in range(60,H-55,14):
+        for x in (19,W-19):
+            rule((x,j),(x,j+7),'#7e967a',2)
+    for j in range(23,W-22,14):
+        for y in (18,H-18):
+            rule((j,y),(j+7,y),'#7e967a',2)
     if english:
         text(384,110,'A O   Y U E     /     P O R T F O L I O',26,brass,'georgia.ttf','mm')
     else:

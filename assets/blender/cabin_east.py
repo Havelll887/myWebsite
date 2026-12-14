@@ -40,38 +40,11 @@ def linear(hexcode):
     return tuple(((c/255+.055)/1.055)**2.4 for c in bytes.fromhex(hexcode))
 
 
-def finish(name, rough, metal=0):
-    mat = bpy.data.materials.new('East'+name)
-    mat.use_nodes = True
-    mat.use_backface_culling = name in ('Satin','Ash')
-    shader = mat.node_tree.nodes.get('Principled BSDF')
-    shader.inputs['Base Color'].default_value = (1, 1, 1, 1)
-    shader.inputs['Roughness'].default_value = rough
-    shader.inputs['Metallic'].default_value = metal
-    if name in ('Ash','Linen'):
-        # Two seamless procedural tiles shared by both rooms. UVs are in metres.
-        n = 256 if name == 'Ash' else 128
-        rng = np.random.default_rng(12)
-        y, x = np.mgrid[:n,:n]*TAU/n
-        if name == 'Ash':
-            curve = y+.065*np.sin(2*x+y*3)+.08*np.sin(x+2*y)+.016*np.sin(5*x-3*y)
-            grain = (.92+.035*np.sin(9*curve)+.025*np.sin(42*curve+np.sin(x))
-                     -.105*(.5+.5*np.cos(23*curve))**6+.035*np.sin(4*curve+np.sin(x)))
-        else:
-            grain = .93+.032*np.cos(32*x)+.037*np.cos(32*y)+.036*np.sin(16*(x+y))
-        grain = np.clip(grain+.021*rng.normal(size=(n,n)), .62, 1)
-        img = bpy.data.images.new('East'+name, n, n, alpha=False)
-        img.pixels.foreach_set(np.stack((grain, grain, grain, np.ones_like(grain)), -1)
-                               .astype('f').ravel())
-        img.pack()
-        tex = mat.node_tree.nodes.new('ShaderNodeTexImage')
-        tex.image = img
-        mat.node_tree.links.new(tex.outputs[0],shader.inputs['Base Color'])
-    return mat
-
-
-finishes = {'Ash': finish('Ash',.5), 'Linen': finish('Linen',.91),
-            'Satin': finish('Satin',.34,.48), 'Print': finish('Print',.69)}
+finish = run_path(str(source.with_name('cabin_east_materials.py')))['finish']
+finishes = {'Ash': finish('Ash',.409), 'Linen': finish('Linen',.84),
+            'Twill': finish('Twill',.89), 'Satin': finish('Satin',.29,.55),
+            'Print': finish('Print',.57), 'Glaze': finish('Glaze',.205,.065)}
+tile_size = {'Ash':(1.71,.68),'Linen':(.293,.293),'Twill':(.264,.264)}
 transform = Matrix.Identity(4)
 batches = defaultdict(lambda: ([], [], [], [], []))
 anchors = {}
@@ -143,9 +116,11 @@ def part(c, points, faces, smooth=False, shade=None, uv=None):
     fs.extend(tuple(start+i for i in f) for f in faces)
     smooths.extend(smooth if isinstance(smooth,list) else [smooth]*len(faces))
     rgb.extend([cols]*len(points) if shade is None else [tuple(v*k for v in cols) for k in shade])
-    if kind in ('Ash','Linen'):
+    if kind in tile_size:
         # Planar mapping in the object's own frame. Project steep sides separately.
-        scale = (1/1.35,1/.57) if kind == 'Ash' else (9,9)
+        width,height = tile_size[kind]
+        # Adjacent drawer fronts should not be sawn from the very same patch.
+        shift = .213*transform.translation.x+.129*transform.translation.y if kind=='Ash' else 0
         for f in faces:
             a,b,d = (Vector(points[i]) for i in f[:3])
             normal = (b-a).cross(d-a)
@@ -153,7 +128,7 @@ def part(c, points, faces, smooth=False, shade=None, uv=None):
             i,j = [(1,2),(0,2),(0,1)][axis]
             for k in f:
                 u,v = uv[k] if uv else (points[k][i],points[k][j])
-                coords.extend((u*scale[0],v*scale[1]))
+                coords.extend((u/width+shift,v/height+shift*.47))
 
 
 def circle(n):
@@ -200,6 +175,11 @@ def disc(c,p,r,h,n=20):
 
 
 def tube(c,path,r,n=6,closed=False):
+    # Below a yarn's width the colour reads better than overlapping UV seams.
+    # Batch narrow threads with the other solid colours, keeping the textile
+    # normal map on the large panels where the yarn is visible.
+    if isinstance(c,tuple) and c[0]=='Linen' and (max(r) if isinstance(r,list) else r)<=.008:
+        c = c[1]
     pts = [Vector(p) for p in path]
     rings = []
     up = None
@@ -260,18 +240,53 @@ def pillow(c,w,h,depth,thread,embroidery=False):
                 a = j*(k+1)+i
                 f = (a,a+1,a+k+2,a+k+1)
                 faces.append(f if s<0 else f[::-1])
-        part(c,pts,faces,True)
+        # The seam allowance and pinched folds are slightly darker than the crown.
+        shade = []
+        for j in range(k+1):
+            for i in range(k+1):
+                u,v = 2*i/k-1,2*j/k-1
+                border = min(i,k-i,j,k-j)
+                shade.append((.762 if border==0 else .945 if border==1 else 1)
+                             -.099*exp(-36*(u+.065)**2-6*(1-v))
+                             -.067*exp(-22*(v+.32)**2-6*(1-abs(u))))
+        part(c,pts,faces,True,shade,[(p[0],p[2]) for p in pts])
         rim = [pts[i] for i in list(range(k))+[i*(k+1)+k for i in range(k)]
                +[k*(k+1)+k-i for i in range(k)]+[(k-i)*(k+1) for i in range(k)]]
         seam.append(rim)
     loft(c,seam[::-1],cap=False)
-    tube(thread,[(x,0,z) for x,_,z in seam[0]],.005,4,True)
-    if embroidery:
-        # Woven chevrons run across the front, following the puff.
+    # Pull the cord around the pinched corners.
+    tube(thread,[(x,0,z) for x,_,z in seam[0]],.006,4,True)
+    if not embroidery:
+        return
+
+    def stitch(col,points,r=.007):
+        # Lay stitches on the tessellated front rather than floating them above
+        # the analytic puff near the corners.
+        def front(u,v):
+            a,b=(u+1)*k/2,(v+1)*k/2
+            i,j=int(a),int(b)
+            x,z=a-i,b-j
+            corners = [Vector(patch(2*(i+du)/k-1,2*(j+dv)/k-1))
+                       for du,dv in ((0,0),(1,0),(0,1),(1,1))]
+            return corners[0]*(1-x)*(1-z)+corners[1]*x*(1-z)+corners[2]*(1-x)*z+corners[3]*x*z
+        tube(col,[front(u,v)+Vector((0,-.002,0)) for u,v in points],r,4)
+    if embroidery=='dawn':
+        # Repeat the sun and ripples from the journal on a pair of rust pillows.
+        for radius,c in ((.305,cream),(.234,saffron)):
+            stitch(c,[(radius*cos(i*pi/16),.014+radius*sin(i*pi/16)) for i in range(17)])
+        for i in range(9):
+            a=(i+.5)*pi/9
+            stitch(cream,[(r*cos(a),.014+r*sin(a)) for r in (.393,.51 if i%2 else .58)],.005)
+        for row,(r,c) in enumerate(((.65,cream),(.52,saffron),(.32,cream))):
+            stitch(c,[(r*i/10,-.086-.144*row+.032*sin(i*.72+row*.6)) for i in range(-10,11)])
+    elif embroidery=='border':
+        for s in sides:
+            for cut,col in ((.58,sea),(.68,saffron)):
+                stitch(col,[(s*cut,j*.1) for j in range(-9,10)],.006)
+    else:
         for v in (-.54,0,.54):
             for offset,col in ((0,thread),(.083,saffron)):
-                path = [patch(i/11,v+offset+.093*cos(i*pi/3)) for i in range(-10,11)]
-                tube(col,[(x,y-.002,z) for x,y,z in path],.006,4)
+                stitch(col,[(i/11,v+offset+.093*cos(i*pi/3)) for i in range(-10,11)],.006)
 
 
 def label(text,p,w,col,font=None):

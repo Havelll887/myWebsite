@@ -17,7 +17,10 @@ def drawers(length,count,corner=False):
             box(honey,(0,0,.021),(w-.101,.145,.008))
             # A hooded half-moon drawer pull and two rivets.
             for s in sides:
-                disc(brass,(s*.074,.0,.031),.008,.012,7)
+                disc(bronze,(s*.074,0,.029),.012,.008,10)
+                disc(brass,(s*.074,0,.034),.008,.005,10)
+                box(iron,(s*.074,0,.037),(.009,.002,.001))
+            box(bronze,(0,.001,.026),(.132,.029,.002),.011)
             arcs = []
             for r,z in ((.066,.026),(.062,.035),(.05,.054),(.031,.063)):
                 arcs.append([(r*cos(i*pi/10),-.009+.73*r*sin(i*pi/10),z) for i in range(11)])
@@ -41,10 +44,14 @@ def throw():
                   +.013*sin(5*pi*t+drift)+.029)
         return ((t-.5)*(.72+.08*drift)+.035*sin(5*drift)+.013*sin(t*7),
                 y-height*sin(a),z+.082*min(1,(1-drift)*3)+height*cos(a)+.019*sin(10*t)*drift**2)
+    length=[0]
+    for a,b in zip(rows,rows[1:]):
+        length.append(length[-1]+sqrt((a[0]-b[0])**2+(a[1]-b[1])**2))
     for j in range(len(rows)-1):
         color = {2:saffron,10:line,12:spice,14:saffron}.get(j,cream)
         points = [fold(i/N,k) for k in (j,j+1) for i in range(N+1)]
-        part(color,points,[(i,i+N+1,i+N+2,i+1) for i in range(N)],True)
+        uv=[(.78*i/N,-length[k]) for k in (j,j+1) for i in range(N+1)]
+        part(('Twill',color[1]),points,[(i,i+N+1,i+N+2,i+1) for i in range(N)],True,uv=uv)
     for i in (0,1,15,16,30,31,32):
         tube(cream if i%2==0 else saffron,[fold(i/N,j) for j in range(len(rows))],.005,5)
     for i in range(N+1):
@@ -62,9 +69,9 @@ with at((16.15,9.65,0)):
         with at((-1.448+j*1.344,.232,.833+.014*j),.019*cos(j*4),-.235,.03*sin(3*j)):
             pillow(teal,1.436,.745,.386,sea)
     with at((-1.721,-.017,.793),-.16,-.21,-.13):
-        pillow(spice,.726,.649,.377,saffron)
+        pillow(spice,.726,.649,.377,saffron,'dawn')
     with at((-1.334,-.186,.733),-.125,-.3,.175):
-        pillow(cream,.524,.48,.294,teal)
+        pillow(cream,.524,.48,.294,teal,'border')
     with at((1.006,.01,.813),-.1,-.26,.14):
         pillow(spice,.666,.623,.355,saffron)
     with at((1.665,-.098,.834),-.83,-.22,-.15):
@@ -82,7 +89,7 @@ with at((18.35-east_depth/2,7.35,0),-pi/2,depth_scale=east_depth):
         with at((-1.715+j*1.391,.234,.855-.01*j),.017*sin(j*2),-.236,.02*cos(j*3)):
             pillow(teal,1.441,.746,.383,sea)
     with at((1.32,.005,.824),.18,-.23,.139):
-        pillow(spice,.674,.679,.368,saffron)
+        pillow(spice,.674,.679,.368,saffron,'dawn')
     with at((.964,-.194,.755),.05,-.28,-.23):
         pillow(cream,.55,.489,.287,teal,True)
     with at((.34,.0,0)):
@@ -104,18 +111,36 @@ def table():
     box(honey,(0,0,.451),(1.85,1.25,.058),.24,.016,8)
     welt(walnut,1.738,1.138,.478,.192,.0054)
     welt(edge,1.707,1.107,.48,.185,.0035)
+    # Thin brass fillet and walnut lozenges clear of the open boards.
+    welt(brass,1.722,1.122,.48,.189,.0021)
+    for s in sides:
+        for t in sides:
+            with at((s*.753,t*.45,.4804),s*t*.68):
+                for a,r,col in ((0,.034,walnut),(0,.023,brass),(-.044,.007,walnut),(.044,.007,walnut)):
+                    z=.0004 if col==brass else 0
+                    part(col,[(a+r,0,z),(a,r*.47,z),(a-r,0,z),(a,-r*.47,z)],[(0,1,2,3)])
 
 
 def teacup():
-    lathe(ink,(0,0,0),[(.081,0),(.118,.017),(.12,.023)],28)
-    lathe(ivory,(0,0,0),[(.12,.024),(.105,.0245),(.06,.016)],28,cap=False)
+    celadon=('Glaze','24878B')
+    china=('Glaze','FFEDCA')
+    lathe(('Glaze',ink),(0,0,0),[(.081,0),(.118,.017),(.12,.023)],28)
+    lathe(china,(0,0,0),[(.12,.024),(.105,.0245),(.06,.016)],28,cap=False)
     tube(brass,[(.117*x,.117*y,.024) for x,y in circle(30)],.0028,5,True)
-    lathe(blue,(0,0,0),[(.037,.018),(.041,.028),(.069,.068),(.075,.112)],24,cap=False)
-    lathe(ivory,(0,0,0),[(.075,.112),(.069,.111),(.067,.097)],24,cap=False)
-    disc('874323',(0,0,.098),.067,.002,24)
+    lathe(celadon,(0,0,0),[(.037,.023),(.04,.028),(.043,.034),(.061,.053),(.069,.068),(.075,.112)],32,cap=False)
+    lathe(china,(0,0,0),[(.075,.112),(.069,.111),(.067,.097)],24,cap=False)
+    lathe(('Glaze','6F311A'),(0,0,.098),[(.067,0),(.067,.003),(.065,.001),(.062,0)],32,cap=False)
+    disc(('Glaze','964B24'),(0,0,.097),.062,.002,32)
+    for i in range(9):
+        a=1.35+.13*i
+        disc(('Glaze','D5964A'),(.057*cos(a),.057*sin(a),.0984),.0017+.0008*sin(9*i),.0005,7)
+    for i in range(20):
+        a=TAU*i/20
+        with at((.072*cos(a),.072*sin(a),.081),a,ry=.129):
+            part(china,[(0,.006,0),(0,0,.009),(0,-.006,0),(0,0,-.009)],[(0,1,2,3)])
     for z,r in ((.111,.075),(.096,.073),(.039,.05)):
         tube(brass,[(r*x,r*y,z) for x,y in circle(24)],.002,5,True)
-    tube(blue,[(-.064-.045*sin(i*pi/11),0,.072+.026*cos(i*pi/11)) for i in range(12)],.009,7)
+    tube(celadon,[(-.064-.045*sin(i*pi/11),0,.072+.026*cos(i*pi/11)) for i in range(12)],.009,7)
 
 
 def folded_sail(x,y,z,size):
@@ -186,10 +211,13 @@ def paper_stack(s):
     box('216062',(.2*s,0,.019),(.398,.52,.009),.01,.003)
     for t in sides:
         box('D79F4C',(s*.377,t*.241,.014),(.041,.043,.025),.009,.002)
+        disc('FFE7A5',(s*.389,t*.253,.0265),.0036,.002,10)
+        box('F5CD82',(s*.19,t*.2602,.016),(.338,.001,.0016))
     box('D1A067',(s*.197,0,.038),(.365,.49,.036),.009,.002)
-    for j,col in enumerate((paper,'D4B579',ivory,'DCB980',paper)):
+    for j,col in enumerate((paper,'E0BE87',ivory,'EBC992',paper)):
         with at((.197*s,0,.034+.006*j),s*(j-2)*.003):
             box(col,(0,0,0),(.362+.001*j,.494,.004),.007,0,1)
+            box('FFF1D1',(0,0,.002),(.36+.001*j,.495,.001),.007,0,1)
 
 
 def atlas():
@@ -199,6 +227,11 @@ def atlas():
     tube('244C50',[(0,-.25,.032),(0,.25,.032)],.027,12)
     part('207570',[(-.014,-.214,.023),(-.011,-.346,.002),(.003,-.328,.002),
                    (.018,-.346,.002),(.014,-.214,.023)],[(0,1,2,3,4)])
+    for s in sides:
+        tube(('Linen','EEC57A'),[(.002+s*.011,-.259,.0165),(.003+s*.011,-.338,.004)],.00085,4)
+        for j in range(3):
+            with at((0,s*(.233+.005*j),.032),rx=pi/2):
+                disc(brass if j==1 else bronze,(0,0,0),.0274,.003,14)
     with moving('EastLeaf',(0,0,.071),lambda f: ((0,0,0),(0,pi*(1-ease(f,0,32)),0),(1,1,1))):
         paper_stack(-1)
     run_path(str(source.with_name('cabin_east_projects.py')),init_globals=globals())
