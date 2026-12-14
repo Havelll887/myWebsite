@@ -1,9 +1,11 @@
-import { CylinderGeometry, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Uint8BufferAttribute } from 'three';
+import { CylinderGeometry, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Uint8BufferAttribute, Uint16BufferAttribute } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { lamps } from './lights';
 import { Batch, type XYZ } from '../batch';
-import { companionContents, plant, stack, turned, volumes } from './collections';
+import { plant } from './plants';
+import { authorsRow, companionContents, stack, turned, volumes } from './collections';
 import { mapWall } from './plan';
+import { print, type Print } from './shelfSurface';
 
 // Match clockShelf in furnish.ts. The new doors sit slightly deeper to keep
 // the pulls inside the aisle line. All heights already include the 0.33 m floor.
@@ -19,18 +21,29 @@ const center = (joint + right) / 2;
 const linen = '#edd6ae';
 class Joinery extends Batch {
     private surface: number[] = [];
+    private coords: number[] = [];
     collections = false;
 
     override add(...args: Parameters<Batch['add']>) {
         const [geometry, color, , [w, h, d]] = args;
-        const kind = this.collections ? 3 : color === linen ? 2 : h > Math.max(w, d) ? 1 : 0;
-        for (let i = 0; i < geometry.attributes.position.count; i++) this.surface.push(kind);
+        const area: Print | undefined = geometry.userData.print;
+        const kind = area?.kind ?? (this.collections ? 3 : color === linen ? 2 : h > Math.max(w, d) ? 1 : 0);
+        const { position, uv } = geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+            this.surface.push(kind);
+            if (area) {
+                const u = (area.x + 3 + uv.getX(i) * (area.w - 6)) / 2048;
+                const v = 1 - (area.y + 3 + (1 - uv.getY(i)) * (area.h - 6)) / 1024;
+                this.coords.push(Math.round(65535 * u), Math.round(65535 * v));
+            } else this.coords.push(0, 0);
+        }
         super.add(...args);
     }
 
     override geometry() {
         const g = super.geometry();
         g.setAttribute('surfaceKind', new Uint8BufferAttribute(this.surface, 1));
+        g.setAttribute('uv', new Uint16BufferAttribute(this.coords, 2, true));
         return g;
     }
 
@@ -119,7 +132,10 @@ function armillary(b: Batch, metal: Batch, x: number) {
         metal.box(bronze, [x + 0.145 * Math.sin(a), 1.425, z + 0.145 * Math.cos(a)],
             [0.008, 0.014, 0.005], [0, a, 0]);
     }
-    b.ellipsoid(teal, [x, y, z], [0.097, 0.097, 0.097]);
+    const sky = new SphereGeometry(0.097, 32, 18);
+    print(sky, 7, 1024, 512, 512, 256);
+    b.add(sky, '#ffffff', [x, y, z], [1, 1, 1], [0.22, 0.68, -0.38]);
+    sky.dispose();
     metal.branch(gilding, [x - 0.082, y - 0.204, z], [x + 0.082, y + 0.204, z], 0.009, 1);
     metal.ellipsoid(brass, [x + 0.082, y + 0.204, z], [0.018, 0.018, 0.018]);
     const ring = new TorusGeometry(1, 0.042, 5, 28);
@@ -163,7 +179,7 @@ function shelves(b: Joinery) {
     b.edged(oak, [mid, 3.092, -9.962], [joint - left, 0.053, 0.642]);
 }
 
-function library(b: Batch, metal: Batch) {
+function library(b: Joinery, metal: Batch) {
     let seed = 893;
     const row = (start: number, end: number, height: number) => volumes(b, start, end, height, ++seed);
     row(1.026, 2.08, 0.88);
@@ -174,17 +190,31 @@ function library(b: Batch, metal: Batch) {
     row(2.18, 3.238, 1.4);
     stack(b, 1.286, 1.993, -9.892, 3);
     row(1.55, 2.078, 1.993);
-    row(2.18, 3.236, 1.993);
+    authorsRow(b);
     row(1.038, 2.08, 2.52);
     row(2.852, 3.222, 2.52);
-    // Two cloth-bound specimen boxes with card slips.
+    // Slip-in paper labels behind brass bezels, with leather keepers on the lids.
+    const card = new PlaneGeometry();
     for (const i of [0, 1]) {
-        const y = 2.52 + i * 0.169;
-        b.box(i ? '#b57545' : teal, [2.496, y + 0.074, -9.913], [0.569, 0.148, 0.34]);
-        b.box(i ? oak : '#386e67', [2.496, y + 0.153, -9.913], [0.593, 0.032, 0.362]);
-        b.box(brass, [2.496, y + 0.071, -9.738], [0.196, 0.077, 0.015]);
-        b.box(ivory, [2.496, y + 0.071, -9.728], [0.157, 0.043, 0.009]);
+        const y = 2.52 + i * 0.169, x = 2.496;
+        b.edged(i ? '#a06332' : teal, [x, y + .07, -9.913], [.569, .14, .34]);
+        b.edged(i ? oak : '#386e67', [x, y + .153, -9.913], [.593, .032, .362]);
+        b.box('#432820', [x, y + .134, -9.742], [.57, .008, .008]);
+        metal.box(brass, [x, y + .071, -9.738], [.238, .071, .015]);
+        b.box(recess, [x, y + .071, -9.729], [.218, .06, .006]);
+        print(card, 7, 1024, 768 + i * 128, 512, 128);
+        b.add(card, '#ffffff', [x, y + .071, -9.723], [.204, .051, 1]);
+        for (const side of [-1, 1]) {
+            const u = x + .211 * side;
+            b.box('#583225', [u, y + .084, -9.74], [.039, .166, .009]);
+            b.box('#583225', [u, y + .153, -9.731], [.041, .032, .006]);
+            metal.box(brass, [u, y + .115, -9.733], [.045, .019, .008]);
+            b.box(wood, [u, y + .115, -9.728], [.034, .01, .004]);
+            metal.pole(gilding, [u, y + .107, -9.725], .003, .024, 1, 6);
+            metal.ellipsoid(bronze, [x + side * .114, y + .071, -9.73], [.003, .003, .002]);
+        }
     }
+    card.dispose();
 }
 
 function keepsakes(b: Batch, metal: Batch) {

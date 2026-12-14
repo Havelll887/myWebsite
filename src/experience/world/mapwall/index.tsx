@@ -7,6 +7,7 @@ import { timberShader } from '../Workshop';
 import { buildMapWall } from './joinery';
 import { mapWall } from './plan';
 
+export { articleBooks } from './articles';
 export { mapWall, mapAnchors } from './plan';
 
 type Modify = MeshLambertMaterial['onBeforeCompile'];
@@ -19,6 +20,8 @@ const oakFinish: Modify = (shader, renderer) => {
         '#include <begin_vertex>', '#include <begin_vertex>\nstock=surfaceKind;'
     );
     shader.fragmentShader = 'varying float stock;\n' + shader.fragmentShader.replace(
+        '#include <map_fragment>', 'if(stock>3.5){\n#include <map_fragment>\n}'
+    ).replace(
         '#include <normal_fragment_maps>',
         `
         if(stock<1.5){
@@ -89,9 +92,22 @@ const oakFinish: Modify = (shader, renderer) => {
                     outgoingLight*=1.-.59*max(max(pool(a),pool(b*15.)),max(pool(c*15.),pool(d*15.)));
                 }
             }
-            if(q.z> -9.89 && (abs(q.x-3.637)<.16 || abs(q.x-9.19)<.148)){
+            if(stock>3.5 && stock<4.5){
+                float foil=smoothstep(.32,.85,pigment.r);
+                float roll=pow(max(0.,dot(N,normalize(vec3(.37,.1,1.)))),5.);
+                outgoingLight+=vec3(.42,.25,.077)*foil*(.23+.77*roll)*(.43+.57*cabinDay);
+                if(q.x>8.9 && q.y>2.0)
+                    outgoingLight*=1.-.48*pool((q.xy-vec2(9.18,2.45))*vec2(5.8,3.3));
+            }
+            if(stock>5.5 && stock<6.5){
+                float rim=pow(max(0.,dot(N,normalize(vec3(-.43,.49,.84)))),18.);
+                float sky=clamp(.56+.38*N.y-.19*N.x,.15,1.);
+                outgoingLight=outgoingLight*.73+(.34+.66*cabinDay)*
+                    (pigment*vec3(.89,1.,.63)*(.28+.91*sky)+vec3(.057,.069,.025)*rim);
+            }
+            if(stock<3.5 && q.z> -9.89 && (abs(q.x-3.637)<.16 || abs(q.x-9.19)<.148)){
                 bool glaze=q.x<5.?q.y>1.1&&q.y<1.30:q.y>2.52&&q.y<2.718;
-                if(glaze && pigment.g<max(pigment.r,pigment.b))
+                if(glaze)
                     outgoingLight+=vec3(.32,.26,.15)*pow(max(0.,dot(N,normalize(vec3(-.4,.17,.9)))),31.);
             }
             outgoingLight+=diffuseColor.rgb*honey*lightCone*.84;
@@ -124,16 +140,21 @@ const chartFinish: Modify = (shader) => {
 
 // Sibling of GrandClock inside Studio's floor-corrected group.
 export function MapWall({ withCompanion = false }: { withCompanion?: boolean }) {
-    const chart = useLoader(TextureLoader, process.env.PUBLIC_URL + '/models/cabin-mapwall-chart.webp');
-    chart.colorSpace = SRGBColorSpace;
-    chart.anisotropy = 4;
+    const [chart, atlas] = useLoader(TextureLoader, [
+        process.env.PUBLIC_URL + '/models/cabin-mapwall-chart.webp',
+        process.env.PUBLIC_URL + '/models/cabin-mapwall-shelf.webp',
+    ]);
+    for (const texture of [chart, atlas]) {
+        texture.colorSpace = SRGBColorSpace;
+        texture.anisotropy = 4;
+    }
     const parts = useMemo(() => buildMapWall(withCompanion), [withCompanion]);
     useEffect(() => () => Object.values(parts).forEach(geometry => geometry.dispose()), [parts]);
 
     return (
         <group name="CabinMapWall">
             <mesh geometry={parts.joinery} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={oakFinish} />
+                <meshLambertMaterial vertexColors map={atlas} onBeforeCompile={oakFinish} />
             </mesh>
             <mesh geometry={parts.brass} receiveShadow>
                 <meshPhongMaterial vertexColors specular="#eacb92" shininess={59} onBeforeCompile={metalFinish} />
