@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { type MeshLambertMaterial, SRGBColorSpace, TextureLoader } from 'three';
-import { bindDaylight, metalShader, shadeLamps } from '../cabinLight';
+import { bindDaylight } from '../cabinLight';
+import { lampHeight, lampOffset, metalFinish, opalFinish } from './lights';
 import { timberShader } from '../Workshop';
 import { buildMapWall } from './joinery';
 import { mapWall } from './plan';
@@ -11,38 +12,90 @@ export { mapWall, mapAnchors } from './plan';
 type Modify = MeshLambertMaterial['onBeforeCompile'];
 const { frame, paper } = mapWall;
 
-// Share the room's timber finish, with the shelf and lamp positions of this row.
+// Carry a single material tag in the same batch as the existing timber.
 const oakFinish: Modify = (shader, renderer) => {
     timberShader(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.vertexShader = 'attribute float surfaceKind; varying float stock;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nstock=surfaceKind;'
+    );
+    shader.fragmentShader = 'varying float stock;\n' + shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `
+        if(stock<1.5){
+            vec2 board=stock>.5?uv.yx:uv;
+            float figure=grain(board*vec2(1.97,4.16));
+            board.y+=.061*(figure-.5);
+            detail=texture2D(finish,board*vec2(.48,1.24));
+            float rings=.96+.39*(detail.b-.5)+.26*(figure-.5);
+            diffuseColor.rgb=pigment*vec3(1.,.94,.91)*rings;
+        }else{
+            timber=0.;
+            diffuseColor.rgb=pigment;
+        }
+        #include <normal_fragment_maps>
+        `
+    ).replace(
         '#include <opaque_fragment>',
         `
-        float under=1.-smoothstep(.0,.115,abs(q.y-.814));
-        float setback=1.-smoothstep(-10.18,-9.69,q.z);
-        if((q.x<3.34 || q.x>8.88) && q.y>.87){
-            float ledge=q.y<1.369?1.338:q.y<1.962?1.931:q.y<2.489?2.458:3.007;
-            outgoingLight*=1.-setback*(.36+.38*(1.-smoothstep(.0,.2,ledge-q.y)));
-            float shelfBase=q.y<1.369?.88:q.y<1.962?1.4:q.y<2.489?1.993:2.52;
-            outgoingLight*=.73+.27*smoothstep(.0,.074,abs(q.y-shelfBase));
-            float spine=smoothstep(-9.77,-9.7,q.z);
-            outgoingLight+=spine*diffuseColor.rgb*vec3(.18,.14,.084)*smoothstep(.0,.86,N.z);
-        }
-        if(q.z> -9.89 && (abs(q.x-3.637)<.16 || abs(q.x-9.19)<.148)){
-            bool glaze=q.x<5.?q.y>1.1&&q.y<1.30:q.y>2.52&&q.y<2.718;
-            if(glaze && pigment.g<max(pigment.r,pigment.b))
-                outgoingLight+=vec3(.32,.26,.15)*pow(max(0.,dot(N,normalize(vec3(-.4,.17,.9)))),31.);
-        }
-        float beam=min(abs(q.x-2.125),abs(abs(q.x-6.105)-1.15));
-        float depth=max(3.8-q.y,0.);
-        float pictureBeam=pool(vec2(beam/(.62+.17*depth),depth*.68));
-        outgoingLight+=diffuseColor.rgb*vec3(1.,.57,.23)*lampPower()*pictureBeam*.81;
-        outgoingLight*=1.-.27*under;
-        if(q.z< -10.27 && q.x>3.34){
-            vec2 border=max(abs(q.xy-vec2(6.105,2.435))-vec2(2.4,1.065),0.);
-            float contact=(1.-.56*pool(border*9.))*smoothstep(.92,1.33,q.y);
-            float cone=pool(vec2(beam/(.52+.31*depth),depth*.94))*smoothstep(.0,.19,depth);
-            vec3 linen=diffuseColor.rgb*mix(vec3(.15,.15,.23),vec3(.61,.65,.74),cabinDay);
-            outgoingLight=contact*(linen+vec3(.68,.41,.145)*cone*lampPower());
+        float beam=min(abs(q.x-${mapWall.bookcase}),abs(abs(q.x-${frame.x})-${lampOffset}));
+        float drop=${lampHeight}-q.y;
+        float depth=max(drop,0.);
+        float lightCone=pool(vec2(beam/(.236+.92*depth),depth*.78))*smoothstep(-.054,.11,drop);
+        vec3 honey=vec3(1.,.57,.23)*lampPower();
+
+        if(stock<2.5 && stock>1.5){
+            // Woven linen behind the map. A narrow shadow sits just under
+            // the frame, while a broad wash falls on either side of it.
+            vec2 border=max(abs(q.xy-vec2(${frame.x},${frame.y}+.014))-vec2(2.4,1.065),0.);
+            float contact=(1.-.64*pool(border*9.))*smoothstep(.97,1.38,q.y);
+            float rail=min(4.065-q.y,2.705-abs(q.x-${frame.x}));
+            contact*=.62+.38*smoothstep(.0,.135,rail);
+            float mount=length(vec2(beam,q.y-3.939));
+            contact*=.57+.43*smoothstep(.086,.158,mount);
+            float weave=.93+.2*(yarn-.5)+.12*grain(uv*27.);
+            vec3 linen=pigment*mix(vec3(.128,.16,.21),vec3(.6,.65,.72),cabinDay);
+            outgoingLight=contact*weave*(linen+honey*lightCone*.93);
+        }else{
+            float under=1.-smoothstep(.0,.115,abs(q.y-.814));
+            if((q.x<3.34 || q.x>8.88) && q.y>.87){
+                float ledge=q.y<1.369?1.338:q.y<1.962?1.931:q.y<2.489?2.458:3.007;
+                float shelfBase=q.y<1.369?.88:q.y<1.962?1.4:q.y<2.489?1.993:2.52;
+                float divider=q.x<3.34?abs(abs(q.x-2.125)-.581):abs(q.x-9.47);
+                float inset=1.-smoothstep(-10.14,-9.675,q.z);
+                float cavity=min(.546-divider,ledge-q.y);
+                outgoingLight*=1.-inset*(.31+.48*(1.-smoothstep(.0,.18,cavity)));
+                outgoingLight*=.63+.37*smoothstep(.0,.084,abs(q.y-shelfBase));
+                if(stock>2.5){
+                    // A soft, vertical glint on the high points of curved spines.
+                    float spine=smoothstep(-9.78,-9.704,q.z);
+                    float gleam=pow(max(0.,dot(N,normalize(vec3(-.32,.035,1.)))),13.);
+                    outgoingLight*=.94+.12*yarn;
+                    outgoingLight+=spine*(pigment*.16+vec3(.023,.014,.007)*gleam)*(.38+.62*cabinDay);
+                }
+            }
+            if(stock<1.5){
+                float rolled=smoothstep(.15,.81,N.y)*smoothstep(.13,.75,N.z);
+                outgoingLight+=vec3(.129,.063,.025)*rolled*(.39+.61*cabinDay);
+                if(q.y<1.1){
+                    float shade=min(abs(q.y-.817),abs(q.y-1.04));
+                    outgoingLight*=.71+.29*smoothstep(.0,.047,shade);
+                }
+                if(q.y>1.095 && q.y<1.102 && N.y>.85){
+                    // Contact patches stop the jar, journals and tubes floating above the top.
+                    vec2 a=(q.xz-vec2(3.637,-9.918))*vec2(8.,8.);
+                    vec2 b=max(abs(q.xz-vec2(4.184,-9.872))-vec2(.214,.131),0.);
+                    vec2 c=max(abs(q.xz-vec2(7.601,-9.874))-vec2(.214,.131),0.);
+                    vec2 d=max(abs(q.xz-vec2(8.32,-9.906))-vec2(.39,.073),0.);
+                    outgoingLight*=1.-.59*max(max(pool(a),pool(b*15.)),max(pool(c*15.),pool(d*15.)));
+                }
+            }
+            if(q.z> -9.89 && (abs(q.x-3.637)<.16 || abs(q.x-9.19)<.148)){
+                bool glaze=q.x<5.?q.y>1.1&&q.y<1.30:q.y>2.52&&q.y<2.718;
+                if(glaze && pigment.g<max(pigment.r,pigment.b))
+                    outgoingLight+=vec3(.32,.26,.15)*pow(max(0.,dot(N,normalize(vec3(-.4,.17,.9)))),31.);
+            }
+            outgoingLight+=diffuseColor.rgb*honey*lightCone*.84;
+            outgoingLight*=1.-.24*under;
         }
         #include <opaque_fragment>
         `
@@ -58,9 +111,11 @@ const chartFinish: Modify = (shader) => {
         vec2 pt=vMapUv-vec2(.5);
         vec2 edge=(.5-abs(pt))*vec2(4.61,1.95);
         float lip=smoothstep(.0,.063,min(edge.x,edge.y));
-        vec2 d=vec2((abs(pt.x)-.25)*5.1,(.5-pt.y)*1.57);
+        float drop=${lampHeight}-${frame.y}-pt.y*${paper.height};
+        float offset=abs(pt.x)*${paper.width}-${lampOffset};
+        vec2 d=vec2(offset/(.38+drop*.57),.73*drop);
         float wash=exp2(-dot(d,d));
-        vec3 night=vec3(.64,.49,.35)+wash*vec3(.85,.62,.27);
+        vec3 night=vec3(.56,.45,.34)+wash*vec3(1.11,.81,.41);
         outgoingLight*=mix(vec3(.91,.87,.81),night,lampPower())*(.48+.52*lip);
         #include <opaque_fragment>
         `
@@ -81,10 +136,10 @@ export function MapWall({ withCompanion = false }: { withCompanion?: boolean }) 
                 <meshLambertMaterial vertexColors onBeforeCompile={oakFinish} />
             </mesh>
             <mesh geometry={parts.brass} receiveShadow>
-                <meshPhongMaterial vertexColors specular="#d9a85c" shininess={43} onBeforeCompile={metalShader} />
+                <meshPhongMaterial vertexColors specular="#eacb92" shininess={59} onBeforeCompile={metalFinish} />
             </mesh>
             <mesh geometry={parts.light}>
-                <meshBasicMaterial vertexColors color={[1.64, 1.21, 0.68]} onBeforeCompile={shadeLamps} />
+                <meshLambertMaterial vertexColors onBeforeCompile={opalFinish} />
             </mesh>
             <mesh name="DawnBayChart" position={[frame.x, frame.y, paper.z]}>
                 <planeGeometry args={[paper.width, paper.height]} />

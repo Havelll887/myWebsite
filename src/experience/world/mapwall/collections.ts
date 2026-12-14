@@ -85,8 +85,8 @@ export function stack(b: Batch, x: number, y: number, z: number, n: number) {
     }
 }
 
-export function turned(b: Batch, color: string, center: XYZ, profile: number[][]) {
-    const surface = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 26);
+export function turned(b: Batch, color: string, center: XYZ, profile: number[][], sides = 26) {
+    const surface = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), sides);
     b.add(surface, color, center, unit);
     surface.dispose();
 }

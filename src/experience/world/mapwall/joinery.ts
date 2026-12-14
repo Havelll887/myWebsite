@@ -1,4 +1,6 @@
-import { CylinderGeometry, PlaneGeometry, RingGeometry, TorusGeometry } from 'three';
+import { CylinderGeometry, PlaneGeometry, RingGeometry, SphereGeometry, TorusGeometry, Uint8BufferAttribute } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { lamps } from './lights';
 import { Batch, type XYZ } from '../batch';
 import { companionContents, plant, stack, turned, volumes } from './collections';
 import { mapWall } from './plan';
@@ -12,16 +14,45 @@ const left = mapWall.min[0], right = mapWall.max[0], mid = mapWall.bookcase;
 const joint = 2 * mid - left;
 const center = (joint + right) / 2;
 
-function rail(b: Batch, x: number, y: number, width: number) {
-    b.box(walnut, [x, y, -9.966], [width, 0.062, 0.582]);
-    b.box(honey, [x, y, -9.664], [width, 0.048, 0.048]);
+// One material draw. Grain follows the long edge of each board. Linen and
+// collection pieces are tagged separately so their colours don't pick up oak.
+const linen = '#edd6ae';
+class Joinery extends Batch {
+    private surface: number[] = [];
+    collections = false;
+
+    override add(...args: Parameters<Batch['add']>) {
+        const [geometry, color, , [w, h, d]] = args;
+        const kind = this.collections ? 3 : color === linen ? 2 : h > Math.max(w, d) ? 1 : 0;
+        for (let i = 0; i < geometry.attributes.position.count; i++) this.surface.push(kind);
+        super.add(...args);
+    }
+
+    override geometry() {
+        const g = super.geometry();
+        g.setAttribute('surfaceKind', new Uint8BufferAttribute(this.surface, 1));
+        return g;
+    }
+
+    // Only the exposed rails and raised panels need a rounded highlight.
+    edged(color: string, at: XYZ, size: XYZ, radius = 0.006) {
+        const board = new RoundedBoxGeometry(...size, 1, radius);
+        this.add(board, color, at, [1, 1, 1]);
+        board.dispose();
+    }
 }
 
-function cabinet(b: Batch, metal: Batch, withCompanion: boolean) {
+function rail(b: Joinery, x: number, y: number, width: number) {
+    b.box(walnut, [x, y, -9.966], [width, 0.062, 0.582]);
+    b.edged(honey, [x, y, -9.664], [width, 0.048, 0.048]);
+}
+
+function cabinet(b: Joinery, metal: Batch, withCompanion: boolean) {
     const pull = new TorusGeometry(1, 0.061, 4, 16);
+    const cap = new SphereGeometry(1, 22, 5, 0, Math.PI * 2, 0, Math.PI * 0.55);
     const knob = (u: number, v: number) => {
         b.ellipsoid('#572c20', [u, v - 0.006, -9.673], [0.098, 0.049, 0.014]);
-        metal.ellipsoid('#c6813b', [u, v, -9.669], [0.091, 0.041, 0.028]);
+        metal.add(cap, '#ca863d', [u, v, -9.669], [0.091, 0.028, 0.041], [Math.PI / 2, 0, 0]);
         metal.add(pull, '#f6bb68', [u, v, -9.652], [0.075, 0.033, 0.051]);
     };
     const moulding = (cx: number, z: number) => {
@@ -43,8 +74,8 @@ function cabinet(b: Batch, metal: Batch, withCompanion: boolean) {
         for (let i = 0; i < count; i++) {
             const cx = start + (i + 0.5) * width;
             b.box(recess, [cx, 0.61, -9.715], [1.006, 0.354, 0.014]);
-            b.box(honey, [cx, 0.61, -9.703], [0.962, 0.31, 0.027]);
-            b.box(wood, [cx, 0.61, -9.683], [0.903, 0.245, 0.022]);
+            b.edged(honey, [cx, 0.61, -9.703], [0.962, 0.31, 0.027]);
+            b.edged(wood, [cx, 0.61, -9.683], [0.903, 0.245, 0.022]);
             knob(cx, 0.67);
             moulding(cx, -9.67);
             b.box(honey, [start + i * width + 0.035, 0.634, -9.689], [0.046, 0.37, 0.067]);
@@ -57,19 +88,23 @@ function cabinet(b: Batch, metal: Batch, withCompanion: boolean) {
     b.box(recess, [center, 0.963, -10], [right - joint - 0.03, 0.174, 0.555]);
     for (let i = -1; i <= 1; i++) {
         const cx = center + span * i;
-        b.box('#9e542e', [cx, 0.963, -9.704], [span - 0.017, 0.144, 0.047]);
+        b.edged('#9e542e', [cx, 0.963, -9.704], [span - 0.017, 0.144, 0.047]);
         metal.box(brass, [cx, 0.963, -9.674], [0.203, 0.081, 0.022]);
         b.box(recess, [cx, 0.963, -9.661], [0.166, 0.058, 0.008]);
         b.box(ivory, [cx, 0.963, -9.655], [0.145, 0.042, 0.006]);
+        for (let j = 0; j < i + 2; j++)
+            b.box(recess, [cx + (j - (i + 1) / 2) * 0.013, 0.963, -9.651], [0.004, 0.024, 0.002]);
         for (const s of [-1, 1]) {
+            metal.box(bronze, [cx + s * 0.092, 0.963, -9.662], [0.009, 0.009, 0.004]);
             const handle = cx + s * 0.544;
             knob(handle, 0.973);
             b.box('#c07b45', [cx, 0.963 + s * 0.059, -9.679], [span - 0.035, 0.006, 0.005]);
         }
     }
     pull.dispose();
+    cap.dispose();
     b.box(wood, [center, 1.043, -9.684], [right - joint - 0.015, 0.016, 0.062]);
-    b.box(oak, [center, 1.073, -9.961], [right - joint, 0.051, 0.64]);
+    b.edged(oak, [center, 1.073, -9.961], [right - joint, 0.051, 0.64]);
 }
 
 // Gilt rings, an enamel earth and a tilted axis on a turned wooden foot.
@@ -116,7 +151,7 @@ function armillary(b: Batch, metal: Batch, x: number) {
     ring.dispose();
 }
 
-function shelves(b: Batch, metal: Batch) {
+function shelves(b: Joinery) {
     b.box(recess, [mid, 1.95, -10.249], [2.38, 2.16, 0.075]);
     for (const dx of [-1.162, 0, 1.162]) {
         const x = mid + dx;
@@ -125,8 +160,10 @@ function shelves(b: Batch, metal: Batch) {
     }
     for (const y of [1.369, 1.962, 2.489, 3.038]) rail(b, mid, y, 2.396);
     b.box('#a55b34', [mid, 3.054, -9.691], [2.406, 0.025, 0.087]);
-    b.box(oak, [mid, 3.092, -9.962], [joint - left, 0.053, 0.642]);
+    b.edged(oak, [mid, 3.092, -9.962], [joint - left, 0.053, 0.642]);
+}
 
+function library(b: Batch, metal: Batch) {
     let seed = 893;
     const row = (start: number, end: number, height: number) => volumes(b, start, end, height, ++seed);
     row(1.026, 2.08, 0.88);
@@ -175,7 +212,7 @@ function frame(b: Batch, metal: Batch) {
     const { x, y, z, width, height } = mapWall.frame;
     // A linen backboard keeps the lamps and their shadows local to this panel.
     const panel = 5.518; // Allow for the overhang of the existing shelf crown at x=8.8695.
-    b.box('#e6d4b8', [x, 2.5, -10.287], [panel, 3.24, 0.026]);
+    b.box(linen, [x, 2.5, -10.287], [panel, 3.24, 0.026]);
     for (const u of [x - panel / 2 + 0.026, x + panel / 2 - 0.026])
         b.box(walnut, [u, 2.472, -10.247], [0.052, 3.184, 0.054]);
     b.box(honey, [x, 4.092, -10.236], [panel, 0.056, 0.076]);
@@ -200,39 +237,15 @@ function frame(b: Batch, metal: Batch) {
     }
 }
 
-function lamps(metal: Batch, glow: Batch) {
-    const tube = new CylinderGeometry(1, 1, 1, 20);
-    const y = 3.837, z = -9.795;
-    for (const x of [mid, mapWall.frame.x - 1.15, mapWall.frame.x + 1.15]) {
-        const barrel = (u: number, r: number, w: number, color: string) =>
-            metal.add(tube, color, [u, y, z], [r, w, r], [0, 0, Math.PI / 2]);
-        for (const s of [-1, 1]) {
-            const cx = x + s * 0.466;
-            const mount = x === mid ? -10.3 : -10.274;
-            metal.add(tube, bronze, [cx, 3.951, mount + 0.022], [0.104, 0.044, 0.104], [Math.PI / 2, 0, 0]);
-            metal.add(tube, brass, [cx, 3.951, mount + 0.054], [0.067, 0.027, 0.067], [Math.PI / 2, 0, 0]);
-            metal.branch(brass, [cx, 3.951, mount + 0.049], [cx, 3.951, -10.046], 0.021, 1);
-            metal.branch(brass, [cx, 3.951, -10.046], [cx, y, z], 0.021, 1);
-            metal.ellipsoid(brass, [cx, 3.951, -10.046], [0.033, 0.033, 0.033]);
-            barrel(x + s * 0.647, 0.069, 0.012, gilding);
-            barrel(x + s * 0.619, 0.069, 0.009, bronze);
-            barrel(cx, 0.078, 0.038, bronze);
-            barrel(x + s * 0.712, 0.081, 0.051, bronze);
-            barrel(x + s * 0.748, 0.059, 0.025, gilding);
-        }
-        barrel(x, 0.067, 1.414, brass);
-        glow.box('#fff0c2', [x, y - 0.061, z + 0.016], [1.35, 0.039, 0.079], [-0.24, 0, 0]);
-    }
-    tube.dispose();
-}
-
 export function buildMapWall(withCompanion = false) {
-    const woodwork = new Batch(), metal = new Batch(), glow = new Batch();
+    const woodwork = new Joinery(), metal = new Batch(), glow = new Batch();
     cabinet(woodwork, metal, withCompanion);
-    if (withCompanion) companionContents(woodwork, metal);
-    shelves(woodwork, metal);
-    keepsakes(woodwork, metal);
+    shelves(woodwork);
     frame(woodwork, metal);
+    woodwork.collections = true;
+    library(woodwork, metal);
+    keepsakes(woodwork, metal);
+    if (withCompanion) companionContents(woodwork, metal);
     lamps(metal, glow);
     return { joinery: woodwork.geometry(), brass: metal.geometry(), light: glow.geometry() };
 }
