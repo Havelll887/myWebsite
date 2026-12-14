@@ -71,6 +71,9 @@ ash = [floor, *[material("白蜡木 "+code,code) for code in ("E6B780","DFAC75",
 planks(terrace,True,24,4,larch)
 planks(platform,False,12,4.8,larch)
 planks(inside,True,80,4,ash)
+planks(garden_landing,False,5,4,larch)
+for step in garden_steps:
+    planks(step,False,2,4,larch)
 for step in steps:
     planks(step,False,2,3.2,larch)
 
@@ -151,7 +154,7 @@ for s,main in ((-1,True),(1,True),(1,False)):
             strip("天窗内收边",trim,x-.083,x+.083,p-.09,q+.09,.092,-.115)
         for y in (p,q):
             strip("天窗端泛水",copper,a,e,y-.077,y+.077,.077,.184)
-        n = 3 if main else 6
+        n = 3
         for j in range(1,n):
             y = p+(q-p)*j/n
             strip("天窗扣盖",copper,a,e,y-.027,y+.027,.044,.158)
@@ -204,7 +207,7 @@ cladding(joinery,0,by+.106,.71,DIVIDE-.1,F+.01,lambda x:4.54,pitch_width=.285)
 for r,w in ((radius+.135,.045),(.78+.081,.038)):
     profile(gable,"日出铜弧",brass,(CENTER,fy-.194,SILL),fan_arc(r+w/2)+fan_arc(r-w/2)[::-1],.048,.004)
 
-for x in (wx,CENTER,DIVIDE):
+for x in (wx,CENTER,DIVIDE-.18):
     box(hardware,"拉梁连接箍",iron,(x,mid,4.71),(.248,.265,.39))
     for sign in SIDES:
         for z in (4.61,4.81):
@@ -215,6 +218,7 @@ for x in (wx,DIVIDE,ex):
         box(joinery,"柱脚金线",brass,(x,y,F+.26),(.235,.238,.026),.004)
 run_path(str(Path(__file__).with_name("cabin_front.py")), init_globals=globals())
 run_path(str(Path(__file__).with_name("cabin_veranda.py")), init_globals=globals())
+run_path(str(Path(__file__).with_name("cabin_wing.py")), init_globals=globals())
 
 
 # Brass eye and belly inlays on the existing silhouette and a feathered pointer.

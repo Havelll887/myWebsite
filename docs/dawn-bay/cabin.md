@@ -1,6 +1,42 @@
 # 曦光海湾 · 私人工作室
 
-## T1 门窗和靠近开门 · 待验收
+## 第一阶段 · 书房花园门与影院围护 · 待验收
+
+2026-12-14　[独立工程](../../assets/blender/cabin.blend) · [网页模型](../../public/models/bay-cabin.glb) · [右翼立面](./reviews/cabin-structure/wing.png) · [影院内墙](./reviews/cabin-structure/cinema.png) · [花园入口](./reviews/cabin-structure/garden.png)
+
+![去顶核对通道，图中沙盘、桌椅及柜体仅用于核对占地](./reviews/cabin-structure/cutaway.png)
+
+原室内轮廓保持 22.4 × 16 米。站在入口看向后墙时，左侧临海，右后为书房，右前为影音区。局部 u 向右、v 向前，单位为米。Blender 用 (u, −v, 高度)，Three.js 用 (u, 高度, v)，网页原点仍为 (11.9, 2.78, −21.7)。
+
+| 部位 | 本轮定稿坐标与做法 |
+| --- | --- |
+| 主厅与书房 | 移除 (11.6, −1.2) 的独立柱及对应斜撑。上部木梁连到前后端柱，保留原有主屋脊和檐口。 |
+| 书房花园门 | 后墙开口 u 11.85 至 13.65，门中线 12.75，门头相对地坪 2.83。两扇向北开，转轴 v −10.512，左、右轴 u 分别为 11.81、13.69。 |
+| 后平台与踏步 | u 11.49 至 14.01。平台自 v −10.50 延伸至 −11.54，三级台阶落到 v −12.74，每级高 0.11、深 0.40。楼板与平台相对地坪高 0.33。 |
+| 隔墙 | u 12.95 至 18.60，v −3.29 至 −3.08。墙顶随屋面收口，书房天窗留在隔墙以北。两区分别从隔墙西侧进入。 |
+| 影院外立面 | 前墙和东墙下部为暖杉木实墙，上部为窄高窗，窗洞标高 2.59 至 3.164。保留转角柱、深窗台及遮光帘槽。遮光帘开合暂未实现。 |
+| 影院内墙 | 海青布面、木护墙与嵌铜幕框。投影面宽 3.2、高 1.8，中心 u 15.81、相对地坪高 2.00，幕面朝 +v。后续媒体层可置于 v −2.982。 |
+
+### 家具与后续模块的边界
+
+Blender 集合 05 只用于核对家具占地，未导入建筑 GLB。网页本阶段沿用现有陈设，书房转角坐榻和手记桌避开后门。幕布、隔墙和高窗属于建筑。音乐剧播放、游戏、互动沙盘、入座及家具精修留待后续阶段。
+
+- 横向沙盘预留 u 1.605 至 10.605、v −7.00 至 −2.20。与后墙地图同一中线 u 6.105，距后墙地柜 2.64 米，距隔墙端头 2.345 米。
+- 书房背窗坐榻 u 13.95 至 18.35，侧窗坐榻 v −9.15 至 −5.55，手记桌中心 (15.445, −6.875)。
+- 影音座位中心 (14.99, 1.27)、(16.59, 1.27)。音乐和茶柜沿主厅前窗布置，左前实验台在两面窗之间转角，左后保留海景工位。
+
+### 模型生成与核对
+
+使用单独的 Blender 4.2 后台进程。第一条命令会重建工程、网页模型和本轮四张预览，第二条只核对场地。日常打开工程可隐藏 04 看平面，再隐藏 05 看空房。R、S、T、U 分别为后院、右翼外墙、去顶俯视和影院。预览中的局部辅助照明和简化地面不会导入网页。
+
+```sh
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin.py -- --save --export --render --views wing cinema cutaway garden
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/terrain_study.py -- --check
+```
+
+[东翼脚本](../../assets/blender/cabin_wing.py)为杉木挂板写入窗台下和勒脚处的明暗渐变。[导出脚本](../../assets/blender/cabin_export.py)保留这组顶点色。GLB 共 28 个网格、56,870 个三角形、3,687,548 字节。新增的 CabinGardenLeft、CabinGardenRight 与临海门共用铰轴开合方式。工程和 GLB 默认三组门均关闭，去顶和花园预览开启门扇以便检查净空。
+
+## T1 门窗和靠近开门 · 前一轮留档
 
 2026-12-13　[正门行走预览](./reviews/cabin-t1/openings/main-walk.webp) · [露台门行走预览](./reviews/cabin-t1/openings/terrace-walk.webp) · [Blender 工程](../../assets/blender/cabin.blend) · [网页模型](../../public/models/bay-cabin.glb)
 

@@ -1,4 +1,4 @@
-"""Glazed walls with four movable panels. The file and web model start closed.
+"""Glazed walls with six movable panels. The file and web model start closed.
 
 Called by cabin.py. Heights use the site datum. All door dimensions refer to
 clear openings. Surrounds and fittings are built outside those openings.
@@ -9,6 +9,7 @@ fixed = collection("落地窗 · 固定玻璃与压条", 5, glass)
 joints = collection("门套 · 柚木与铜收边", 3, glass)
 front_doors = collection("正门 · 双扇向两侧收开", 5, glass)
 side_doors = collection("临海侧门 · 双扇向外开", 5, glass)
+garden_doors = collection("书房花园门 · 双扇向外开", 5, glass)
 heads = collection("通高门窗 · 过梁及高窗", 3, lid)
 teak = material("门套 · 油浸柚木", "B9733E")
 heart = material("木饰面 · 芯材", "9F5C34")
@@ -31,10 +32,11 @@ def member(group, name, mat, along_x, line, u, z, w, h, d, bevel=.005):
     return box(group,name,mat,p,size,bevel)
 
 
-def window(name, along_x, line, a, b, top, count=1, bottom=F):
+def window(name, along_x, line, a, b, top, count=1, bottom=F, group=None):
     """Rebated fixed lights. The glass ends behind the beads on all four sides."""
     high = bottom > F
-    group = heads if high else fixed
+    if group is None:
+        group = heads if high else fixed
     def part(label,mat,u,z,w,h,d,offset=0):
         member(group,label,mat,along_x,line+offset,u,z,w,h,d,0 if mat==pane else .004)
     mid,width = (a+b)/2,b-a
@@ -63,7 +65,7 @@ def window(name, along_x, line, a, b, top, count=1, bottom=F):
         part("嵌玻压条",rubber,mid,z,width-.068,.009,.035)
 
 
-# Retain the accepted wall lines and the corner returns in the study.
+# The two original approaches retain their clear openings.
 front_bays = ((wx+.1,CENTER-portal_half-.23), (CENTER-portal_half+.23,CENTER-DOOR-post),
               (CENTER+DOOR+post,CENTER+portal_half-.23),(CENTER+portal_half+.23,DIVIDE-.1))
 for a,b in front_bays:
@@ -76,10 +78,19 @@ for y0,y1,count,name in ((fy+.1,jambs[0]-.1,2,"临海前窗"),(jambs[1]+.1,by-.1
 window("露台门上亮",False,wx,door_y-clear,door_y+clear,5.34,bottom=upper_z)
 
 window("工位转角后窗",True,by,wx+.1,.56,4.56,2)
-for y in (fy,by):
-    window("书房转角落地窗",True,y,DIVIDE+.1,ex-.1,3.23,4)
-for a,b in ((fy+.1,jambs[0]-.1),(jambs[0]+.1,by-.1)):
-    window("书房侧窗",False,ex,a,b,3.23,4 if b-a < 7 else 5)
+gx,_,g_width = GARDEN_DOOR
+g_half,g_head = g_width/2,2.83
+window("书房花园景窗",True,by,gx+g_half+.15,ex-.1,3.23,3)
+window("书房侧窗",False,ex,-DIVIDER[1],by-.1,3.23,4)
+window("花园门上亮",True,by,gx-g_half,gx+g_half,3.23,2,bottom=g_head+.095)
+member(joints,"花园门横楣",teak,True,by,gx,g_head+.0475,g_width,.095,.20)
+member(base,"花园门槛嵌条",satin,True,by,gx,F-.001,g_width,.006,.103)
+for side in SIDES:
+    x = gx+side*(g_half+.075)
+    member(joints,"花园门柱",teak,True,by,x,(F+3.23)/2,.15,3.23-F,.20)
+    member(joints,"门柱铜靴",bronze,True,by,x,F+.092,.154,.184,.208)
+    member(joints,"花园门框止口",bronze,True,by-.04,x-side*.06,(F+g_head)/2,.028,g_head-F,.13)
+    member(joints,"花园门柱饰带",satin,True,by+.102,x,F+.187,.146,.016,.008)
 
 # Face the same layered timber portal towards each approach. No central rail.
 def portal(front, centre, line, half, end_height, length, mid):
@@ -125,19 +136,28 @@ portal(False,door_y,wx,clear,5.34,FRONT-BACK-.2,door_y)
 moving = []
 
 
-def leaf(front,s):
-    group = front_doors if front else side_doors
-    if front:
+def leaf(entrance,s):
+    front = entrance == "entry"
+    garden = entrance == "garden"
+    if garden:
+        group,hinge = garden_doors,"花园门铰轴"
+        pivot = (gx+s*(g_half+.04),-BACK+.012,F)
+        turn = pi if s>0 else 0
+        width = g_half+.037
+        key = "GardenRight" if s>0 else "GardenLeft"
+    elif front:
+        group,hinge = front_doors,"正门平移"
         pivot = (CENTER+s*(DOOR+.024),fy-.267,F)
         turn = pi if s>0 else 0
         width = DOOR+.021
         key = "EntryRight" if s>0 else "EntryLeft"
     else:
+        group,hinge = side_doors,"露台门铰轴"
         pivot = (WEST-.012,door_y+s*(clear+.04),F)
         turn = -s*pi/2
         width = clear+.037
         key = "TerraceRear" if s>0 else "TerraceFront"
-    joint = link(group,"正门平移" if front else "露台门铰轴",None,pivot)
+    joint = link(group,hinge,None,pivot)
     joint.empty_display_size = .06
     joint.rotation_euler.z = turn
     joint["leaf"] = key
@@ -151,7 +171,7 @@ def leaf(front,s):
     def pin(name,mat,x,y,z,r,h):
         profile(group,name,mat,(x,y,z),arc(r,0,2*pi,12)[:-1],h,.002,True).parent = joint
 
-    bottom,top = .014,head_z-F-.014
+    bottom,top = .014,(g_head if garden else head_z)-F-.014
     rail = .124 if front else .049
     high = top-(.126 if front else .052)
     low = bottom+(.445 if front else .084)
@@ -226,5 +246,6 @@ member(heads,"槽口铜边",satin,True,fy-.329,CENTER,head_z+.028,7.49,.015,.012
 for side in SIDES:
     member(joints,"搭接木档",heart,True,fy-.173,CENTER+side*(DOOR+.045),
            (head_z+F)/2,.081,head_z-F,.114)
-    leaf(True,side)
-    leaf(False,side)
+    leaf("entry",side)
+    leaf("terrace",side)
+    leaf("garden",side)

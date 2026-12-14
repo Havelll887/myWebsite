@@ -81,8 +81,7 @@ for y in (post_rows[0],post_rows[-2]):
     curtain(eave_x+.051,y-.10,-1,F+.108,seat_z-.27,True)
 for s in SIDES:
     curtain(CENTER+s*(portal_half-.30),fy+.164,-s,F+.045,3.45)
-curtain(DIVIDE+.22,fy+.166,1,F+.057,3.18)
-curtain(ex-1.34,fy+.166,-1,F+.057,3.18)
+curtain(ex-.32,by-.166,-1,F+.057,3.18)
 
 
 def louvres(a,b,y,z,top,angle):
@@ -100,7 +99,6 @@ def louvres(a,b,y,z,top,angle):
 louvres(-8.01,-5.21,10.315,1.465,lambda x: main_z(x)-.376,-.46)
 louvres(-3.42,-2.24,fy-.185,F+.116,lambda _:4.475,.49)
 louvres(10.19,11.50,fy-.185,F+.116,lambda _:4.475,-.49)
-louvres(17.44,18.63,fy-.185,F+.116,lambda _:3.20,-.49)
 for a,b,s in ((-5.28,-4.33,-1),(9.39,10.23,1)):
     for j in range(7):
         y = a+(b-a)*(j+.5)/7

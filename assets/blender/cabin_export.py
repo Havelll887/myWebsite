@@ -33,6 +33,7 @@ def append_faces(obj, mesh, layer):
     assert world.determinant() > 0, obj.name
     normal_matrix = world.to_3x3().inverted().transposed()
     points = [y_up(world @ p.co) for p in mesh.vertices]
+    tint = mesh.color_attributes.get("Larch")
     cache = {}
     for face in mesh.loop_triangles:
         if face.area < 1e-10:
@@ -47,7 +48,8 @@ def append_faces(obj, mesh, layer):
             key = (i, normal_key, mat)
             if key not in cache:
                 cache[key] = len(vertices[bucket])
-                vertices[bucket].append((points[i], n, rgb8))
+                color = tuple(round(255*c) for c in tint.data[i].color[:3]) if tint else rgb8
+                vertices[bucket].append((points[i], n, color))
             indices[bucket].append(cache[key])
 
 
