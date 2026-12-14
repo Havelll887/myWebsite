@@ -5,6 +5,7 @@ from random import Random
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=str(target))
+scene.frame_set(73)
 bpy.ops.import_scene.gltf(filepath=str(root/'public/models/bay-cabin.glb'))
 for obj in scene.objects:
     if 'Glass' in obj.name:
@@ -14,6 +15,8 @@ scene.render.engine = 'CYCLES'
 scene.cycles.samples = 24
 scene.cycles.max_bounces = 5
 scene.cycles.use_denoising = True
+scene.cycles.denoiser = 'OPENIMAGEDENOISE'
+scene.cycles.denoising_use_gpu = False
 prefs = bpy.context.preferences.addons['cycles'].preferences
 try:
     prefs.compute_device_type = 'OPTIX'
@@ -22,6 +25,8 @@ try:
         device.use = device.type == 'OPTIX'
     if any(device.use for device in prefs.devices):
         scene.cycles.device = 'GPU'
+        scene.cycles.denoiser = 'OPTIX'
+        scene.cycles.denoising_use_gpu = True
 except TypeError:
     pass
 
@@ -109,6 +114,7 @@ for i in range(132):
 
 
 def render(path,w,h,p,aim,lens,aperture):
+    path = path.with_name(f'view-{lens}.exr')
     scene.render.resolution_x, scene.render.resolution_y = w,h
     cam.lens = lens
     point(scene.camera,p,aim)
@@ -130,8 +136,27 @@ with TemporaryDirectory(dir=review) as folder:
     sun = light('SUN',(23,5.5,4.6),(16,7,0),(1,.797,.516),6.0,.051)
     window = light('AREA',(16,9.62,3),(15,6,.6),(1,.91,.735),97,3.5)
     fill = light('AREA',(13.4,5.22,3.3),(16,8,.4),(1,.829,.578),144,3.5)
-    main = render(stage,1680,1128,(12.53,4.3,1.88),(16.27,8.06,1.09),23.4,1.38)
-    book = render(stage,896,560,(15.46,6.13,1.525),(15.445,6.826,.86),29.8,7)
+    main = render(stage,1280,844,(12.53,4.3,1.88),(16.27,8.06,1.09),23.4,1.38)
+    book = render(stage,1280,844,(15.484,6.187,1.647),(15.445,6.85,.861),33.3,9)
+    if '--motion' in args:
+        # Render the actual imported clip, with a pause before and after the approach.
+        scene.render.use_persistent_data = True
+        scene.cycles.samples = 8
+        scene.render.resolution_x,scene.render.resolution_y = 960,640
+        scene.frame_start,scene.frame_end = -10,94
+        cam.lens = 31.6
+        cam.dof.aperture_fstop = 12
+        point(scene.camera,(15.452,6.178,1.648),(15.445,6.831,.945))
+        scene.render.image_settings.file_format = 'FFMPEG'
+        scene.render.ffmpeg.format = 'MPEG4'
+        scene.render.ffmpeg.codec = 'H264'
+        scene.render.ffmpeg.constant_rate_factor = 'HIGH'
+        scene.render.filepath = str(review/'east-book.mp4')
+        bpy.ops.render.render(animation=True)
+        scene.render.image_settings.file_format = 'OPEN_EXR'
+        scene.render.use_persistent_data = False
+        scene.cycles.samples = 24
+        scene.frame_set(73)
     sky.inputs[1].default_value = .105
     fill.energy = window.energy = sun.energy = 0
     for s in sides:
@@ -141,13 +166,21 @@ with TemporaryDirectory(dir=review) as folder:
     light('AREA',(14.8,-3.78,2.72),(15.7,-1,.56),(1,.652,.345),103,2.5)
     light('AREA',(14.25,.47,3.6),(15.8,-1.42,.56),(1,.783,.518),102,2.35)
     light('AREA',(17.66,1.2,2.54),(15.8,-1.27,.56),(.53,.8,1),66,2.54)
-    cinema = render(stage,896,560,(12.22,-.08,3.4),(15.75,.19,.95),20,3.5)
+    scene.cycles.samples = 48
+    cinema = render(stage,1280,844,(14.142,2.555,2.524),(15.63,-1.123,.961),28.6,3.5)
+    scene.cycles.samples = 24
+    cabinet = render(stage,1280,312,(15.81,-.945,1.337),(15.81,2.6,.857),22,4)
+    ps = render(stage,636,524,(14.28,1.676,1.381),(13.885,2.53,1.085),37,5)
+    switch = render(stage,636,524,(17.39,1.76,1.312),(17.744,2.501,.995),39,5)
 
-sheet = np.full((1128,2584,4),(.016,.026,.03,1),dtype='f')
-sheet[:,:1680] = main
-sheet[568:,1688:] = book
-sheet[:560,1688:] = cinema
-image = bpy.data.images.new('East',width=2584,height=1128,float_buffer=True)
+sheet = np.full((1696,2568,4),(.016,.026,.03,1),dtype='f')
+sheet[852:,:1280] = main
+sheet[852:,1288:] = book
+sheet[:844,:1280] = cinema
+sheet[532:844,1288:] = cabinet
+sheet[:524,1288:1924] = ps
+sheet[:524,1932:] = switch
+image = bpy.data.images.new('East',width=2568,height=1696,float_buffer=True)
 image.pixels.foreach_set(sheet.ravel())
 scene.render.image_settings.file_format = 'JPEG'
 scene.render.image_settings.quality = 96

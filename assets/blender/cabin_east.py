@@ -75,6 +75,10 @@ finishes = {'Ash': finish('Ash',.5), 'Linen': finish('Linen',.91),
 transform = Matrix.Identity(4)
 batches = defaultdict(lambda: ([], [], [], [], []))
 anchors = {}
+joints = {}
+scene = bpy.context.scene
+scene.render.fps = 24
+scene.frame_start,scene.frame_end = 1,73
 
 
 @contextmanager
@@ -92,6 +96,38 @@ def at(p, rz=0, rx=0, ry=0, depth_scale=1):
 
 def anchor(name, p, yaw=0):
     anchors[name] = (transform @ Vector(p), transform.to_euler().z + yaw)
+
+
+@contextmanager
+def moving(name, pivot, motion, start, end):
+    """Build one local mesh at its paper hinge, independent of static batching."""
+    global transform, room
+    parent,area = transform,room
+    joints[name] = (parent @ Matrix.Translation(pivot),motion,start,end)
+    room = name
+    transform = Matrix.Translation(-Vector(pivot))
+    try:
+        yield
+    finally:
+        transform,room = parent,area
+
+
+def animate(obj,base,motion,start,end):
+    obj.rotation_mode = 'QUATERNION'
+    obj.location = base.translation
+    # Sample the spine rotation, fold and lift on the same reversible timeline.
+    for frame in range(scene.frame_start,scene.frame_end+1):
+        t = min(1,max(0,(frame-start)/(end-start)))
+        k = t*t*(3-2*t)
+        if motion == 'lift':
+            obj.rotation_quaternion = base.to_quaternion()
+            obj.scale.z = .002+.998*k
+            path = 'scale'
+        else:
+            angle,axis = (pi,'Y') if motion == 'leaf' else (pi/2,'X')
+            obj.rotation_quaternion = base.to_quaternion() @ Matrix.Rotation(angle*(1-k),4,axis).to_quaternion()
+            path = 'rotation_quaternion'
+        obj.keyframe_insert(data_path=path,frame=frame)
 
 
 def part(c, points, faces, smooth=False, shade=None, uv=None):
@@ -180,26 +216,37 @@ def welt(c,w,d,h,r,thick=.005):
     tube(c,[(x,y,h) for x,y in outline(w,d,r,3)],thick,4,True)
 
 
-def pad(c,width,depth,height,radius,piping=None):
-    """A slightly crowned upholstered cushion with a rolled edge."""
-    w,d,h = width,depth,height
-    rings = []
-    for inset,z in ((.65,-.49),(.19,-.45),(.03,-.32),(0,.03),(.04,.31),(.20,.446),(.69,.50)):
-        k = inset*radius
-        rings.append([(x,y,z*h) for x,y in outline(w-2*k,d-2*k,radius-k,3)])
-    loft(c,rings,shade=[.53,.77,.86,.96,1,1,1])
-    if piping:
-        welt(piping,w-radius*.067,d-radius*.067,h*.305,radius*.966,min(.006,h*.038))
+def cushion(c,w,d,h,thread,*,sink=0):
+    """A stuffed, rounded envelope. A depressed centre leaves a raised front roll."""
+    rings, shades = [], []
+    for r,z,k in ((.59,-.48,.66),(.88,-.405,.74),(.98,-.26,.87),(1,-.08,.93),
+                  (.988,.04,.91),(.998,.14,.97),(.94,.315,1),(.785,.442,1),
+                  (.59,.496,1),(.39,.5,1),(.205,.5,.98),(.085,.5,.95)):
+        loop = []
+        for a,b in circle(20):
+            scale = r/(abs(a)**3.45+abs(b)**3.45)**(1/3.45)
+            u,v = scale*a,scale*b
+            height = z*h + .009*cos(13*u+v)*sin(8*v)*r*r
+            if z>0:
+                height -= sink*exp(-3.65*r*r)
+            loop.append((u*w/2,v*d/2,height))
+        rings.append(loop)
+        shades.append(k)
+    loft(c,rings,shade=shades)
+    tube(thread,rings[4],.006,4,True)
 
 
 def pillow(c,w,h,depth,thread,embroidery=False):
     """Two puffed panels sharing a pinched seam. Local front points towards -Y."""
     def patch(u,v,s=-1):
         edge = (1-u*u)*(1-v*v)
-        fold = .013*cos(13*u+3*v)*exp(-7*(1-abs(v)))+.008*cos(16*v-u)*exp(-7*(1-abs(u)))
-        y = s*(.015+(depth*.5-.015)*sqrt(max(0,edge))**.84+fold)
-        return u*w*(.46+.043*v*v),y,v*h*(.455+.05*u*u)+.008*sin(6*u+v)
-    k = 10
+        fold = .016*cos(17*u+3*v)*exp(-6*(1-abs(v)))+.012*cos(15*v-u)*exp(-5*(1-abs(u)))
+        pinch = exp(-34*(u+.065)**2-6*(1-v))
+        y = s*max(.008,.02+(depth*.5-.02)*max(0,edge)**.31+fold-.019*pinch)
+        x = w*u*(.498-.039*v**8-.012*exp(-23*(v+.32)**2))
+        z = h*(v*(.49-.039*u**8)-.061*pinch+.017*sin(6*u+v))
+        return x,y,z
+    k = 12 if w>.7 else 10
     seam = []
     for s in sides:
         pts = [patch(2*i/k-1,2*j/k-1,s) for j in range(k+1) for i in range(k+1)]
@@ -223,11 +270,13 @@ def pillow(c,w,h,depth,thread,embroidery=False):
                 tube(col,[(x,y-.002,z) for x,y,z in path],.006,4)
 
 
-def label(text,p,w,col):
+def label(text,p,w,col,font=None):
     """Convert the built-in Blender font directly to flat ink geometry."""
     data = bpy.data.curves.new('Type','FONT')
     data.body, data.align_x, data.align_y = text,'CENTER','CENTER'
-    data.resolution_u = 3
+    if font:
+        data.font = font
+    data.resolution_u = 2
     obj = bpy.data.objects.new('Proof',data)
     bpy.context.scene.collection.objects.link(obj)
     bpy.context.view_layer.update()
@@ -247,7 +296,7 @@ def build():
         bpy.context.scene.collection.objects.link(obj)
     # A restrained short-range occlusion tint keeps seams readable in flat web lighting.
     for (area,kind),(vs,fs,smooths,colors,uvs) in batches.items():
-        mesh = bpy.data.meshes.new(area+kind)
+        mesh = bpy.data.meshes.new(area if area in joints else area+kind)
         mesh.from_pydata(vs,[],fs)
         mesh.polygons.foreach_set('use_smooth',smooths)
         mesh.update()
@@ -256,6 +305,8 @@ def build():
         mesh.materials.append(finishes[kind])
         obj = bpy.data.objects.new(mesh.name,mesh)
         bpy.context.scene.collection.objects.link(obj)
+        if area in joints:
+            animate(obj,*joints[area])
         tree = BVHTree.FromPolygons(vs,fs)
         layer = mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='POINT')
         mesh.color_attributes.active_color = layer
@@ -278,8 +329,11 @@ room = 'EastCinema'
 with at((0,0,F)):
     run_path(str(source.with_name('cabin_east_cinema.py')),init_globals=globals())
 build()
+scene.frame_set(scene.frame_start)
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_vertex_color='ACTIVE',
                           export_all_vertex_colors=False,export_image_format='AUTO',
-                          export_animations=False,export_yup=True)
+                          export_animations=True,export_animation_mode='ACTIVE_ACTIONS',
+                          export_nla_strips_merged_animation_name='EastOpen',
+                          export_current_frame=True,export_yup=True)
 if '--review' in args:
     run_path(str(source.with_name('cabin_east_review.py')),init_globals=globals())
