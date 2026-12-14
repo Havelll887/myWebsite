@@ -4,11 +4,12 @@ from math import sin,cos,pi
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
+english = '--en' in sys.argv[2:]
 W,H = 768,1024
 fonts = Path('C:/Windows/Fonts')
 paper,ink,blue,tea,gilt,rust = '#fff3d7','#162e42','#125865','#6e6148','#c58943','#b34927'
 mist,brass = '#ccb68d','#edbf77'
-atlas = Image.new('RGB',(4*W,2*H),paper)
+atlas = Image.new('RGB',(3*W,3*H),paper)
 
 
 def tile(bg=paper):
@@ -18,11 +19,13 @@ def tile(bg=paper):
 
 
 def pack(index):
-    atlas.paste(canvas,(W*(index%4),H*(index//4)))
+    atlas.paste(canvas,(W*(index%3),H*(index//3)))
 
 
 def text(x,y,value,size,color=ink,font='simhei.ttf',anchor='lm',stroke=0):
     face = ImageFont.truetype(str(fonts/font),size)
+    if anchor=='mm' and face.getlength(value)>W-106:
+        raise ValueError(f'Line exceeds the printed area: {value}')
     draw.text((x,y),value,fill=color,font=face,anchor=anchor,stroke_width=stroke)
 
 
@@ -44,7 +47,10 @@ def frame(color):
 def cover():
     tile('#123e46')
     frame(brass)
-    text(384,110,'A O   Y U E     /     P O R T F O L I O',26,brass,'georgia.ttf','mm')
+    if english:
+        text(384,110,'A O   Y U E     /     P O R T F O L I O',26,brass,'georgia.ttf','mm')
+    else:
+        text(384,110,'作   品   集',36,brass,'simsun.ttc','mm')
     # A gold sunrise, receding layers of coast and an etched street elevation.
     dot(384,397,175,'#164752')
     for k in range(39):
@@ -62,46 +68,56 @@ def cover():
         for yy in range(y+9,553,12):
             rule((x+7,yy),(x+16,yy),brass,2)
     rule((107,558),(661,558),brass,3)
-    text(384,686,'敖越的空间手记',78,paper,'simkai.ttf','mm')
-    text(384,803,'三维地图   /   建筑信息   /   空间重建',30,brass,anchor='mm')
-    text(384,913,'I     ·     II     ·     III',34,brass,'georgia.ttf','mm')
+    if english:
+        text(384,686,'Ao Yue’s Field Notes',64,paper,'georgia.ttf','mm')
+    else:
+        text(384,686,'敖越的空间手记',78,paper,'simkai.ttf','mm')
+    rule((259,815),(509,815),brass,2)
     pack(0)
 
 
-# Project facts from src/views/bay/copy.ts. No invented metrics or client data.
+# The printed portfolio uses aliases throughout.
 entries = (
-    ('城市地图','江西省社区警务平台','同一张地图，怎样让多个项目共用？',
-     ('我用 Cesium 呈现城市街区。','主导微前端改造时，我把地图交互','从业务页面中拆出来，做成团队','能在其他项目中复用的组件。'),'CESIUM   /   WEB 3D'),
-    ('建筑信息','慧航云','模型合并后，还能选中一扇窗吗？',
-     ('我开发了 Web 3D SDK 和服务端接口。','即使建筑构件已合并绘制，点一扇窗，','依然能在模型树中找到对应的构件，','查看这扇窗的属性。'),'BIM   /   GIS'),
-    ('空间重建','R3D Core','分两次扫到的模型，怎么拼在一起？',
-     ('我在 Jetson 上接入 ROS 2 雷达数据，','参与相机与雷达标定。在我负责的','桌面工具里，可以把分次采集的模型','放进同一坐标系，对齐后再编辑。'),'ROS 2   /   POINT CLOUD')
+    ('Ao Yue · Full Stack','3D Maps   /   BIM   /   3D Reconstruction'),
+    ('City Atlas','A neighborhood in 3D.'),
+    ('BuildPilot','From a building to a window.'),
+    ('SceneLift 3D','From a scan to a 3D model.'),
+) if english else (
+    ('敖越 · 全栈','三维地图   /   建筑信息   /   空间重建'),
+    ('街区云图','把整片街区搬进地图。'),
+    ('筑航云','从一栋楼看到一扇窗。'),
+    ('拾境 3D','把实景变成三维模型。'),
 )
 
 
 def story(i):
     tile()
     frame(mist)
-    topic,title,question,body,tech = entries[i]
-    text(82,101,'敖越  /  作品手记',28,tea)
-    text(688,96,'0'+str(i+1)+'   /   03',28,rust,'georgiab.ttf','rm')
+    title,caption = entries[i]
+    text(82,101,'Field Notes' if english else '空间手记',32,tea,'georgia.ttf' if english else 'simkai.ttf')
+    text(688,96,'0'+str(i)+'   /   03',28,rust,'georgiab.ttf','rm')
     rule((80,148),(686,148))
-    text(82,208,topic,36,rust,'simkai.ttf')
-    if i==2:
-        text(76,301,title,81,ink,'georgiab.ttf')
+    # A warm copper sun on the water, shared with the cover.
+    x,y=384,345
+    draw.pieslice((x-51,y-51,x+51,y+51),180,360,fill=gilt)
+    for k in range(11):
+        a=pi*k/10
+        rule((x+64*cos(a),y-64*sin(a)),(x+83*cos(a),y-83*sin(a)),gilt,4)
+    for j,w in enumerate((113,76,42)):
+        rule((x-w,y+7+j*13),(x+w,y+7+j*13),blue,4)
+    if english:
+        text(384,496,title,78 if i else 70,ink,'georgia.ttf','mm',stroke=1)
+        text(384,638,caption,41 if i else 32,blue,'georgia.ttf','mm')
     else:
-        text(74,301,title,65 if not i else 86,ink,'simkai.ttf',stroke=1)
-    rule((82,384),(161,384),rust,7)
-    text(80,463,question,34,blue,stroke=1)
-    for j,line in enumerate(body):
-        text(82,555+60*j,line,34,ink,'simsun.ttc',stroke=1)
+        text(384,496,title,94 if i else 90,ink,'simkai.ttf','mm',stroke=1)
+        text(384,638,caption,43 if i else 34,blue,'simsun.ttc','mm',stroke=1)
     rule((80,837),(686,837))
-    text(684,912,tech,24,tea,'georgia.ttf','rm')
     if i:
         draw.polygon([(81,912),(105,898),(105,926)],rust)
-        text(125,913,'上一页',29,rust)
+        text(125,913,'Back' if english else '上一页',29,rust,'georgia.ttf' if english else 'simhei.ttf')
     else:
-        text(82,914,'敖越',44,blue,'STXINGKA.TTF')
+        for x in (355,384,413):
+            dot(x,909,6 if x==384 else 3,gilt)
     pack(1+2*i)
 
 
@@ -110,6 +126,12 @@ def map_page(i):
     frame(mist)
     # Draw the ground plans underneath their matching three-dimensional assemblies.
     if i==0:
+        for j in range(15):
+            arc=[(x,635+12*j+24*sin(x/85+j*.52)) for x in range(58,711,7)]
+            draw.line(arc,'#E8C78B',2)
+        for r,c in ((286,mist),(274,gilt),(237,mist)):
+            draw.ellipse((384-r,489-r,384+r,489+r),outline=c,width=3)
+    elif i==1:
         for j in range(-3,20):
             pts=[(x,80+j*46+20*sin(x/61+j*.18)+x*.17) for x in range(0,W+1,8)]
             draw.line(pts,'#e6cf9d',3)
@@ -127,7 +149,7 @@ def map_page(i):
         for k,(x,y) in enumerate(river[8::5]):
             a=26*cos(k*21)
             rule((x+a-10,y),(x+a+17,y),'#84c9bf',2)
-    elif i==1:
+    elif i==2:
         for j in range(13):
             for k in range(13):
                 x=384+(k-j)*35
@@ -141,26 +163,22 @@ def map_page(i):
         for x in (100,671):
             rule((x,758),(x,784),rust,3)
     else:
-        draw.rounded_rectangle((45,45,723,852),28,'#15394a')
-        for x in range(81,720,38):
-            rule((x,76),(x,830),'#245060',2)
-        for y in range(76,831,38):
-            rule((71,y),(697,y),'#245060',2)
-        for r in (72,131,190,249,303):
-            draw.ellipse((384-r,468-r,384+r,468+r),outline='#52848a',width=2)
-        for x,c,t in ((135,'#5ddcd9','A'),(636,'#ffb15d','B')):
-            dot(x,768,27,c)
-            text(x,768,t,35,ink,'georgiab.ttf','mm')
-    if i<2:
-        text(616,916,'下一页',30,rust,anchor='rm')
+        for j in range(14):
+            rule((80,100+56*j),(688,100+56*j),'#e8dabe')
+        for x in range(80,690,56):
+            rule((x,100),(x,828),'#e8dabe')
+        for x in (116,652):
+            for y in (146,797):
+                rule((x,y),(x+(65 if x<384 else -65),y),blue,6)
+                rule((x,y),(x,y+(65 if y<480 else -65)),blue,6)
+    if i<3:
+        text(616,916,'Next' if english else '下一页',30,rust,'georgia.ttf' if english else 'simhei.ttf','rm')
         draw.polygon([(666,916),(642,901),(642,931)],rust)
-    else:
-        text(675,916,'配准示意',28,tea,anchor='rm')
     pack(2+i*2)
 
 
 cover()
-for idx in range(3):
+for idx in range(len(entries)):
     story(idx)
     map_page(idx)
 atlas.save(sys.argv[1],optimize=True)

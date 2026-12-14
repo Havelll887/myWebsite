@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DriveSession } from '../../player/Driver';
 import { studio } from '../land';
 import { BookMotion } from './bookMotion';
+import { followBookLanguage } from './bookLanguage';
 
 export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'paused'> }) {
     const { scene, animations } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/cabin-east.glb');
@@ -17,6 +18,7 @@ export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'pau
         });
         return { root, book: new BookMotion(root, clip), spine };
     }, [scene, animations]);
+    useLayoutEffect(() => followBookLanguage(root), [root]);
 
     useFrame((_, delta) => {
         if (!session.paused) {

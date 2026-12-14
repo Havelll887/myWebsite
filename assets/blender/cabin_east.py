@@ -78,7 +78,7 @@ anchors = {}
 joints = {}
 scene = bpy.context.scene
 scene.render.fps = 24
-scene.frame_start,scene.frame_end = 0,308
+scene.frame_start,scene.frame_end = 0,404
 sheets = []
 
 

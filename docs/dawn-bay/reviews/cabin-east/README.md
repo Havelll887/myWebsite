@@ -1,33 +1,36 @@
-# 曦光海湾 · 右翼软装 03
+# 曦光海湾 · 右翼软装 04
 
-[实渲预览](./east.jpg) · [作品手记四个画面](./east-portfolio.jpg) · [翻页视频](./east-book.mp4) · [独立模型](../../../../public/models/cabin-east.glb) · [生成脚本](../../../../assets/blender/cabin_east.py)
+[实渲预览](./east.jpg) · [中文手记](./east-portfolio.jpg) · [英文手记](./east-portfolio-en.jpg) · [翻页视频](./east-book.mp4) · [独立模型](../../../../public/models/cabin-east.glb) · [生成脚本](../../../../assets/blender/cabin_east.py)
 
 ![日光窗榻、展开的空间手记、双人深坐沙发和影音柜](./east.jpg)
 
 影院两席共用一张深坐沙发。海青色软包沿三面围合，中间保留整块座面，九只靠枕分层摆放。影音柜两端放置风格化的 PS5、Switch 和手柄，屏幕上的山景与《Tideline》节目单为原创装饰。设备不含游戏或播放功能。
 
-图片与视频从导出的 GLB 重新载入后用 Cycles 渲染。建筑来自现有 `bay-cabin.glb`。预览中隐藏玻璃，使用简化草坡、树冠和辅助光。这些布景不会进入网页模型。视频按顺序播放三页并留出阅读时间。网页组件只在 Ray 靠近时自动打开第一页。共享网页尚未接入。
+图片与视频从导出的 GLB 重新载入后用 Cycles 渲染。建筑来自现有 `bay-cabin.glb`。预览中隐藏玻璃，使用简化草坡、树冠和辅助光。这些布景不会进入网页模型。视频按顺序播放中文介绍页与三个项目，额外留出阅读时间。组件只在 Ray 靠近时自动打开第 0 页。共享网页尚未接入。
 
 ## 接入小屋
 
 1. 在与建筑同级的位置使用 [EastWing](../../../../src/experience/world/east/EastWing.tsx) 的 `<EastWing session={session} />`。组件内部已挂到 `[studio.x, studio.floor, studio.z]`，按小屋局部坐标读取 Ray。模型已含 0.33 米地坪高差。
 2. 接入时停用 [furnish.ts](../../../../src/experience/world/furnish.ts) 从 `const { east, north, table } = reading` 开始到露台双椅循环前的旧窗榻、桌和合书占位。保留原吊灯、露台家具、侧墙档案柜，以及建筑的隔墙、幕框、壁灯。原有手记桌阴影需要按新桌面 y = 0.810 和书本开合范围调整。
 3. 书房沿用 [studioPlan.ts](../../../../src/experience/world/studioPlan.ts) 中的 `reading`。影院需要按下表新增沙发和影音柜两块碰撞区域。现阶段只提供座位锚点，未接入角色入座。
-4. 使用 GLB 自带材质、顶点色和纹理。文件共 3,725,840 字节，73,592 个三角形，25 个网格，5 种材质，3 张内嵌纹理。静态陈设按房间和材质合批，折叠状态下的项目模型由组件隐藏。
+4. 使用 GLB 自带材质、顶点色和纹理。文件共 3,766,612 字节，75,925 个三角形，29 个网格，5 种材质，3 张内嵌纹理。静态陈设按房间和材质合批，折叠状态下的项目模型由组件隐藏。英文贴图另计 212,290 字节。
 
 ## 敖越的空间手记
 
-![封面与三个项目跨页](./east-portfolio.jpg)
+![第 0 页与三个项目](./east-portfolio.jpg)
 
-左页用第一人称讲项目问题与敖越的具体分工，依据[已有项目介绍](../../../../src/views/bay/copy.ts)。右页是原创演示模型，街区、电车、楼宇、窗编号和灯塔均为示意，不使用项目现场数据或实测点云。中文内容由[排版脚本](../../../../assets/blender/cabin_east_print.py)生成纹理，修改文字后重新导出即可。
+[排版脚本](../../../../assets/blender/cabin_east_print.py)为中英文各生成一份印刷图样。项目使用代称，右页场景均为原创示意。中文内嵌在 GLB 中。[语言切换](../../../../src/experience/world/east/bookLanguage.ts)读取海湾已有的 `<html lang>` 属性。首次切到英文时加载 [cabin-east-en.png](../../../../public/models/cabin-east-en.png)，只替换封面和内页共用的材质贴图，保留当前页和动画进度。加载期间或失败时保留中文，下一次切到英文会重试。
 
-| 跨页 | 左页主题 | 右页演示 | 停留帧 |
-| --- | --- | --- | --- |
-| 江西省社区警务平台 | Cesium 三维地图与微前端组件复用 | 沿河街区展开，电车驶过拱桥 | 92 |
-| 慧航云 | 合并绘制后仍可定位构件 | 三层建筑组装，一扇窗高亮移出并标注 B-203 | 194 |
-| R3D Core | 雷达接入、标定与分次采集的模型对齐 | 两组不同颜色的灯塔点云合拢，塔灯亮起 | 308 |
+| 页码 | 中文 | English | 右页演示 | 停留帧 |
+| --- | --- | --- | --- | --- |
+| 00 | 敖越 · 全栈 | Ao Yue · Full Stack | 长发小人抱着手记站起来挥手 | 80 |
+| 01 | 街区云图 | City Atlas | 沿河街区展开，电车驶过拱桥 | 188 |
+| 02 | 筑航云 | BuildPilot | 三层建筑组装，一扇窗高亮移出并标注 B-203 | 290 |
+| 03 | 拾境 3D | SceneLift 3D | 手持扫描仪扫过小屋，墙面升起，红屋顶合拢 | 404 |
 
-[BookMotion](../../../../src/experience/world/east/bookMotion.ts) 控制 24 fps 的 `EastPortfolio` 动画。默认合书，Ray 到茶几矩形边缘不超过 0.80 米时翻开第一页。小场景演示结束后单击或轻触右页前进、左页返回。翻动时忽略重复点击，第一和最后一页不循环。两张内页在第 108 至 136 帧和第 212 至 240 帧翻转，同时用形态键弯曲。三页场景的动画由[项目脚本](../../../../assets/blender/cabin_east_projects.py)生成。
+[BookMotion](../../../../src/experience/world/east/bookMotion.ts) 控制 24 fps 的 `EastPortfolio` 动画。默认合书，Ray 到茶几矩形边缘不超过 0.80 米时翻开介绍页。演示结束后点右页前进，点左页返回。翻动时忽略重复点击，首尾两页不循环。
+
+封面在第 0 至 32 帧打开，三张内页分别在第 96 至 124、204 至 232 和 308 至 336 帧翻转并弯曲。[右页模型](../../../../assets/blender/cabin_east_projects.py)从第 6、103、211 和 314 帧开始展开，纸页竖起时已经可见。
 
 距离达到 1.15 米时，当前场景收起，书页以 3 倍速合上，跳过之前项目的演示。两条距离线之间保持上次方向。完全合上后再次靠近会从头开始。暂停时进度不变。镜头和导航目标不触发展开。组件本身不修改共享相机和导航，接入时还需检查实际镜头下的可读性与点击距离。
 
@@ -57,11 +60,11 @@
 
 ## 独立重建和验证
 
-在项目根目录使用 Blender 4.2。排版脚本通过系统 `python` 调用 Pillow，使用 Windows 自带黑体、宋体、楷体、华文行楷和 Georgia。导出时仅把印刷图样嵌入 GLB，不发布字体文件。
+在项目根目录使用 Blender 4.2。排版脚本通过系统 `python` 调用 Pillow，使用 Windows 自带黑体、宋体、楷体和 Georgia。导出时仅把印刷图样嵌入 GLB，不发布字体文件。
 
-省略 `--motion` 只生成静帧，省略整个 `-- --review --motion` 只生成 GLB。视频使用 FFmpeg 在每页演示完成后插入停顿。如果 FFmpeg 未加入 PATH，在 `--motion` 后通过 `--ffmpeg` 指定可执行文件路径。
+省略 `--motion` 只生成静帧和模型资产，省略整个 `-- --review --motion` 只生成 GLB 和英文贴图。视频使用 FFmpeg 在每页演示完成后插入停顿。如果 FFmpeg 未加入 PATH，在 `--motion` 后通过 `--ffmpeg` 指定可执行文件路径。
 
 ```sh
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin_east.py -- --review --motion
-npm test -- --watchAll=false --runTestsByPath src/experience/world/east/bookMotion.test.js
+npm test -- --watchAll=false --runTestsByPath src/experience/world/east/bookMotion.test.js src/experience/world/east/bookLanguage.test.js
 ```

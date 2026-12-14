@@ -5,7 +5,9 @@ from tempfile import TemporaryDirectory
 review.mkdir(parents=True,exist_ok=True)
 with TemporaryDirectory(dir=review) as tmp:
     atlas = Path(tmp)/'EastFolio.png'
-    subprocess.run(['python',str(source.with_name('cabin_east_print.py')),str(atlas)],check=True)
+    typeset = ['python',str(source.with_name('cabin_east_print.py'))]
+    subprocess.run([*typeset,str(atlas)],check=True)
+    subprocess.run([*typeset,str(target.with_name('cabin-east-en.png')),'--en'],check=True)
     texture = bpy.data.images.load(str(atlas))
     texture.pack()
 
@@ -41,8 +43,8 @@ def leaf(name,front,back,turn=None):
                     x,y,curve=.007+.386*s,(v-.5)*.511,0
                 verts.append((-x if cover else x,y,z+curve))
                 bend.append(.075*sin(pi*s)*(.75+.37*v))
-                uvs.append(((idx%4+.002+.996*(1-u if reverse else u))/4,
-                            1-(idx//4+.002+.996*(1-v))/2))
+                uvs.append(((idx%3+.002+.996*(1-u if reverse else u))/3,
+                            1-(idx//3+.002+.996*(1-v))/3))
                 if i and j:
                     k=base+j*(n+1)+i
                     face=(k-n-2,k-n-1,k,k-1)
@@ -76,6 +78,7 @@ def leaf(name,front,back,turn=None):
 
 
 leaf('EastCoverInk',1,0)
-leaf('EastFirstSheet',2,3,(108,.069,.065))
-leaf('EastSecondSheet',4,5,(212,.065,.069))
-leaf('EastLastPage',6,None)
+leaf('EastIntroSheet',2,3,(96,.073,.065))
+leaf('EastFirstSheet',4,5,(204,.069,.069))
+leaf('EastSecondSheet',6,7,(308,.065,.073))
+leaf('EastLastPage',8,None)
