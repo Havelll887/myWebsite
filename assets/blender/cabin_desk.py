@@ -213,7 +213,7 @@ def computer_tower():
 def headphones():
     # A walnut stand, padded arch, adjustable brass forks and hollow oval cushions.
     leather = '202f3b'
-    with at((-3.037, 7.804, TOP), radians(14)):
+    with at((-3.06, 7.728, TOP), radians(14)):
         turn(walnut, (0, 0, 0), [(.102, 0), (.104, .012), (.091, .023)], 20, aspect=.79)
         disc(brass, 0, 0, .023, .034, .009)
         disc(bronze, 0, 0, .031, .012, .244)
@@ -384,7 +384,7 @@ def plant(x, y, h, size, pot, count):
 
 
 def coffee():
-    with at((-2.603, 7.758, TOP), radians(48)):
+    with at((-2.603, 7.84, TOP), radians(48)):
         disc(walnut, 0, 0, 0, .105, .009)
         turn(linen, (0, 0, .009), [(.051, 0), (.062, .011), (.069, .138),
                                      (.069, .149), (.06, .149), (.06, .128)], 28, False)
@@ -420,6 +420,64 @@ def notes():
             rod(petrol, (0, -.132, 0), (0, -.112, 0), .01)
 
 
+def speaker(x, y, yaw):
+    # Low two-way monitors keep the sightline over the left cabinet clear.
+    with at((x, y, TOP), radians(yaw)):
+        box(ink, (0, 0, .006), (.163, .167, .012), .004)
+        box('wood:b66635', (0, 0, .127), (.188, .192, .236), .011, 2)
+        box('412b23', (0, -.096, .127), (.165, .007, .214), .003)
+        for s in sides:
+            for t in sides:
+                rod(bronze, (s*.07, -.099, .127+t*.094), (s*.07, -.104, .127+t*.094), .005, 6)
+        # A recessed cone, rubber surround and domed dust cap.
+        with at((0, -.1, .099), pi/2, 'X'):
+            rim = [(.073, 0), (.071, .008), (.064, .008), (.062, .003)]
+            turn(bronze, (0, 0, 0), rim, 20, False)
+            turn('171c20', (0, 0, 0), [(.064, .002), (.059, .012), (.052, .013), (.047, .007)], 20, False)
+            turn('444049', (0, 0, 0), [(.047, .007), (.019, .001)], 20, False)
+            turn('1a2025', (0, 0, 0), [(.023, .001), (.02, .011), (.011, .018)], 16)
+        with at((0, -.1, .197), pi/2, 'X'):
+            disc(brass, 0, 0, 0, .031, .004, 16)
+            disc(ink, 0, 0, .004, .027, .004, 16)
+            turn(bronze, (0, 0, .008), [(.013, 0), (.012, .006), (.006, .011)], 12)
+
+
+def film_camera():
+    # Keep the album artwork exposed. The short sea-green case supports the camera.
+    silver, black = 'metal:e6dac1', '22232a'
+    with at((-.952, 9.62, TOP), radians(6)):
+        box(petrol, (0, 0, .055), (.288, .23, .11), .012, 2)
+        box(sea, (0, 0, .112), (.296, .236, .038), .009, 2)
+        box(brass, (0, -.121, .089), (.046, .01, .051), .004)
+        for s in sides:
+            box(bronze, (s*.127, -.119, .112), (.022, .008, .031), .003)
+        with at((0, .013, .131), radians(19)):
+            box(silver, (0, 0, .074), (.241, .103, .148), .012, 2)
+            box(black, (0, -.001, .067), (.245, .106, .103), .009, 2)
+            box('44312c', (-.096, -.054, .068), (.043, .024, .101), .009)
+            box(ink, (.073, -.053, .134), (.046, .005, .019), .002)
+            box('7097a0', (.07, -.056, .134), (.031, .002, .012))
+            with at((0, 0, .146), pi/2, 'X'):
+                slab(silver, [(-.052, 0), (.052, 0), (.031, .037), (-.031, .037)], 0, .099, .004)
+            box(black, (0, -.051, .163), (.046, .005, .015), .002)
+            for s in sides:
+                disc(black, s*.087, 0, .148, .024, .013, 14)
+                disc(silver, s*.087, 0, .161, .022, .005, 14)
+                disc(bronze, s*.087, 0, .166, .008, .003, 10)
+            disc(brass, -.067, -.035, .148, .011, .008, 10)
+            # Concentric metal mount and focus rings around blue-coated optical glass.
+            with at((0, -.053, .079), pi/2, 'X'):
+                disc(silver, 0, 0, 0, .071, .014)
+                disc(black, 0, 0, .014, .067, .094)
+                for z, c in [(.023, bronze), (.037, '393a3e'), (.081, '393a3e'), (.099, silver)]:
+                    disc(c, 0, 0, z, .068, .005)
+                turn('10191f', (0, 0, 0), [(.067, .108), (.059, .117), (.046, .117), (.042, .108)], 24, False)
+                turn('153345', (0, 0, .108), [(.043, 0), (.036, .006), (.024, .009)], 20)
+                disc('091725', 0, 0, .117, .023, .001)
+                disc('73b6bb', -.017, .016, .118, .008, .001, 10)
+                disc('cee8dc', -.006, .027, .116, .003, .001, 8)
+
+
 def keepsakes():
     with at((-3.036, 6.777, TOP), radians(74)):
         rod(walnut, (0, .116, .005), (0, .032, .159), .013)
@@ -442,15 +500,8 @@ def keepsakes():
             for s in sides:
                 for t in sides:
                     box(brass, (s*.197, t*.14, .068), (.038, .034, .004), .001)
-    # A low enamel case, pen crock and a few differently sharpened pencils.
-    with at((-1.209, 9.62, TOP), -.098):
-        box(petrol, (0, 0, .104), (.394, .295, .208), .018, 3)
-        box(sea, (0, 0, .196), (.401, .299, .052), .015, 2)
-        box(brass, (0, -.152, .166), (.06, .009, .059), .004)
-        for s in sides:
-            box(brass, (s*.171, -.15, .196), (.027, .009, .041), .004)
-        box(walnut, (0, 0, .23), (.144, .035, .022), .007)
-    with at((-.824, 9.757, TOP)):
+    # Pen crock behind the album.
+    with at((-.69, 9.809, TOP)):
         disc('d19856', 0, 0, 0, .091, .188)
         disc(petrol, 0, 0, .007, .092, .17)
         disc(ink, 0, 0, .188, .08, .001)
@@ -553,6 +604,9 @@ def run():
     keepsakes()
     computer_tower()
     headphones()
+    speaker(-3.164, 8.112, 85)
+    speaker(-1.251, 9.633, 3)
+    film_camera()
     objects, tree = assemble(NAMES, images())
     for obj in objects.values():
         obj.location.z += FLOOR
