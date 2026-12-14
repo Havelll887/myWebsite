@@ -21,7 +21,8 @@ GLB = ROOT / "public/models/cabin-desk.glb"
 REVIEW = ROOT / "docs/dawn-bay/reviews/cabin-desk"
 FLOOR, TOP = .33, .785
 NAMES = dict(wood='DeskTimber', paint='DeskDetails', metal='DeskHardware', seat='DeskChair',
-             glow='DeskLamp', main='DeskMain', side='DeskPortrait', photo='DeskFrame', album='DeskAlbum')
+             glow='DeskLamp', indicator='DeskTowerLight', main='DeskMain', side='DeskPortrait',
+             photo='DeskFrame', album='DeskAlbum')
 oak, walnut, honey, dark = ('wood:'+c for c in ('c47946', '985530', 'e6a364', '70402b'))
 sea, petrol, pine, ink = '357373', '234e53', '183c40', '162832'
 brass, bronze = 'metal:f3b454', 'metal:b57236'
@@ -164,6 +165,72 @@ def equipment():
         box(petrol, (.365, .03, .069), (.009, .033, .009), .003)
 
 
+def computer_tower():
+    # Tucked inside the return. Keep the air intake and the side vent in view.
+    light = 'indicator:ffffff'
+    case, recess = '244049', '101b25'
+    with at((-1.257, 9.483, 0), radians(9)):
+        for s in sides:
+            for t in sides:
+                box(ink, (.114*s, .201*t, .021), (.059, .079, .042), .008)
+        box(case, (0, .007, .327), (.318, .527, .59), .018, 2)
+        box(recess, (0, -.255, .306), (.283, .019, .507), .009)
+        for s in sides:
+            box(walnut, (s*.145, -.255, .327), (.024, .03, .541), .006)
+            box(petrol, (s*.16, .007, .32), (.006, .467, .511), .002)
+            for j in range(9):
+                box(ink, (s*.164, .104, .167+j*.021), (.004, .189, .01))
+        # Two recessed fans with swept blades and narrow illuminated rims.
+        for z in (.186, .431):
+            with at((0, -.265, z), pi/2, 'X'):
+                disc('38555f', 0, 0, 0, .116, .004, 28)
+                disc(light, 0, 0, .004, .104, .004, 32)
+                disc(recess, 0, 0, .008, .094, .003, 32)
+                for j in range(7):
+                    with at((0, 0, .012), 2*pi*j/7):
+                        submit('44777e', [(.015, -.004, 0), (.063, -.043, .001), (.086, -.029, .005),
+                                          (.091, .002, .006), (.053, -.004, .004), (.015, .014, 0)],
+                               [(0, 1, 4), (1, 2, 3, 4), (0, 4, 5)])
+                disc(ink, 0, 0, .012, .033, .009)
+                disc(bronze, 0, 0, .021, .022, .003)
+        for x in (-.088, -.03):
+            box(ink, (x, -.258, .582), (.043, .007, .016), .003)
+            box('9cc3bf', (x, -.262, .582), (.028, .002, .005))
+        rod(light, (.092, -.255, .581), (.092, -.263, .581), .015, 16)
+        rod(ink, (.092, -.263, .581), (.092, -.265, .581), .009, 12)
+    groups['indicator'].extras['fixture'] = 'computerFans'
+
+
+def headphones():
+    # A walnut stand, padded arch, adjustable brass forks and hollow oval cushions.
+    leather = '202f3b'
+    with at((-3.037, 7.804, TOP), radians(14)):
+        turn(walnut, (0, 0, 0), [(.102, 0), (.104, .012), (.091, .023)], 20, aspect=.79)
+        disc(brass, 0, 0, .023, .034, .009)
+        disc(bronze, 0, 0, .031, .012, .244)
+        box(oak, (0, 0, .277), (.079, .091, .028), .012, 2)
+        with at((0, 0, .186), pi/2, 'X'):
+            angles = [pi*i/16 for i in range(17)]
+            for c, inner, outer, width in [(leather, .105, .126, .05), (sea, .125, .133, .044)]:
+                arch = [(outer*cos(a), outer*sin(a)) for a in angles]
+                arch += [(inner*cos(a), inner*sin(a)) for a in reversed(angles)]
+                slab(c, arch, 0, width, .003)
+        for s in sides:
+            box(brass, (s*.116, 0, .184), (.023, .052, .026), .006)
+            for t in sides:
+                sweep(brass, [(s*.118, .012*t, .181), (s*.124, .052*t, .153),
+                              (s*.119, .059*t, .116)], .0055)
+            with at((s*.099, 0, .113), s*radians(84), 'Y'):
+                turn(leather, (0, 0, 0), [(.041, 0), (.04, -.025), (.047, -.034),
+                                          (.063, -.034), (.073, -.026), (.073, -.007), (.067, 0)],
+                     18, caps=False, aspect=.81)
+                turn(petrol, (0, 0, 0), [(.067, 0), (.071, .006), (.067, .032), (.057, .044)],
+                     18, aspect=.81)
+                turn(brass, (0, 0, 0), [(.068, .03), (.065, .036)], 18, aspect=.81)
+                turn(oak, (0, 0, 0), [(.056, .044), (.047, .052)], 16, aspect=.81)
+                disc(brass, 0, 0, .052, .017, .003, 12)
+
+
 def chair():
     x, y = -1.63, 7.91
     hide, trim, gilt, wheel = ('seat:'+c for c in ('286063', '174449', 'e5a34e', '1a292e'))
@@ -289,7 +356,7 @@ def plant(x, y, h, size, pot, count):
 
 
 def coffee():
-    with at((-2.651, 7.47, TOP), radians(48)):
+    with at((-2.603, 7.758, TOP), radians(48)):
         disc(walnut, 0, 0, 0, .105, .009)
         turn(linen, (0, 0, .009), [(.051, 0), (.062, .011), (.069, .138),
                                      (.069, .149), (.06, .149), (.06, .128)], 28, False)
@@ -367,7 +434,7 @@ def validate(objects, tree):
     # Include the separate image planes as well as the opaque bodies.
     from mathutils.bvhtree import BVHTree
     surfaces = [tree] + [BVHTree.FromPolygons(groups[k].positions, groups[k].faces)
-                         for k in ('main', 'side', 'photo', 'album', 'glow')]
+                         for k in ('main', 'side', 'photo', 'album', 'glow', 'indicator')]
     eye = local((-1.63, 7.91, 1.58))
     for q in [(-5.92, 6.95, 1.04), (-5.96, 8.8, 1.04), (-9.1, 7.58, 1.58)]:
         delta = local(q)-eye
@@ -445,6 +512,8 @@ def run():
     coffee()
     notes()
     keepsakes()
+    computer_tower()
+    headphones()
     objects, tree = assemble(NAMES, images())
     for obj in objects.values():
         obj.location.z += FLOOR

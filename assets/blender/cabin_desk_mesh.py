@@ -159,6 +159,11 @@ def material(name, key, image):
     bs.inputs['Roughness'].default_value = {'wood': .45, 'metal': .31, 'seat': .5}.get(key, .57)
     if key == 'metal':
         bs.inputs['Metallic'].default_value = .56
+    if key == 'indicator':
+        bs.inputs['Base Color'].default_value = (.025, .16, .17, 1)
+        bs.inputs['Emission Color'].default_value = (.085, .72, .71, 1)
+        bs.inputs['Emission Strength'].default_value = 1.25
+        return mat
     if key == 'glow':
         bs.inputs['Base Color'].default_value = (1, .64, .22, 1)
         bs.inputs['Emission Color'].default_value = (1, .57, .19, 1)
