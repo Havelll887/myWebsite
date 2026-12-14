@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame, useLoader, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DriveSession } from '../../player/Driver';
 import { studio } from '../land';
@@ -7,14 +7,15 @@ import { BookMotion } from './bookMotion';
 
 export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'paused'> }) {
     const { scene, animations } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/cabin-east.glb');
-    const { root, book } = useMemo(() => {
+    const { root, book, spine } = useMemo(() => {
         const root = scene.clone();
-        const clip = animations.find((animation) => animation.name === 'EastOpen');
-        if (!clip) throw new Error('Missing EastOpen in cabin-east.glb');
+        const clip = animations.find((animation) => animation.name === 'EastPortfolio');
+        const spine = root.getObjectByName('EastBook');
+        if (!clip || !spine) throw new Error('Missing EastPortfolio or EastBook in cabin-east.glb');
         root.traverse((node) => {
             node.castShadow = node.receiveShadow = true;
         });
-        return { root, book: new BookMotion(root, clip) };
+        return { root, book: new BookMotion(root, clip), spine };
     }, [scene, animations]);
 
     useFrame((_, delta) => {
@@ -22,5 +23,12 @@ export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'pau
             book.step(session.ray.x - studio.x, session.ray.z - studio.z, Math.min(delta, 0.1));
         }
     });
-    return <primitive object={root} position={[studio.x, studio.floor, studio.z]} dispose={null} />;
+    function turnPage(event: ThreeEvent<MouseEvent>) {
+        if (session.paused || event.delta >= 6 || event.button !== 0) return;
+        const p = spine.worldToLocal(event.point.clone());
+        if (Math.abs(p.x) > 0.4 || Math.abs(p.z) > 0.26 || p.y < -0.02 || p.y > 0.27) return;
+        if (book.turn(p.x > 0 ? 1 : -1)) event.stopPropagation();
+    }
+
+    return <primitive object={root} position={[studio.x, studio.floor, studio.z]} onClick={turnPage} dispose={null} />;
 }

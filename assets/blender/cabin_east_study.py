@@ -127,29 +127,6 @@ def folded_sail(x,y,z,size):
             part(ivory if s>0 else red,tri,[(0,1,2)])
 
 
-def harbour():
-    # Surface of the right page. The shoreline, hills and cut-outs are all real geometry.
-    def shore(t):
-        return .185+.047*sin(t*23)+.012*sin(t*31)
-    for edge_offset,depth,col in ((0,.004,'CD9C59'),(-.007,.005,'76B3A3'),(-.015,.006,'267F89')):
-        points = []
-        for j in range(33):
-            y = (j-16)*.0131
-            w = .052+.013*sin(y*29)+edge_offset
-            points += [(shore(y)+s*w,y,.059+depth) for s in sides]
-        part(col,points,[(i,i+1,i+3,i+2) for i in range(0,64,2)])
-    # A dotted walking route winds from the harbour steps to the lighthouse.
-    route = [(.111,-.185),(.15,-.115),(.244,-.063),(.262,.008),(.309,.047)]
-    for start,end in zip(route,route[1:]):
-        a,b = Vector(start),Vector(end)
-        for t in (.18,.37,.56,.75):
-            tube(gold,[(*a.lerp(b,t+q),.067) for q in (0,.11)],.0015,4)
-    for x,y in route:
-        disc(red,(x,y,.067),.007,.004,10)
-        disc(ivory,(x,y,.0695),.004,.001,8)
-
-
-
 def skyline():
     # Transverse folds on the far bank of the printed map.
     for x,w,h,col in ((.086,.066,.075,'39736C'),(.225,.086,.108,'26586A'),(.315,.056,.066,'629581')):
@@ -213,68 +190,18 @@ def paper_stack(s):
     for j,col in enumerate((paper,'D4B579',ivory,'DCB980',paper)):
         with at((.197*s,0,.034+.006*j),s*(j-2)*.003):
             box(col,(0,0,0),(.362+.001*j,.494,.004),.007,0,1)
-    for y in (-.223,.223):
-        box(gold,(.199*s,y,.0604),(.312,.002,.001))
-    box(gold,(.355*s,0,.0604),(.002,.447,.001))
-    pts = [(s*x,y,z) for x,z in ((.001,.053),(.009,.06),(.017,.061),(.027,.0625),
-                                   (.038,.061),(.046,.0605)) for y in (-.246,.246)]
-    part(ivory,pts,[tuple((k,k+2,k+3,k+1)[::s]) for k in range(0,10,2)],True)
-
-
-def sun_print(color,scale):
-    disc(color,(0,0,.0004),.043*scale,.001,30)
-    for k in range(11):
-        a = pi*k/10
-        tube(color,[(r*scale*cos(a),r*scale*sin(a),.001) for r in (.054,.072 if k%2 else .082)],.0018,4)
-    for j,col in enumerate(('79B2A1','318884',ink)):
-        points = []
-        for i in range(25):
-            x = (i-12)*.011
-            y = -.004-.015*j+.007*sin(.41*i+j*1.47)
-            points += [(x*scale,(y-.022)*scale,.0016+.0005*j),(x*scale,y*scale,.0016+.0005*j)]
-        part(col,points,[(k,k+2,k+3,k+1) for k in range(0,48,2)])
 
 
 def atlas():
-    font_path = Path('C:/Windows/Fonts/simhei.ttf')
-    if '--font' in args:
-        font_path = Path(args[args.index('--font')+1])
-    font = bpy.data.fonts.load(str(font_path))
-    gilt = 'EDBA67'
+    # Divider joints and curved printed surfaces are built after the opaque boards.
+    sheets.append(atlas_frame())
     paper_stack(1)
     tube('244C50',[(0,-.25,.032),(0,.25,.032)],.027,12)
     part('207570',[(-.014,-.214,.023),(-.011,-.346,.002),(.003,-.328,.002),
                    (.018,-.346,.002),(.014,-.214,.023)],[(0,1,2,3,4)])
-    harbour()
-    with moving('EastLeaf',(0,0,.066),'leaf',1,35):
+    with moving('EastLeaf',(0,0,.071),lambda f: ((0,0,0),(0,pi*(1-ease(f,0,32)),0),(1,1,1))):
         paper_stack(-1)
-        with at((-.199,0,.003),ry=pi):
-            for y in (-.224,.224):
-                box(gilt,(0,y,0),(.325,.002,.001))
-            for x in (-.162,.162):
-                box(gilt,(x,0,0),(.002,.448,.001))
-            with at((0,.087,0)):
-                sun_print(gilt,.942)
-            label('敖越的空间手记',(0,-.052,.0008),.261,ivory,font)
-            label('A O   Y U E    /    F I E L D   N O T E S',(0,-.124,.001),.241,gilt)
-        # Based on the public introduction in src/views/bay/copy.ts. No dates or employers.
-        with at((-.196,0,.0613)):
-            with at((0,.163,0)):
-                sun_print(gold,.56)
-            label('敖越',(0,.079,0),.114,ink,font)
-            label('Web 3D · 全栈开发',(0,.022,0),.221,'1F5D5B',font)
-            box(gold,(0,-.013,0),(.251,.0016,.001))
-            for i,(number,title,width) in enumerate((('01','三维地图',.119),
-                    ('02','BIM / GIS',.135),('03','手持扫描',.119),('04','3DGS 重建',.151))):
-                y=-.051-.044*i
-                label(number,(-.105,y,0),.033,'A94A28')
-                label(title,(-.059+width/2,y,0),width,ink,font)
-    with moving('EastRidge',(0,.184,.066),'fold',37,50):
-        skyline()
-    with moving('EastCity',(0,0,.061),'lift',42,67):
-        city()
-    with moving('EastBridge',(0,0,.066),'lift',53,73):
-        crossing()
+    run_path(str(source.with_name('cabin_east_projects.py')),init_globals=globals())
 
 
 with at((15.445,6.875,0)):

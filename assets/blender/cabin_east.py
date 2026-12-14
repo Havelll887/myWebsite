@@ -78,7 +78,8 @@ anchors = {}
 joints = {}
 scene = bpy.context.scene
 scene.render.fps = 24
-scene.frame_start,scene.frame_end = 1,73
+scene.frame_start,scene.frame_end = 0,308
+sheets = []
 
 
 @contextmanager
@@ -98,12 +99,16 @@ def anchor(name, p, yaw=0):
     anchors[name] = (transform @ Vector(p), transform.to_euler().z + yaw)
 
 
+def atlas_frame():
+    return transform.copy()
+
+
 @contextmanager
-def moving(name, pivot, motion, start, end):
+def moving(name, pivot, pose):
     """Build one local mesh at its paper hinge, independent of static batching."""
     global transform, room
     parent,area = transform,room
-    joints[name] = (parent @ Matrix.Translation(pivot),motion,start,end)
+    joints[name] = (parent @ Matrix.Translation(pivot),pose)
     room = name
     transform = Matrix.Translation(-Vector(pivot))
     try:
@@ -112,22 +117,21 @@ def moving(name, pivot, motion, start, end):
         transform,room = parent,area
 
 
-def animate(obj,base,motion,start,end):
+def ease(frame,begin,end):
+    t = min(1,max(0,(frame-begin)/(end-begin)))
+    return t*t*(3-2*t)
+
+
+def animate(obj,base,pose):
+    """Key only changed channels. Each pose is relative to a local paper hinge."""
     obj.rotation_mode = 'QUATERNION'
-    obj.location = base.translation
-    # Sample the spine rotation, fold and lift on the same reversible timeline.
     for frame in range(scene.frame_start,scene.frame_end+1):
-        t = min(1,max(0,(frame-start)/(end-start)))
-        k = t*t*(3-2*t)
-        if motion == 'lift':
-            obj.rotation_quaternion = base.to_quaternion()
-            obj.scale.z = .002+.998*k
-            path = 'scale'
-        else:
-            angle,axis = (pi,'Y') if motion == 'leaf' else (pi/2,'X')
-            obj.rotation_quaternion = base.to_quaternion() @ Matrix.Rotation(angle*(1-k),4,axis).to_quaternion()
-            path = 'rotation_quaternion'
-        obj.keyframe_insert(data_path=path,frame=frame)
+        offset,rotation,scale = pose(frame)
+        obj.location = base @ Vector(offset)
+        obj.rotation_quaternion = base.to_quaternion() @ Euler(rotation).to_quaternion()
+        obj.scale = scale
+        for path in ('location','rotation_quaternion','scale'):
+            obj.keyframe_insert(data_path=path,frame=frame)
 
 
 def part(c, points, faces, smooth=False, shade=None, uv=None):
@@ -329,11 +333,12 @@ room = 'EastCinema'
 with at((0,0,F)):
     run_path(str(source.with_name('cabin_east_cinema.py')),init_globals=globals())
 build()
+run_path(str(source.with_name("cabin_east_pages.py")),init_globals=globals())
 scene.frame_set(scene.frame_start)
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_vertex_color='ACTIVE',
                           export_all_vertex_colors=False,export_image_format='AUTO',
                           export_animations=True,export_animation_mode='ACTIVE_ACTIONS',
-                          export_nla_strips_merged_animation_name='EastOpen',
+                          export_nla_strips_merged_animation_name='EastPortfolio',
                           export_current_frame=True,export_yup=True)
-if '--review' in args:
+if '--review' in args or '--motion' in args:
     run_path(str(source.with_name('cabin_east_review.py')),init_globals=globals())

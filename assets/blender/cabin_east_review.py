@@ -5,7 +5,7 @@ from random import Random
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=str(target))
-scene.frame_set(73)
+scene.frame_set(92)
 bpy.ops.import_scene.gltf(filepath=str(root/'public/models/bay-cabin.glb'))
 for obj in scene.objects:
     if 'Glass' in obj.name:
@@ -114,7 +114,7 @@ for i in range(132):
 
 
 def render(path,w,h,p,aim,lens,aperture):
-    path = path.with_name(f'view-{lens}.exr')
+    path = path.with_name(f'view-{lens}-{scene.frame_current}.exr')
     scene.render.resolution_x, scene.render.resolution_y = w,h
     cam.lens = lens
     point(scene.camera,p,aim)
@@ -130,33 +130,71 @@ def render(path,w,h,p,aim,lens,aperture):
     return buf.reshape(h,w,4)
 
 
+def proof(data,filename):
+    height,width = data.shape[:2]
+    image = bpy.data.images.new('East',width=width,height=height,float_buffer=True)
+    image.pixels.foreach_set(data.ravel())
+    scene.render.image_settings.file_format = 'JPEG'
+    scene.render.image_settings.quality = 96
+    image.save_render(str(review/filename),scene=scene)
+    bpy.data.images.remove(image)
+    scene.render.image_settings.file_format = 'OPEN_EXR'
+
+
 review.mkdir(parents=True,exist_ok=True)
 with TemporaryDirectory(dir=review) as folder:
     stage = Path(folder)/'frame.exr'
     sun = light('SUN',(23,5.5,4.6),(16,7,0),(1,.797,.516),6.0,.051)
     window = light('AREA',(16,9.62,3),(15,6,.6),(1,.91,.735),97,3.5)
     fill = light('AREA',(13.4,5.22,3.3),(16,8,.4),(1,.829,.578),144,3.5)
-    main = render(stage,1280,844,(12.53,4.3,1.88),(16.27,8.06,1.09),23.4,1.38)
-    book = render(stage,1280,844,(15.484,6.187,1.647),(15.445,6.85,.861),33.3,9)
     if '--motion' in args:
         # Render the actual imported clip, with a pause before and after the approach.
         scene.render.use_persistent_data = True
-        scene.cycles.samples = 8
-        scene.render.resolution_x,scene.render.resolution_y = 960,640
-        scene.frame_start,scene.frame_end = -10,94
-        cam.lens = 31.6
+        scene.cycles.samples = 7
+        scene.render.resolution_x,scene.render.resolution_y = 1152,768
+        scene.frame_start,scene.frame_end = 0,308
+        cam.dof.use_dof = True
+        cam.dof.focus_distance = 1.02
         cam.dof.aperture_fstop = 12
-        point(scene.camera,(15.452,6.178,1.648),(15.445,6.831,.945))
+        point(scene.camera,(15.49,6.24,1.715),(15.445,6.816,.919))
+        # Leave headroom for the raised paper, then settle back at reading distance.
+        for f,wide in ((0,0),(12,1),(20,1),(38,0),(92,0),(117,1),(127,1),
+                       (145,0),(194,0),(221,1),(231,1),(249,0),(308,0)):
+            cam.lens = 33.2-8.4*wide
+            cam.shift_y = .109*wide
+            cam.keyframe_insert(data_path='lens',frame=f)
+            cam.keyframe_insert(data_path='shift_y',frame=f)
         scene.render.image_settings.file_format = 'FFMPEG'
         scene.render.ffmpeg.format = 'MPEG4'
         scene.render.ffmpeg.codec = 'H264'
         scene.render.ffmpeg.constant_rate_factor = 'HIGH'
-        scene.render.filepath = str(review/'east-book.mp4')
+        scene.render.filepath = str(Path(folder)/'turn.mp4')
         bpy.ops.render.render(animation=True)
+        # Add reading pauses to the video only. Three.js waits for an actual page tap.
+        import subprocess
+        encoder = args[args.index('--ffmpeg')+1] if '--ffmpeg' in args else 'ffmpeg'
+        pauses = "setpts='(N+60*gt(N,92)+60*gt(N,194))/(24*TB)',fps=24"
+        pauses += ',tpad=start_mode=clone:start=14:stop_mode=clone:stop=72'
+        subprocess.run([encoder,'-loglevel','error','-y','-i',scene.render.filepath,
+                        '-vf',pauses,'-c:v','libx264','-crf','16','-pix_fmt','yuv420p',
+                        '-movflags','+faststart',str(review/'east-book.mp4')],check=True)
         scene.render.image_settings.file_format = 'OPEN_EXR'
         scene.render.use_persistent_data = False
         scene.cycles.samples = 24
-        scene.frame_set(73)
+        cam.animation_data_clear()
+        cam.shift_y = 0
+        scene.frame_set(92)
+        if '--review' not in args:
+            raise SystemExit(0)
+    spreads = np.full((1696,2568,4),(.016,.026,.03,1),dtype='f')
+    for frame,left,bottom in ((0,0,852),(92,1288,852),(194,0,0),(308,1288,0)):
+        scene.frame_set(frame)
+        spreads[bottom:bottom+844,left:left+1280] = render(
+            stage,1280,844,(15.49,6.24,1.715),(15.445,6.835,.89),33.8,11)
+    proof(spreads,'east-portfolio.jpg')
+    book = spreads[852:,1288:]
+    scene.frame_set(92)
+    main = render(stage,1280,844,(12.53,4.3,1.88),(16.27,8.06,1.09),23.4,1.38)
     sky.inputs[1].default_value = .105
     fill.energy = window.energy = sun.energy = 0
     for s in sides:
@@ -180,8 +218,4 @@ sheet[:844,:1280] = cinema
 sheet[532:844,1288:] = cabinet
 sheet[:524,1288:1924] = ps
 sheet[:524,1932:] = switch
-image = bpy.data.images.new('East',width=2568,height=1696,float_buffer=True)
-image.pixels.foreach_set(sheet.ravel())
-scene.render.image_settings.file_format = 'JPEG'
-scene.render.image_settings.quality = 96
-image.save_render(str(review/'east.jpg'),scene=scene)
+proof(sheet,'east.jpg')
