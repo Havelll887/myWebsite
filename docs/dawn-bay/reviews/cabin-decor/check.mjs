@@ -54,7 +54,7 @@ for (const [name, x, z, radius, yaw] of [
         const ray = new Raycaster(at.clone().add(new Vector3(0, 1, 0)), new Vector3(0, -1, 0));
         const [hit] = ray.intersectObject(obj, true);
         near(hit.point.distanceTo(at), 0);
-        assert.equal(hit.object.name, name + (anchor === 'Heel' ? 'Wood' : 'Cloth'));
+        assert.equal(hit.object.name, name + 'Cloth');
     }
     const copy = obj.clone();
     copy.position.set(0, 0, 0);
@@ -62,6 +62,15 @@ for (const [name, x, z, radius, yaw] of [
     copy.updateMatrixWorld(true);
     const local = bounds(copy);
     near(local.min.y, 0);
+    // Check the full width at the fold, calf and foot end, including both sides.
+    for (const z of [.398, .53, .66, .768, .785]) {
+        for (const x of [-.30, 0, .30]) {
+            const ray = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0));
+            const [top] = ray.intersectObject(copy, true);
+            assert.equal(top.object.name, name + 'Cloth');
+            assert.ok(top.point.y > .34);
+        }
+    }
     // Separating plane perpendicular to the long axis, with a 440 mm tabletop radius.
     const table = obj.worldToLocal(point('TerraceTable'));
     const clearance = table.z - .44 - local.max.z;

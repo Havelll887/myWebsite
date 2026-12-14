@@ -1,6 +1,6 @@
-# 曦光海湾 · 露台与公共区软装 03
+# 曦光海湾 · 露台与公共区软装 04
 
-![海侧露台的两把柚木排板躺椅与茶桌](./preview.jpg)
+![海侧露台的两把柚木躺椅，米白坐垫铺满腿托](./preview.jpg)
 
 [独立模型](../../../../public/models/cabin-decor.glb) · [后台建模](../../../../assets/blender/cabin_decor.py) · [预览脚本](../../../../assets/blender/cabin_decor_preview.py) · [Three.js 检查](./check.mjs)
 
@@ -35,7 +35,7 @@ chair.updateMatrixWorld(true);
 ```
 
 - `TerraceChairASeat` 和 `TerraceChairBSeat` 都在各自椅内 (0, 0.48, 0.09)，表示座垫上表面，坐高 0.48 米。A、B 的小屋局部 Y 轴转角分别为 −2.05 和 −0.895 弧度，坐向分别为 (−0.8874, 0, −0.4611) 与 (−0.7802, 0, 0.6255)。可用锚点的 getWorldPosition 和 getWorldDirection 取父节点变换后的坐点与朝向。骨盆偏移由 Ray 的后续坐姿决定。
-- 靠背相对竖直方向后倾 40°。两椅都提供同名后缀的头枕与脚跟参考点。`TerraceChairAHead`、`TerraceChairBHead` 位于各自椅内 (0, 1.0420, −0.3203)，`TerraceChairAHeel`、`TerraceChairBHeel` 位于腿托最前端木板的上表面 (0, 0.3024, 0.7680)。这些点用于对齐姿态，未包含角色动画。
+- 靠背相对竖直方向后倾 40°。两椅都提供同名后缀的头枕与脚跟参考点。`TerraceChairAHead`、`TerraceChairBHead` 位于各自椅内 (0, 1.0420, −0.3203)。坐垫从座面连续铺到腿托前缘，脚跟处厚 0.092 米。`TerraceChairAHeel`、`TerraceChairBHeel` 随垫面抬高至 (0, 0.3944, 0.7680)。这些点用于对齐姿态，未包含角色动画。
 - `TeaService` 在茶盘中心 (−6.96, 0.782, −7.91)。茶饮与玻璃分开批绘，保留透明材质。
 - `FrontWindowVinyl` 位于唱片轴心 (10.173, 1.20, 4.85)，后续可绕该节点本地 Y 轴旋转黑胶。`FrontWindowTea` 在茶柜托盘内 (9.129, 1.12, 4.855)。
 
@@ -49,4 +49,4 @@ node docs/dawn-bay/reviews/cabin-decor/check.mjs
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python assets/blender/cabin_decor_preview.py -- --terrace
 ```
 
-GLB 共 2,529,780 字节、58,703 个三角形、14 个单材质网格。已用项目 Three.js GLTFLoader 校验坐向、三处姿态参考点向下射线、椅子独立克隆、桌沿间距、柜体边界和建议碰撞范围。对西门接近、窗侧通行、前廊返回、正门和影院五条路线按至多 5 厘米步长抽查，最近处距本模块实物包围 0.679 米，超过 Ray 的 0.63 米避让半径。结果仅覆盖本模块。网页实时日夜观感和实际行走留待整合后核对。
+GLB 共 2,582,336 字节、60,719 个三角形、14 个单材质网格。已用项目 Three.js GLTFLoader 校验坐向、三处姿态参考点向下射线、椅子独立克隆、桌沿间距、柜体边界和建议碰撞范围。每把椅子沿膝弯至脚端另取 15 个点，确认腿托中间和两侧首先接触软垫。对西门接近、窗侧通行、前廊返回、正门和影院五条路线按至多 5 厘米步长抽查，最近处距本模块实物包围 0.679 米，超过 Ray 的 0.63 米避让半径。结果仅覆盖本模块。网页实时日夜观感和实际行走留待整合后核对。

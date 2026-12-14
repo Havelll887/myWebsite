@@ -168,6 +168,7 @@ class Batch:
 slope = 50*pi/180
 slats = [i*.072-.666 for i in range(23)]
 head_station = .797
+heel_padding = .092
 
 
 def deck(s):
@@ -271,14 +272,22 @@ def teak_frame(parent):
 
 
 def seat_cushion(b):
-    # The loose cushion stops just beyond the knee. Its top centre meets the
-    # original seat anchor while the timber stays visible along all four edges.
+    # One continuous pad over the seat and roll-down leg rest. Follow the
+    # planks at the knee, pulling the cover in slightly along the stitched fold.
     rows = [(.067,.521,.017,.261),(.055,.511,.043,.303),(.016,.481,.063,.333),
             (-.038,.445,.063,.339),(-.09,.427,.053,.341),(-.161,.436,.057,.341),
-            (-.246,.455,.057,.341),(-.32,.467,.055,.34),(-.365,.467,.051,.337),
-            (-.405,.464,.04,.313),(-.421,.459,.014,.274)]
+            (-.246,.455,.057,.344),(-.32,.472,.055,.347)]
+    for s,thickness,w in ((-.252,.099,.347),(-.276,.093,.346),(-.291,.081,.341),
+                          (-.296,.077,.34),(-.301,.081,.341),(-.32,.096,.347),
+                          (-.368,.106,.35),(-.45,.112,.351),(-.535,.11,.351),
+                          (-.607,.103,.35),(-.641,.099,.348),(slats[0],heel_padding,.344)):
+        y,z,_ = deck(s)
+        rows.append((y,z+thickness/2-.002,thickness/2+.002,w))
+    # Round over the leading edge, keeping the welt inside the timber footprint.
+    rows.extend([(-.785,.344,.039,.334),(-.797,.345,.026,.32),(-.8,.345,.012,.301)])
     b.grid([[(w*spow(cos(t),.49),y,z+d*spow(sin(t),.67)) for t in circle(32)]
-            for y,z,d,w in rows],lambda i,j: "FFF0D4" if j<16 else "EACD9D",caps=True)
+            for y,z,d,w in rows],lambda i,j: "EACD9D" if j>=16 else
+            ("EED7AF" if i in (10,11) else "FFF0D4"),caps=True)
     for sign in sides:
         b.tube([(sign*w,y,z) for y,z,d,w in rows],.0045,sea,5)
     for y,z,d,w in (rows[0],rows[-1]):
@@ -353,7 +362,8 @@ def chair(name, u, v, angle, first):
     chair_root = placed(name,u,v,angle)
     node(name+'Seat', chair_root, (0,-.09,.48))
     node(name+'Head', chair_root, pad_point(deck(head_station),0,.082+.086*sqrt(1-.23**2)))
-    node(name+'Heel', chair_root, pad_point(deck(slats[0]),0,0))
+    y,z,_ = deck(slats[0])
+    node(name+'Heel', chair_root, (0,y,z+heel_padding))
     teak_frame(chair_root)
     b = Batch()
     seat_cushion(b)
