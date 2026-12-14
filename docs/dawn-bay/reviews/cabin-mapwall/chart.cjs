@@ -79,7 +79,7 @@ for (let i = 0; i < 1600; i++) {
 }
 for (let i = 0; i < 24; i++) {
     c.save();
-    c.translate(1822, 656);
+    c.translate(1872, 697);
     c.rotate(i * tau / 24);
     paint('M0 0H2130', null, '#ffecad45', 1.2);
     c.restore();
@@ -273,7 +273,7 @@ for (const [x, y, r] of [[360,324,1],[407,294,.76],[315,300,.56],[1448,315,.75],
     at(x, y, r, () => paint('M-25 -10Q-8 -14 0 0Q8 -16 24 -15', null, ink, 4));
 }
 
-at(1822, 656, 1, () => {
+at(1872, 697, 0.6, () => {
     oval(0, 0, 118, 118, '#12465cba', gold, 3);
     for (const r of [106, 75, 66]) oval(0, 0, r, r, null, cream, 1.8);
     for (let i = 0; i < 72; i++) {

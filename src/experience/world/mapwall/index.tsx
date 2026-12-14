@@ -19,9 +19,18 @@ const oakFinish: Modify = (shader, renderer) => {
         `
         float under=1.-smoothstep(.0,.115,abs(q.y-.814));
         float setback=1.-smoothstep(-10.18,-9.69,q.z);
-        if(q.x<3.34 && q.y>.87){
+        if((q.x<3.34 || q.x>8.88) && q.y>.87){
             float ledge=q.y<1.369?1.338:q.y<1.962?1.931:q.y<2.489?2.458:3.007;
             outgoingLight*=1.-setback*(.36+.38*(1.-smoothstep(.0,.2,ledge-q.y)));
+            float shelfBase=q.y<1.369?.88:q.y<1.962?1.4:q.y<2.489?1.993:2.52;
+            outgoingLight*=.73+.27*smoothstep(.0,.074,abs(q.y-shelfBase));
+            float spine=smoothstep(-9.77,-9.7,q.z);
+            outgoingLight+=spine*diffuseColor.rgb*vec3(.18,.14,.084)*smoothstep(.0,.86,N.z);
+        }
+        if(q.z> -9.89 && (abs(q.x-3.637)<.16 || abs(q.x-9.19)<.148)){
+            bool glaze=q.x<5.?q.y>1.1&&q.y<1.30:q.y>2.52&&q.y<2.718;
+            if(glaze && pigment.g<max(pigment.r,pigment.b))
+                outgoingLight+=vec3(.32,.26,.15)*pow(max(0.,dot(N,normalize(vec3(-.4,.17,.9)))),31.);
         }
         float beam=min(abs(q.x-2.125),abs(abs(q.x-6.105)-1.15));
         float depth=max(3.8-q.y,0.);
@@ -59,11 +68,11 @@ const chartFinish: Modify = (shader) => {
 };
 
 // Sibling of GrandClock inside Studio's floor-corrected group.
-export function MapWall() {
+export function MapWall({ withCompanion = false }: { withCompanion?: boolean }) {
     const chart = useLoader(TextureLoader, process.env.PUBLIC_URL + '/models/cabin-mapwall-chart.webp');
     chart.colorSpace = SRGBColorSpace;
     chart.anisotropy = 4;
-    const parts = useMemo(buildMapWall, []);
+    const parts = useMemo(() => buildMapWall(withCompanion), [withCompanion]);
     useEffect(() => () => Object.values(parts).forEach(geometry => geometry.dispose()), [parts]);
 
     return (
