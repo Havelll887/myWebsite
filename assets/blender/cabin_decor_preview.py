@@ -19,19 +19,11 @@ scene = bpy.context.scene
 for file in ("bay-cabin.glb", "cabin-decor.glb"):
     bpy.ops.import_scene.gltf(filepath=str(root / "public/models" / file))
 
-# Optional comparison only. Apply transforms in this temporary scene after import.
-study = "--layout-study" in sys.argv
-if study:
-    for key, (u,v,angle) in {
-        "TerraceChairA": (-5.98, -6.9, 1.71),
-        "TerraceChairB": (-6.13, -9.01, 1.405),
-        "TerraceTable": (-6.36, -7.94, 0),
-        "TerraceDaisies": (-6.66, -6.24, 0),
-    }.items():
-        obj = bpy.data.objects[key]
-        obj.location = (u,-v,.33)
-        obj.rotation_mode = 'XYZ'
-        obj.rotation_euler = (0,0,-angle)
+# Preview the transforms and embedded surfaces directly from the web asset.
+for key in ('BayDecor_Teak','BayDecor_Canvas'):
+    mat = bpy.data.materials[key]
+    tex = next(n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE')
+    assert tuple(tex.size) == (256,256) and tex.has_data, key
 
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 24
@@ -104,12 +96,22 @@ def panel(path, label, size, at, target, lens, near, names):
     return pixels.reshape(height,width,4)
 
 
+def save_panel(out,file):
+    result = bpy.data.images.new("CabinDecor",width=out.shape[1],height=out.shape[0],float_buffer=True)
+    result.pixels.foreach_set(out.ravel())
+    scene.render.image_settings.file_format = 'JPEG'
+    scene.render.image_settings.quality = 95
+    result.save_render(str(reviews / file),scene=scene)
+    bpy.data.images.remove(result)
+    scene.render.image_settings.file_format = 'OPEN_EXR'
+
+
 with TemporaryDirectory(dir=reviews, ignore_cleanup_errors=True) as scratch:
     path = Path(scratch)
     # Camera over the seaward handrail. Its near plane cuts the rail, not the mat.
     out = panel(path,"terrace",(1568,1120),(-8.85,6.03,2.96),(-6.17,7.55,.673),34.5,2.74,
                 ("TerraceChairA","TerraceChairB","TerraceTable","TerraceDaisies"))
-    if not study and "--terrace" not in sys.argv:
+    if "--terrace" not in sys.argv:
         out = np.pad(out, ((0,0),(0,1104),(0,0)), constant_values=.85)
         out[:,:,3] = 1
         out[376:,1576:] = panel(path,"console",(1096,744),(8.936,-2.175,1.938),(9.4,-4.855,1.09),33.3,.1,
@@ -119,8 +121,12 @@ with TemporaryDirectory(dir=reviews, ignore_cleanup_errors=True) as scratch:
         out[:368,2128:] = panel(path,"album",(544,368),(9.578,-3.793,.799),
                                 (9.394,-4.696,.72),45,.1,())
 
-    result = bpy.data.images.new("CabinDecor",width=out.shape[1],height=out.shape[0],float_buffer=True)
-    result.pixels.foreach_set(out.ravel())
-    scene.render.image_settings.file_format = 'JPEG'
-    scene.render.image_settings.quality = 95
-    result.save_render(str(reviews / ("layout-study.jpg" if study else "preview.jpg")),scene=scene)
+    save_panel(out,"preview.jpg")
+    if "--rocker" in sys.argv:
+        # Inspect the clear side of the second chair without the table in projection.
+        for key in ("TerraceChairA","TerraceTable","TerraceDaisies"):
+            for obj in bpy.data.objects[key].children_recursive:
+                obj.hide_render = True
+        side = panel(path,"rocker",(1176,784),(-7.33,11.57,1.075),(-6.18,9,.846),
+                     47,1.94,("TerraceChairB",))
+        save_panel(side,"rocker.jpg")
