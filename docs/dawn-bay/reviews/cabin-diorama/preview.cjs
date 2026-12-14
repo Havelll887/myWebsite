@@ -12,7 +12,7 @@ const modules = {
     controls: path.join(three, '../examples/jsm/controls/OrbitControls.js'),
 };
 for (const file of ['batch', 'surfaceMap', 'studioPlan']) modules['../' + file] = path.join(world, file + '.ts');
-for (const file of ['plan', 'kit', 'coast', 'town', 'transport', 'index'])
+for (const file of ['plan', 'kit', 'coast', 'town', 'transport', 'index', 'labels'])
     modules['./' + file] = path.join(world, 'diorama', file + '.ts');
 
 const sources = Object.entries(modules).map(([key, file]) => {
@@ -27,6 +27,7 @@ function preview() {
     const T = require('three');
     const { OrbitControls } = require('controls');
     const { createDiorama } = require('./index');
+    const { createDioramaLabels } = require('./labels');
     const params = new URLSearchParams(location.search);
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -37,6 +38,7 @@ function preview() {
     document.body.appendChild(renderer.domElement);
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 0.05, 80);
     const model = createDiorama();
+    const labels = createDioramaLabels(document.body, model);
     const pivot = new T.Group();
     pivot.position.copy(model.root.position).negate();
     pivot.add(model.root);
@@ -72,7 +74,8 @@ function preview() {
     resize();
     const dusk = 0.19;
     let day = Number(params.get('day') ?? dusk);
-    let running = !params.has('t'), seconds = Number(params.get('t') ?? 16);
+    let running = !params.has('t') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let seconds = Number(params.get('t') ?? (running ? 3 : 10.5));
     let time = performance.now(), pending = false;
     function setLight() {
         light.intensity = 0.62 + 3.25 * Math.sqrt(day);
@@ -99,6 +102,7 @@ function preview() {
         model.update(seconds, day);
         controls.update();
         renderer.render(scene, camera);
+        labels.update(camera);
         if (running) requestDraw();
     }
     controls.addEventListener('change', requestDraw);
@@ -111,7 +115,10 @@ function preview() {
 const html = `<!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>曦光海湾 · 主厅沙盘</title><style>
-body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 48% 44%,#537071 0,#2a4148 49%,#0e1c28 96%)}
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 48% 44%,#114d67,#07243a 56%,#020d1b 95%)}
+body::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+background:linear-gradient(#4fb0da0e 1px,transparent 1px),linear-gradient(90deg,#4fb0da0e 1px,transparent 1px);
+background-size:44px 44px;mask-image:radial-gradient(ellipse,#000 41%,#0005)}
 canvas{display:block}</style><body><script>
 const modules = {}, require = name => modules[name];
 ${sources.join('\n')}

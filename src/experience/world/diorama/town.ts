@@ -13,6 +13,17 @@ function block(kit: Kit, x: number, z: number, w: number, d: number, floors: num
     const h = floors * 0.069 + 0.032, tint = stone[Math.floor(kit.random() * stone.length)];
     kit.shadows.push([x, z, Math.hypot(w, d) * 0.91]);
     const base: XYZ = [x, bank, z];
+    // Trace only the skyline and vertical corners, leaving the glazing clear.
+    const corner = (i: number, y: number): XYZ => {
+        const a = ((i + 1) % 4 < 2 ? 1 : -1) * (w / 2 + 0.013);
+        const b = (i % 4 < 2 ? 1 : -1) * (d / 2 + 0.013);
+        return [x + a * Math.cos(angle) + b * Math.sin(angle), bank + y,
+            z - a * Math.sin(angle) + b * Math.cos(angle)];
+    };
+    for (let i = 0; i < 4; i++) {
+        const top = corner(i, h + 0.012);
+        kit.outlines.push(...top, ...corner(i + 1, h + 0.012), ...top, ...corner(i, 0.01));
+    }
     b.place([0, 0, 0], base, angle, () => {
         b.box('#c5b196', [0, 0.006, 0], [w + 0.087, 0.012, d + 0.087]);
         b.box(tint, [0, h / 2, 0], [w, h, d]);
@@ -50,7 +61,7 @@ function block(kit: Kit, x: number, z: number, w: number, d: number, floors: num
                             const center: XYZ = [u, j * 0.069 + 0.037, front + 0.002];
                             const size: XYZ = [j ? 0.034 : 0.039, j ? 0.038 : 0.036, 1];
                             if (kit.random() < (j ? 0.47 : 0.21)) b.add(panel, '#305466', center, size);
-                            else lit.add(panel, lampColors[Math.floor(kit.random() * 4)], center, size);
+                            else lit.add(panel, lampColors[Math.floor(kit.random() * lampColors.length)], center, size);
                         }
                     });
                 });

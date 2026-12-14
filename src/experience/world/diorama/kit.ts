@@ -16,6 +16,7 @@ export class Kit {
     model = new Batch();
     lit = new Batch();
     glints: number[] = [];
+    outlines: number[] = [];
     shadows: XYZ[] = []; // ground x, z, radius
     private seed = 2817;
 

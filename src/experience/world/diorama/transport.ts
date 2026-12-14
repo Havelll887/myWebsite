@@ -1,6 +1,6 @@
 import {
     type CatmullRomCurve3, Color, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-    type Material, RingGeometry, Float32BufferAttribute, Vector3,
+    type Material, RingGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, DoubleSide, AdditiveBlending,
 } from 'three';
 import { Batch, type XYZ } from '../batch';
 import { amber, copper, cream, gold, heading, iron, type Kit, petrol, strip, white } from './kit';
@@ -15,6 +15,7 @@ function deck(kit: Kit, path: CatmullRomCurve3, railway: boolean) {
         strip(b, cream, path, 0.024, s * w, 0.009);
         strip(b, '#f2dfb8', path, 0.009, s * (railway ? 0.032 : 0.093), 0.001);
         if (railway) strip(b, gold, path, 0.009, s * w, 0.03);
+        else strip(kit.lit, '#4cd3ff', path, 0.013, s * w, 0.012);
     }
     for (let j = 0; j < 76; j++) {
         const p = along(path, j / 76);
@@ -109,15 +110,19 @@ function traffic(material: Material) {
         const step = 0.297 / rail.getLength();
         for (let i = 0; i < 3; i++)
             train.setMatrixAt(i, pose(rail, step * (i + 0.5) + travel * (1 - 3 * step), 0, i === 0));
+        let bridgeCars = 0;
         for (let i = 0; i < cars.count; i++) {
             const t = (seconds * 0.074 + i / 10) % 1, reverse = i % 2 === 0;
             const m = pose(viaduct, reverse ? 1 - t : t, reverse ? -0.051 : 0.051, reverse);
             const fade = Math.min(1, t * 30, (1 - t) * 30);
+            const x = m.elements[12];
+            if (x >= 0.968 && x <= 2.858) bridgeCars++;
             cars.setMatrixAt(i, m.scale(new Vector3(fade, fade, fade)));
         }
         train.instanceMatrix.needsUpdate = cars.instanceMatrix.needsUpdate = true;
         van.matrix.copy(pose(state.returnTrip ? bypass : direct, state.progress, 0, state.returnTrip));
         van.matrixWorldNeedsUpdate = true;
+        return bridgeCars;
     }
     return { cars, train, van, update };
 }
@@ -138,7 +143,7 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
             const a = along(path, t), b = along(path, t + 0.021);
             kit.model.beam('#f3d698', a.toArray(), b.toArray(), 0.007);
             if (i % 3 === 0) kit.lamp(along(path, t, main ? -0.116 : 0.116).toArray(), 0.074);
-            if (main) red.beam('#ff5f28', along(path, t, 0, 0.009).toArray(),
+            if (main) red.beam('#ffffff', along(path, t, 0, 0.009).toArray(),
                 along(path, t + 0.027, 0, 0.009).toArray(), 0.032);
         }
     }
@@ -150,12 +155,23 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
     for (const s of [-1, 1]) {
         const p: XYZ = [x + 0.19 * s, street + 0.074, z - 0.047 * s];
         kit.model.pole(petrol, p, 0.013, 0.15, 1, 6);
-        red.pole('#ff5815', [p[0], p[1] + 0.09, p[2]], 0.03, 0.061, 1, 8);
+        red.pole('#ffffff', [p[0], p[1] + 0.09, p[2]], 0.03, 0.061, 1, 8);
     }
     const glow = (color: string) => new MeshBasicMaterial({ color, vertexColors: color === 'white',
         transparent: true, depthWrite: false, toneMapped: false });
     const alarm = new Mesh(red.geometry(), glow('white'));
     const detour = new Mesh(green.geometry(), glow('white'));
+    const clock = { value: 0 };
+    detour.material.onBeforeCompile = shader => {
+        shader.uniforms.phase = clock;
+        shader.vertexShader = 'varying float u;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nu=position.x*.67+position.z*.34;');
+        shader.fragmentShader = 'varying float u;uniform float phase;\n' + shader.fragmentShader.replace(
+            '#include <opaque_fragment>', `
+                float pulse = pow(.5+.5*cos(u*16.+phase*6.),5.);
+                outgoingLight += vec3(.66,.23,.29)*pulse;
+                #include <opaque_fragment>`);
+    };
     const pool = new RingGeometry(0, 1, 36, 7);
     const positions = pool.attributes.position, colors: number[] = [];
     const deep = new Color('#136793'), edge = new Color('#63deed');
@@ -168,7 +184,23 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
     pool.computeBoundingSphere();
     pool.setAttribute('color', new Float32BufferAttribute(colors, 3));
     const water = new Mesh(pool, glow('white'));
-    const ring = new Mesh(new RingGeometry(0.923, 1, 44), glow('#ffc23e'));
+    const ring = new Mesh(new RingGeometry(0.949, 1, 52), glow('#ffc23e'));
+    const fence = new Mesh(new CylinderGeometry(0.42, 0.42, 0.42, 48, 1, true), glow('#ff5237'));
+    fence.position.set(x, street + 0.224, z);
+    fence.material.side = DoubleSide;
+    fence.material.forceSinglePass = true;
+    fence.material.blending = AdditiveBlending;
+    fence.material.onBeforeCompile = shader => {
+        shader.uniforms.phase = clock;
+        shader.vertexShader = 'varying vec2 vBand;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nvBand=uv;');
+        shader.fragmentShader = 'varying vec2 vBand;uniform float phase;\n' + shader.fragmentShader.replace(
+            '#include <opaque_fragment>', `
+                float gap=abs(fract(vBand.x*32.-phase*.92)-.5);
+                float edge=(1.-smoothstep(.0,.06,vBand.y))*smoothstep(.04,.16,gap);
+                diffuseColor.a *= edge+.46*pow(1.-vBand.y,2.);
+                #include <opaque_fragment>`);
+    };
     for (const p of [water, ring]) {
         p.position.set(x, street + (p === water ? 0.03 : 0.039), z);
         p.rotation.set(-Math.PI / 2, 0, -0.7);
@@ -176,18 +208,24 @@ export function transport(kit: Kit, vehicleMaterial: Material) {
     water.renderOrder = 1;
     ring.renderOrder = 2;
     return {
-        parts: [fleet.train, fleet.cars, fleet.van, alarm, detour, water, ring],
-        update(seconds: number) {
-            const state = dispatch(seconds);
-            fleet.update(seconds, state);
+        parts: [fleet.train, fleet.cars, fleet.van, alarm, detour, water, ring, fence],
+        van: fleet.van,
+        update(seconds: number, state: ReturnType<typeof dispatch>) {
+            clock.value = seconds;
+            const bridgeCars = fleet.update(seconds, state);
             const pulse = (seconds * 0.82) % 1;
+            const signal = state.stage === 'warning' ? '#ffad29' :
+                state.stage === 'draining' ? '#ff9853' : '#ff4536';
+            for (const item of [alarm, ring, fence]) item.material.color.set(signal);
+            fence.material.opacity = state.alert * (0.84 + 0.16 * Math.sin(seconds * 4));
             alarm.material.opacity = state.alert * (0.82 + 0.18 * Math.cos(seconds * 5.15));
             detour.material.opacity = state.divert;
             water.material.opacity = state.water * 0.94;
             water.scale.set(0.31 * state.water, 0.17 * state.water, 1);
             ring.material.opacity = state.alert * (1 - pulse * pulse);
-            ring.scale.setScalar(0.08 + pulse * 0.34);
-            for (const part of [alarm, detour, water, ring]) part.visible = part.material.opacity > 0;
+            ring.scale.setScalar(0.09 + pulse * 0.49);
+            for (const part of [alarm, detour, water, ring, fence]) part.visible = part.material.opacity > 0;
+            return bridgeCars;
         },
     };
 }
