@@ -15,7 +15,7 @@
 1. 在与建筑同级的位置使用 [EastWing](../../../../src/experience/world/east/EastWing.tsx) 的 `<EastWing session={session} />`。组件内部已挂到 `[studio.x, studio.floor, studio.z]`，按小屋局部坐标读取 Ray。模型已含 0.33 米地坪高差。
 2. 接入时停用 [furnish.ts](../../../../src/experience/world/furnish.ts) 从 `const { east, north, table } = reading` 开始到露台双椅循环前的旧窗榻、桌和合书占位。保留原吊灯、露台家具、侧墙档案柜，以及建筑的隔墙、幕框、壁灯。原有手记桌阴影需要按新桌面 y = 0.810 和书本开合范围调整。
 3. 书房沿用 [studioPlan.ts](../../../../src/experience/world/studioPlan.ts) 中的 `reading`。影院需要按下表新增沙发和影音柜两块碰撞区域。现阶段只提供座位锚点，未接入角色入座。
-4. 使用 GLB 自带材质、顶点色和纹理。文件共 5,621,000 字节，116,873 个三角形，38 个网格，7 种材质，7 张内嵌纹理。静态陈设按房间和材质合批，折叠状态下的项目模型由组件隐藏。英文贴图另计 473,400 字节。
+4. 使用 GLB 自带材质、顶点色和纹理。文件共 5,650,324 字节，116,873 个三角形，38 个网格，7 种材质，7 张内嵌纹理。静态陈设按房间和材质合批，折叠状态下的项目模型由组件隐藏。英文贴图另计 473,400 字节。
 5. [材质脚本](../../../../assets/blender/cabin_east_materials.py)将木材、布料和搭毯分别烘焙为可平铺的颜色与切线空间法线贴图。两间房共用同一套贴图。保留 glTF 加载器对颜色空间和法线方向的处理，切换语言时只替换 `EastFolio` 的颜色贴图。
 
 ## 关于我，和我创造的世界 · About Me and the World I Build
@@ -63,7 +63,9 @@
 
 ## 独立重建和验证
 
-在项目根目录使用 Blender 4.2。排版脚本通过系统 `python` 调用 Pillow，使用 Windows 自带黑体、宋体、楷体和 Georgia。导出时仅把印刷图样嵌入 GLB，不发布字体文件。
+在项目根目录使用 Blender 4.2。排版脚本通过系统 `python` 调用 Pillow。中文书名和章节标题使用霞鹜文楷 Medium，署名、页眉与正文用 Regular，技术标签用思源黑体 Regular。英文保留 Garamond 和 Georgia。
+
+重新排版时，将 [霞鹜文楷](https://github.com/lxgw/LxgwWenKai/tree/main/fonts/TTF) 的 `LXGWWenKai-Medium.ttf`、`LXGWWenKai-Regular.ttf` 和 [思源黑体](https://github.com/adobe-fonts/source-han-sans/tree/release/OTF/SimplifiedChinese) 的 `SourceHanSansSC-Regular.otf` 放在 `assets/blender/cabin_fonts/`。脚本优先使用该目录，再查找 Windows 系统字体。字体文件仅用于本地排版，网页使用已导出的印刷贴图。
 
 省略 `--motion` 只生成静帧和模型资产，省略整个 `-- --review --motion` 只生成 GLB 和英文贴图。视频使用 FFmpeg 在每页演示完成后插入停顿。如果 FFmpeg 未加入 PATH，在 `--motion` 后通过 `--ffmpeg` 指定可执行文件路径。
 

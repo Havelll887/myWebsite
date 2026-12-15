@@ -13,6 +13,10 @@ paper,ink,blue='#fff3d9','#102F39','#135965'
 rust,gilt,foil,mist='#9D4028','#B47938','#F6CB80','#CEAC76'
 atlas=Image.new('RGB',(3*W,3*H),paper)
 fonts=Path('C:/Windows/Fonts')
+book_fonts=Path(__file__).with_name('cabin_fonts')
+wenkai_title='LXGWWenKai-Medium.ttf'
+wenkai_body='LXGWWenKai-Regular.ttf'
+label_font='georgia.ttf' if english else 'SourceHanSansSC-Regular.otf'
 
 cover_lines = ('About Me','and the World I Build') if english else ('关于我，','和我创造的世界')
 book_title = (' ' if english else '').join(cover_lines)
@@ -36,7 +40,11 @@ entries = (
 
 @lru_cache(None)
 def face(name,size):
-    return ImageFont.truetype(str(fonts/name),size)
+    local=book_fonts/name
+    path=local if local.is_file() else fonts/name
+    if not path.is_file():
+        raise FileNotFoundError(f'Place {name} in {book_fonts} before typesetting the book.')
+    return ImageFont.truetype(str(path),size)
 
 
 def text(x,y,value,size,color=ink,font='georgia.ttf',anchor='lm',stroke=0,width=614):
@@ -213,14 +221,14 @@ def cover():
         star(384,y,13,foil)
         for s in (-1,1):
             line([(384+s*24,y),(384+s*107,y)],foil)
-    title_font='GARA.TTF' if english else 'STXINGKA.TTF'
+    title_font='GARA.TTF' if english else wenkai_title
     # Optically center the first line with the full-width comma hanging right.
     text(384 if english else 405,153,cover_lines[0],77 if english else 82,
-         '#FFE1A4',title_font,'mm',1,570)
-    text(384,246,cover_lines[1],65 if english else 80,'#FFE1A4',title_font,'mm',1,570)
+         '#FFE1A4',title_font,'mm',1 if english else 0,570)
+    text(384,246,cover_lines[1],65 if english else 80,'#FFE1A4',title_font,'mm',1 if english else 0,570)
     engraving(3,True)
     text(384,841,'Ao Yue' if english else '敖  越',58,foil,
-         'georgiai.ttf' if english else 'STXINGKA.TTF','mm')
+         'georgiai.ttf' if english else wenkai_body,'mm')
     pack(0)
 
 
@@ -229,19 +237,19 @@ def story(i):
     rim(mist)
     topic,title,lines,legend=entries[i]
     compass(111,119,33,gilt)
-    text(166,120,book_title,35,blue,'georgiai.ttf' if english else 'STXINGKA.TTF',width=386)
+    text(166,120,book_title,35,blue,'georgiai.ttf' if english else wenkai_body,width=386)
     text(683,120,f'{i+1:02d}/04',34,rust,'georgiab.ttf','rm')
     line([(83,173),(685,173)],mist)
-    text(85,244,topic,35,rust,'georgia.ttf' if english else 'msyh.ttc',stroke=0)
-    text(76,348,title,100 if english else 106,ink,'GARABD.TTF' if english else 'STXINGKA.TTF',stroke=1)
+    text(85,244,topic,35,rust,label_font)
+    text(76,348,title,100 if english else 106,ink,'GARABD.TTF' if english else wenkai_title,stroke=1 if english else 0)
     line([(88,421),(151,421)],gilt,5)
     star(165,421,7,gilt)
     for j,value in enumerate(lines):
         text(85,469+j*(54 if english else 65),value,39 if english else 41,
-             ink,'georgia.ttf' if english else 'STZHONGS.TTF',width=605)
+             ink,'georgia.ttf' if english else wenkai_body,width=605)
     engraving(i)
     if legend:
-        text(384,940,legend,29,blue,'georgia.ttf' if english else 'msyh.ttc','mm',width=565)
+        text(384,940,legend,29,blue,label_font,'mm',width=565)
     else:
         for x,r in ((360,3),(384,7),(408,3)):
             star(x,953,r,gilt)
