@@ -354,7 +354,7 @@ build()
 run_path(str(source.with_name("cabin_east_pages.py")),init_globals=globals())
 scene.frame_set(scene.frame_start)
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_vertex_color='ACTIVE',
-                          export_all_vertex_colors=False,export_image_format='AUTO',
+                          export_all_vertex_colors=False,export_image_format='AUTO',export_extras=True,
                           export_animations=True,export_animation_mode='ACTIVE_ACTIONS',
                           export_nla_strips_merged_animation_name='EastPortfolio',
                           export_current_frame=True,export_yup=True)

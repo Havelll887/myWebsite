@@ -152,14 +152,6 @@ def folded_sail(x,y,z,size):
             part(ivory if s>0 else red,tri,[(0,1,2)])
 
 
-def skyline():
-    # Transverse folds on the far bank of the printed map.
-    for x,w,h,col in ((.086,.066,.075,'39736C'),(.225,.086,.108,'26586A'),(.315,.056,.066,'629581')):
-        with at((x,.184,.061)):
-            pts = [(w*cos(i*pi/8),h*sin(i*pi/8)) for i in range(9)]
-            loft(col,[[(u,d,v) for u,v in pts] for d in (.001,-.001)],False)
-
-
 def city():
     # White structural frames and teal glass. The stepped blocks rise out of the plan.
     for i,(x,y,w,h) in enumerate(((.061,.145,.038,.099),(.109,.153,.035,.075),
@@ -229,40 +221,105 @@ def writing_pad():
             tube(brass,[(w*j/16,-.018-.029*i+.005*sin(.48*j+i),0) for j in range(-16,17)],.0025,6)
 
 
-def paper_stack(s):
-    # The two boards meet on a common hinge with a clearance for the relief.
-    box('164449',(.20*s,0,.0135 if s<0 else .0095),(.397,.521,.019),.014,.004)
-    box('216062',(.2*s,0,.019),(.398,.52,.009),.01,.003)
+def signatures(s):
+    # Each gathered section is one continuous strip around the head, fore edge
+    # and tail. Slight shifts in trim keep the deckle readable at a low angle.
+    box('BD894B',(s*.194,0,.042),(.36,.485,.036),.008,.002)
+    perimeter=outline(.365,.494,.009,3)
+    for j in range(7):
+        r=.00054*sin(j*7.9)
+        z=.0236+j*.00519
+        rings=[]
+        for k,h in ((-.0015,0),(.0001,.0011),(0,.0042),(-.0008,.0052)):
+            rings.append([(s*.194+x*(1+(r+k)*5.3),y*(1+(r+k)*4.0),
+                           z+h+.00032*sin(44*x+j*1.1)*cos(y*25)) for x,y in perimeter])
+        loft(('F8DEAA','F0CD93','FFF1C9')[j%3],rings,False,False,shade=[.74,.96,1,.86])
+    box('FFE8BB',(s*.194,0,.0594),(.365,.492,.0016),.009)
+
+
+def cover_relief():
+    # The gilded oval follows the printed seascape, in the board's own space.
+    for pad,col,r in ((4,'F8D18E',.0015),(13,'B57B39',.0009)):
+        tube(col,[(-.2-(283+pad)*.386/768*x,.511*(.5-(531.5+(197+pad)*y)/1024),.0025)
+                  for x,y in circle(64)],r,5,True)
     for t in sides:
-        box('D79F4C',(s*.377,t*.241,.014),(.041,.043,.025),.009,.002)
-        disc('FFE7A5',(s*.389,t*.253,.0265),.0036,.002,10)
-        box('F5CD82',(s*.19,t*.2602,.016),(.338,.001,.0016))
-        # Rolled gold edges with a teal cabochon on the outer binding.
+        with at((-.367,.23*t,.002)):
+            # Folded metal corners and a faceted sea-glass stud.
+            p=[(-.03,.015*t),(-.021,.028*t),(.055,.028*t),(.036,.013*t),
+               (.013,.008*t),(.008,-.016*t),(-.012,-.023*t),(-.026,-.056*t)]
+            loft('DBA057',[[(x,y,z) for x,y in p[::(-t)]] for z in (-.003,.004)],False)
+            tube('FFE1A3',[(x,y,-.003) for x,y in p[2:]],.0012,4)
+            with at((-.008,.006*t,-.003),rx=pi):
+                lathe('975729',(0,0,0),[(.011,0),(.01,.001),(.009,.003)],12)
+                lathe('38A79F',(0,0,.002),[(.008,0),(.006,.003),(.003,.004)],10,False)
+        for j in range(4):
+            with at((-.199+.04*(j-1.5),t*.209,.0024),pi/4):
+                box('F4BC69',(0,0,0),(.005,.005,.001))
+    # Recessed hinge line and raised leather bands.
+    for x,col,r in ((.013,'081F29',.0028),(.019,'488173',.0014),(.023,'D1A25B',.0008)):
+        tube(col,[(-x,-.245,.0028),(-x,.245,.0028)],r,6)
+    for j in range(5):
+        y=(j-2)*.105
+        for k in (-1,1):
+            tube('E5B05D',[(-.004,y+k*.005,.008),(-.013,y+k*.005,.0003),
+                           (-.03,y+k*.005,.002)],.0014,5)
+
+
+def paper_stack(s):
+    box('103544',(.20*s,0,.0135 if s<0 else .0095),(.397,.521,.019),.014,.004)
+    box('226161',(.2*s,0,.019),(.398,.52,.009),.01,.003)
+    signatures(s)
+    if s<0:
+        cover_relief()
+    for t in sides:
+        box('C58A42',(s*.377,t*.241,.014),(.041,.043,.025),.009,.002)
+        disc('FFE8A4',(s*.389,t*.252,.0265),.0036,.002,10)
+        for z in (.009,.017):
+            box('F5CD82',(s*.19,t*.2602,z),(.338,.001,.0012))
         box('F2BB68',(s*.398,t*.208,.014),(.004,.079,.018),.001)
         box('F2BB68',(s*.344,t*.26,.014),(.081,.004,.018),.001)
-        if s<0:
-            disc('F9CB74',(-.373,t*.235,.001),.012,.004,16)
-            disc('21867D',(-.373,t*.235,-.001),.007,.004,12)
-    box('D1A067',(s*.197,0,.038),(.365,.49,.036),.009,.002)
-    for j,col in enumerate((paper,'E0BE87',ivory,'EBC992',paper)):
-        with at((.197*s,0,.034+.006*j),s*(j-2)*.003):
-            box(col,(0,0,0),(.362+.001*j,.494,.004),.007,0,1)
-            box('FFF1D1',(0,0,.002),(.36+.001*j,.495,.001),.007,0,1)
+
+
+def binding():
+    # The headbands cap the barrel of the spine. Keep the central cords below
+    # the rotating board so the hinge remains clear throughout the turn.
+    tube('143B40',[(0,-.257,.032),(0,.257,.032)],.028,20)
+    tube('8F4829',[(0,-.253,.057),(0,.253,.057)],.004,8)
+    for s in sides:
+        tube(brass,[(s*.006,-.253,.057),(s*.006,.253,.057)],.001,5)
+        for j in range(6):
+            with at((0,s*(.234+.0036*j),.032),rx=pi/2):
+                disc(brass if j%2 else ('Linen','9B3D27'),(0,0,0),.0288,.0036,14)
+        with at((0,s*.258,.032),rx=-s*pi/2):
+            disc(bronze,(0,0,0),.025,.003,18)
+            disc('114445',(0,0,.002),.021,.002,18)
+            for x,y in circle(8):
+                tube(brass,[(0,0,.003),(.015*x,.015*y,.003)],.0014,4)
+            disc(brass,(0,0,.004),.004,.002,8)
+    # Ridged watered silk ribbon. The tail lies on the writing pad.
+    rows=[(-.25,.016),(-.269,.010),(-.288,.004),(-.309,.002),
+          (-.32,-.003),(-.34,-.008),(-.356,-.01)]
+    for i in range(6):
+        u,v=i/3-1,(i+1)/3-1
+        def point(a,j):
+            y,z=rows[j]
+            rise=.0018*cos(a*pi/2)
+            if j==len(rows)-1:
+                y+=.017*(1-abs(a))
+                z+=.002*(1-abs(a))
+            return (.021*a,y,z+rise)
+        pts=[point(x,j) for j in range(len(rows)) for x in (u,v)]
+        part(('Linen','BD4524'),pts,[(k,k+2,k+3,k+1) for k in range(0,len(pts)-2,2)],
+             True,[.86+.14*cos(a*pi/2) for j in rows for a in (u,v)])
+    for s in sides:
+        tube('F7CA70',[(.017*s,y,z+.001) for y,z in rows],.0011,5)
 
 
 def atlas():
     # Divider joints and curved printed surfaces are built after the opaque boards.
     sheets.append(atlas_frame())
     paper_stack(1)
-    tube('244C50',[(0,-.25,.032),(0,.25,.032)],.027,12)
-    part('BA4222',[(-.018,-.214,.024),(-.02,-.309,.003),(-.022,-.356,-.01),
-                   (0,-.339,-.0053),(.022,-.356,-.01),(.02,-.309,.003),(.018,-.214,.024)],
-         [(0,1,5,6),(1,2,3,4,5)])
-    for s in sides:
-        tube('FFD786',[(s*.016,-.259,.015),(s*.017,-.309,.004),(s*.019,-.352,-.008)],.0012,5)
-        for j in range(3):
-            with at((0,s*(.233+.005*j),.032),rx=pi/2):
-                disc(brass if j==1 else bronze,(0,0,0),.0274,.003,14)
+    binding()
     with moving('EastLeaf',(0,0,.071),lambda f: ((0,0,0),(0,pi*(1-ease(f,0,32)),0),(1,1,1))):
         paper_stack(-1)
     run_path(str(source.with_name('cabin_east_projects.py')),init_globals=globals())
