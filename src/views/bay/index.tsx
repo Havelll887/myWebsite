@@ -5,7 +5,9 @@ import type { DriveActions } from './BayWorld';
 import './bay.scss';
 
 const BayWorld = lazy(() => import('./BayWorld'));
-const webgl = !!document.createElement('canvas').getContext('webgl2');
+// Creating a throwaway context here starts the GPU before the loading screen
+// can paint. SceneBoundary handles drivers that fail on real context creation.
+const webgl = typeof WebGL2RenderingContext !== 'undefined';
 const email = 'aoyue1122@outlook.com';
 
 class SceneBoundary extends Component<
@@ -292,6 +294,8 @@ export default function Bay() {
                         <SceneBoundary onFail={() => setPhase('failed')}>
                             <Suspense fallback={null}>
                                 <BayWorld
+                                    interior={phase === 'ready'}
+                                    english={lang === 'en'}
                                     t={t}
                                     sound={sound}
                                     paused={!!panel}

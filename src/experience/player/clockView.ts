@@ -1,10 +1,11 @@
 import { PerspectiveCamera, Plane, Quaternion, Raycaster, Vector2, Vector3 } from 'three';
 import { clockFace } from '../world/clockPlan';
+import { regulator } from '../world/mapwall/regulatorPlan';
 import { studio } from '../world/land';
 
 const centre = new Vector3(studio.x + clockFace.x, studio.floor + clockFace.y, studio.z + clockFace.z);
 const dial = new Plane(new Vector3(0, 0, 1), -centre.z);
-const target = new Vector3(centre.x, studio.floor + 1.83, centre.z);
+const target = new Vector3(centre.x, studio.floor + regulator.view.centerY, centre.z);
 
 // A temporary close-up, independent of the walk camera's orbit and zoom.
 export class ClockView {
@@ -34,7 +35,7 @@ export class ClockView {
         const ratio = this.blend * this.blend * (3 - 2 * this.blend);
         const inset = Math.min(this.bottomInset, height * 0.51);
         const visible = (height - inset) / height;
-        const z = 1.79 / (Math.tan((camera.fov * Math.PI) / 360) * visible);
+        const z = regulator.view.halfHeight / (Math.tan((camera.fov * Math.PI) / 360) * visible);
         camera.position.set(target.x - 0.13 * z, target.y + 0.06, target.z + z);
         camera.lookAt(target);
         camera.position.lerp(this.eye, 1 - ratio);

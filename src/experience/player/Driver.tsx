@@ -19,6 +19,13 @@ const landscapeAngle = -0.076;
 const openingPitch = 0.31;
 const openingDistance = 5.6;
 
+// The bay route is lazy. Start the three maps alongside the model, not after GLB decoding.
+const url = process.env.PUBLIC_URL + '/models/ray';
+const rayMaps = ['-paint.png', '-normal.png', '-light.png'].map(suffix => url + suffix);
+const decodeRay = (loader: GLTFLoader) => loader.setMeshoptDecoder(MeshoptDecoder);
+useLoader.preload(TextureLoader, rayMaps);
+useLoader.preload(GLTFLoader, url + '.glb', decodeRay);
+
 export class DriveSession {
     portrait = false;
     ray = new Companion();
@@ -95,13 +102,8 @@ export function Driver({
     onBoundary,
 }: DriveProps) {
     const { gl, camera, size, scene } = useThree();
-    const url = process.env.PUBLIC_URL + '/models/ray';
-    const hero = useLoader(GLTFLoader, url + '.glb', (loader) => loader.setMeshoptDecoder(MeshoptDecoder));
-    const [paint, normals, light] = useLoader(TextureLoader, [
-        url + '-paint.png',
-        url + '-normal.png',
-        url + '-light.png',
-    ]);
+    const hero = useLoader(GLTFLoader, url + '.glb', decodeRay);
+    const [paint, normals, light] = useLoader(TextureLoader, rayMaps);
     const model = useMemo(() => buildRay(hero.scene, paint, normals, light), [hero, paint, normals, light]);
     const anchor = useMemo(() => new Vector3(), []);
     const previous = useRef<Fixture | null>(null);
@@ -311,6 +313,9 @@ export function Driver({
         }
         // Reveal only after a complete frame with the sky, terrain and props has been rendered.
         if (!drawn.current) {
+            // Queue the first frame's shader programs together before the first draw
+            // asks the driver for individual uniform locations.
+            gl.compile(scene, camera);
             drawn.current = true;
             return;
         }

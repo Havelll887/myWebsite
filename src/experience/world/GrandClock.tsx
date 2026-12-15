@@ -1,72 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CanvasTexture, Mesh, MeshPhongMaterial, SRGBColorSpace, Vector2 } from 'three';
+import { Mesh, MeshPhongMaterial, Vector2 } from 'three';
 import { type BayTime, cabinDaylight } from './bayTime';
 import { clockFace } from './clockPlan';
-import { clockCase, pivot, suspension } from './clockCase';
+import { clockCase } from './clockCase';
+import { regulator } from './mapwall/regulatorPlan';
 import { surfaceMap } from './surfaceMap';
 
 const clockHit = { bayHit: 'clock' };
 
-// Paint the two halves once. Only the UV transform changes as the day advances.
-function skyWheel() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 512;
-    const c = canvas.getContext('2d')!;
-    c.translate(256, 256);
-    const sky = c.createLinearGradient(0, -190, 0, 160);
-    sky.addColorStop(0, '#266986');
-    sky.addColorStop(0.34, '#67acb6');
-    sky.addColorStop(0.54, '#efaa65');
-    sky.addColorStop(0.55, '#293c63');
-    sky.addColorStop(1, '#0f203b');
-    c.fillStyle = sky;
-    c.fillRect(-256, -256, 512, 512);
-    const tau = Math.PI * 2;
-    c.fillStyle = '#ffe59c';
-    for (let i = 1; i <= 50; i++) {
-        const x = (i * 137) % 450 - 225, y = 23 + (i * i * 7) % 163;
-        if (Math.hypot(x, y - 94) < 46) continue;
-        const s = i % 5 ? 1.8 : 4;
-        c.beginPath();
-        c.moveTo(x, y - s * 1.5);
-        c.lineTo(x + s, y);
-        c.lineTo(x, y + s * 1.5);
-        c.lineTo(x - s, y);
-        c.fill();
-    }
-    c.beginPath();
-    c.arc(0, 94, 32, 0, tau);
-    c.arc(13, 84, 30, 0, tau);
-    c.save();
-    c.clip('evenodd');
-    c.beginPath();
-    c.arc(0, 94, 32, 0, tau);
-    c.fill();
-    c.restore();
-    c.translate(0, -94);
-    for (let i = 0; i < 24; i++) {
-        c.rotate(tau / 24);
-        c.beginPath();
-        c.moveTo(-3, -38);
-        c.lineTo(0, i % 2 ? -53 : -71);
-        c.lineTo(3, -38);
-        c.fill();
-    }
-    const sun = c.createRadialGradient(-8, -9, 1, 0, 0, 35);
-    sun.addColorStop(0, '#fffde3');
-    sun.addColorStop(0.64, '#ffdb5c');
-    sun.addColorStop(1, '#f59636');
-    c.fillStyle = sun;
-    c.beginPath();
-    c.arc(0, 0, 34, 0, tau);
-    c.fill();
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    map.center.set(0.5, 0.5);
-    map.anisotropy = 4;
-    return map;
-}
+const { pivot, suspension } = regulator;
 
 function movement() {
     const geometry = clockCase();
@@ -95,7 +38,7 @@ function movement() {
             `
             vec3 c=diffuseColor.rgb;
             vec3 p=casePos;
-            vec2 face=p.xy-vec2(0.,${pivot.y});
+            vec2 face=(p.xy-vec2(0.,${pivot.y}))/${regulator.dialScale};
             vec3 eye=normalize(vViewPosition);
             vec3 r=inverseTransformDirection(reflect(-eye, normal),viewMatrix);
             float edge=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
@@ -110,51 +53,46 @@ function movement() {
             } else if(c.r>.45 && c.g>.12){
                 float streak=1.-smoothstep(.02,.2,abs(r.x-.52*r.y-.22));
                 float soft=1.-smoothstep(.0,.58,abs(r.y+.28*r.x-.21));
-                vec2 radial=p.y<-.6 ? p.xy+vec2(0.,.895) : face;
+                vec2 radial=p.y<-.6 ? p.xy+vec2(0.,${regulator.length}) : face;
                 float sheen=dot(normalize(radial+vec2(.0001)),vec2(.84,.54));
                 float brush=pow(abs(sheen),6.);
                 outgoingLight*=.75+.25*brush+.10*sheen;
                 outgoingLight+=c*(.17+.31*soft)+warm*(.29*streak+.2*edge+.28*brush);
             } else if(c.r>c.b){
-                vec2 uv=abs(p.x)>.45 && p.y>.2 && p.y<2.54 ? p.yx : p.xy;
+                vec2 uv=abs(p.x)>.33 && p.y>.53 && p.y<3.14 ? p.yx : p.xy;
                 float wood=texture2D(grainMap,uv*vec2(.92,2.04)).b;
                 float shadow=smoothstep(.446,.51,length(face+vec2(.002,.014)));
-                float trim=smoothstep(.0,.09,abs(p.y-2.50));
+                float trim=smoothstep(.0,.09,abs(p.y-3.13));
                 outgoingLight*=(.70+.6*wood)*(.42+.58*shadow)*(.62+.38*trim);
             } else if(p.z<-.49){
-                float gap=min(.397-abs(p.x),min(p.y-.265,1.545-p.y));
+                float gap=min(.294-abs(p.x),min(p.y-.567,2.291-p.y));
                 outgoingLight*=.43+.76*smoothstep(.0,.24,gap);
             }
             #include <opaque_fragment>
         `);
     };
-    return { geometry, grain, finish, angles, wheel: skyWheel() };
+    return { geometry, grain, finish, angles };
 }
 
 export function GrandClock({ time }: { time: BayTime }) {
-    const { geometry, grain, finish, angles, wheel } = useMemo(movement, []);
+    const { geometry, grain, finish, angles } = useMemo(movement, []);
     const hour = useRef<Mesh>(null!), minute = useRef<Mesh>(null!), bob = useRef<Mesh>(null!);
     useEffect(() => () => {
         Object.values(geometry).forEach(g => g.dispose());
-        wheel.dispose();
         grain.dispose();
         finish.dispose();
-    }, [geometry, grain, finish, wheel]);
+    }, [geometry, grain, finish]);
     useFrame(({ clock }) => {
         const hours = time.hours();
-        wheel.rotation = (hours - 12) * Math.PI / 12;
         angles.set(hours * Math.PI / 6, hours * 2 * Math.PI);
         hour.current.rotation.z = -angles.x;
         minute.current.rotation.z = -angles.y;
         // The pendulum stays continuous when the dial is scrubbed.
-        bob.current.rotation.z = 0.136 * Math.sin(clock.elapsedTime * Math.sqrt(9.81 / 0.895));
+        bob.current.rotation.z = regulator.amplitude * Math.sin(clock.elapsedTime * Math.sqrt(9.81 / regulator.length));
     });
     return (
         <group position={[clockFace.x, clockFace.y - pivot.y, clockFace.z - pivot.z]}>
             <mesh name="ClockCase" geometry={geometry.body} material={finish} castShadow receiveShadow userData={clockHit} />
-            <mesh geometry={geometry.sky} userData={clockHit}>
-                <meshBasicMaterial map={wheel} />
-            </mesh>
             <mesh ref={hour} geometry={geometry.hour} material={finish} userData={clockHit} position={[0, pivot.y, 0.061]} />
             <mesh ref={minute} geometry={geometry.minute} material={finish} userData={clockHit} position={[0, pivot.y, 0.076]} />
             <mesh ref={bob} geometry={geometry.bob} material={finish} userData={clockHit} position={[0, suspension, -0.122]} />

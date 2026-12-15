@@ -194,6 +194,7 @@ export function createDiorama() {
     }
     const skyline = new LineSegments(outlines, edge);
     map.add(skyline);
+    base.userData.bayHit = 'solid';
     base.castShadow = city.castShadow = true;
     base.receiveShadow = city.receiveShadow = true;
     root.add(base);

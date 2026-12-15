@@ -1,13 +1,13 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 import type { XYZ } from '../batch';
-import { layout } from '../studioPlan';
+import { cityTable, layout } from '../studioPlan';
 
 // Cabinet coordinates start on the floor. The miniature itself starts at sea level.
 export const dioramaPlan = {
-    center: [6.105, layout.level, -4.6] as XYZ,
-    halfWidth: 4.5, halfDepth: 2.4, sea: 0.8,
-    approach: [6.105, layout.level, -1.25] as XYZ,
-    focus: [6.105, layout.level + 0.94, -4.6] as XYZ,
+    center: [cityTable.x, layout.level, cityTable.z] as XYZ,
+    halfWidth: cityTable.rx, halfDepth: cityTable.rz, sea: 0.8,
+    approach: [cityTable.x, layout.level, -1.25] as XYZ,
+    focus: [cityTable.x, layout.level + 0.94, cityTable.z] as XYZ,
 };
 export const bank = 0.056, street = bank + 0.008;
 export const halfX = 4.34, halfZ = 2.24;

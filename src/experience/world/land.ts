@@ -1,4 +1,4 @@
-import { displays, divider, exhibits, gardenEntry, lounge, layout as plan, reading } from './studioPlan';
+import { cityTable, displays, divider, exhibits, gardenEntry, lounge, layout as plan, reading } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
 export type XZ = [number, number];
@@ -440,19 +440,21 @@ export const stations = exhibits.map((id) => {
 export const furniture = [
     ...stations,
     obstacle(plan.mailX, plan.mailZ, 0.34, 0.27),
-    obstacle(-1.35, -8.87, 0.39, 0.42), // desk chair
-    obstacle(4, -8.42, 1.86, 0.58),
-    obstacle(4, -6.71, 1.1, 0.44),
-    obstacle(8.54, -6.78, 0.51, 0.57),
-    obstacle(8.6, -8.03, 0.34, 0.34),
-    ...[1.96, 6.3].map((x) => obstacle(x, -9.98, 1.25, 0.34)),
-    obstacle(10.08, -9.92, 1.20, 0.38), // shelf and longcase, clear of the garden door
-    obstacle(-0.87, 4.19, 2.5, 0.28),
+    obstacle(-1.96, -8.75, 0.4, 0.4),
+    obstacle(-1.1075, -9.575, 1.2525, 0.425),
+    obstacle(-1.63, -7.91, 0.46, 0.46),
+    obstacle(cityTable.x, cityTable.z, cityTable.rx, cityTable.rz),
+    obstacle(4.895, -9.97, 3.985, 0.33),
+    obstacle(10.08, -9.92, 1.20, 0.38),
     ...Object.values(reading).map(({ x, z, rx, rz }) => obstacle(x, z, rx, rz)),
-    obstacle(18.11, 1.43, 0.38, 1.5),
-    obstacle(...lounge.first, 0.53, 0.53),
-    obstacle(...lounge.second, 0.53, 0.53),
+    obstacle(15.79, 1.066, 1.652, 1.212),
+    obstacle(15.81, -2.589, 2.466, 0.306),
+    obstacle(18.11, 3.5, 0.38, 1.25),
+    obstacle(9.4, 4.855, 1.15, 0.235),
+    obstacle(...lounge.first, 0.793, 0.532),
+    obstacle(...lounge.second, 0.80, 0.533),
     obstacle(...lounge.table, 0.45, 0.45),
+    obstacle(-6.66, -6.24, 0.22, 0.22),
     obstacle(-2.84, -0.19, 0.36, 0.36),
     obstacle(11, 4.52, 0.34, 0.34),
     obstacle(-2.71, 6.26, 0.33, 0.34),

@@ -7,20 +7,7 @@ import { lanterns } from './furnish';
 import { bindDaylight, cabinLight, lampCycle, windowLight } from './cabinLight';
 import { baySun } from './daylight';
 import { cabinDaylight } from './bayTime';
-
-import { windRose } from './prints';
-import { displays, lounge, reading, type Exhibit } from './studioPlan';
-
-function point(id: Exhibit) {
-    const { x, z } = displays[id];
-    return 'vec2(' + x.toFixed(4) + ',' + z.toFixed(4) + ')';
-}
-function rotate(id: Exhibit) {
-    const a = displays[id].angle,
-        c = Math.cos(a),
-        s = Math.sin(a);
-    return 'mat2(' + [c, s, -s, c].map((n) => n.toFixed(5)).join(',') + ')';
-}
+import { reading } from './studioPlan';
 
 const finish = surfaceMap();
 export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => {
@@ -65,24 +52,10 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         #endif
         vec4 detail=texture2D(finish,uv*vec2(.76,1.78));
         vec3 pigment=diffuseColor.rgb;
-        #ifdef BAY_EQUIPMENT
-        float timber=1.-step(.5,abs(vFinish-1.));
-        #else
         float timber=smoothstep(.044,.16,pigment.r-pigment.b);
-        #endif
-        float textile=step(.335,q.y)*step(q.y,.353)*step(abs(q.x-4.),2.325)*step(abs(q.z+6.72),1.70);
-        float sofa=step(abs(q.x-4.),1.86)*step(abs(q.z+8.42),.58);
-        textile=max(textile,sofa*step(q.y,1.75)*step(.38,q.y));
-        #ifdef BAY_FURNITURE
-        float bench=step(.76,q.y)*step(q.y,1.71)*step(-10.28,q.z)*step(q.x,18.49)*
-                    max(step(13.94,q.x)*step(q.z,-9.13),step(17.33,q.x)*step(q.z,-5.54));
-        textile=max(textile,bench);
-        #endif
-        timber*=1.-textile;
         float yarn=texture2D(finish,uv*3.7).a;
         float wash=grain(uv*vec2(1.7,7.3)+.01);
         diffuseColor.rgb*=mix(1.,.761+.24*detail.b+.226*wash,timber);
-        diffuseColor.rgb*=1.+textile*.32*(yarn-.5);
         if(dock) diffuseColor.rgb*=mix(.48,1.,smoothstep(.08,.71,p.y));
     `
             )
@@ -106,9 +79,8 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         float room=smoothstep(-.13,.24,min(edges.x,edges.y))*(1.-smoothstep(4.0,5.4,q.y));
         vec3 d=vec3(abs(q.x-4.)-3.48,(q.y-4.13)*.81,abs(q.z+.05)-3.82);
         if(q.x>11.6) d=vec3(q.x-14.8,(q.y-2.61)*.81,abs(q.z+.31)-4.09);
-        vec2 localDesk=${rotate('work')}*(q.xz-${point('work')});
-        vec3 task=vec3(localDesk.x+.99,q.y-2.03,localDesk.y+.14);
-        vec3 screen=vec3(localDesk.x,q.y-1.81,localDesk.y+.175);
+        vec3 task=q-vec3(-2.76,1.60,-7.39);
+        vec3 screen=q-vec3(-2.91,1.82,-8.53);
         float lamps=lampPower();
         float sunlight=smoothstep(.04,.49,cabinDay);
         vec3 light=cabinSun;
@@ -118,9 +90,6 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         outgoingLight*=mix(vec3(1.),mix(vec3(.49,.55,.73),vec3(.96,.93,.91),wrap),room);
         vec3 eye=normalize(cameraPosition-p);
         float glint=smoothstep(.934,.982,dot(N,normalize(light+eye)))*mix(.18,1.,sunlight);
-        #ifdef BAY_EQUIPMENT
-        glint*=1.-.92*step(5.5,vFinish);
-        #endif
         outgoingLight+=room*glint*mix(vec3(.14,.12,.094),vec3(.042,.021,.009),timber);
         float eaves=smoothstep(3.06,4.7,q.y)*(1.-smoothstep(.15,1.4,min(edges.x,edges.y)));
         float baseShade=1.-smoothstep(.31,1.22,q.y);
@@ -164,40 +133,6 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
             outgoingLight*=1.-recess*(.36+.38*smoothstep(.49,.94,shelfY));
             outgoingLight+=pictureWash(q)*(diffuseColor.rgb+.06)*vec3(1.53,.87,.25);
         }
-        if(q.x>11.6 && q.z< -3.29){
-            float sun=sunlight*gardenLight(q)*max(0.,dot(N,light));
-            outgoingLight+=sun*(diffuseColor.rgb+.024)*mix(vec3(1.24,.83,.34),vec3(.76,.69,.55),light.y);
-            vec2 book=q.xz-vec2(${reading.table.x},${reading.table.z});
-            vec2 journal=max(abs(mat2(.995,.1,-.1,.995)*book-vec2(.026,-.011))-vec2(.393,.251),0.);
-            if(q.y<.905) outgoingLight*=1.-.78*pool(journal*18.);
-        }
-        if(bench>.5 || sofa>.5){
-            float crease=1.-smoothstep(.0,.091,abs(q.y-mix(1.024,1.003,bench)));
-            float piping=pow(1.-clamp(dot(eye,N),0.,1.),3.);
-            float rise=smoothstep(.96,1.69,q.y);
-            outgoingLight*=vec3(.85,1.06,1.14)*(1.-.41*crease)*(.92+.55*rise);
-            outgoingLight+=vec3(.17,.091,.043)*piping*smoothstep(.8,1.35,q.y)*mix(.48,1.,sunlight);
-            outgoingLight+=vec3(.068,.041,.019)*rise*rise*bench*mix(.44,1.,sunlight);
-        }
-        #endif
-        #ifdef BAY_EQUIPMENT
-        // Batch IDs from studio.py. Brass catches the warm rim of the sunset,
-        // blued steel reflects a narrow window, rubber stays matte.
-        float brass=1.-step(.5,abs(vFinish-2.));
-        float steel=1.-step(.5,abs(vFinish-3.));
-        float glass=1.-step(.5,abs(vFinish-4.));
-        float led=1.-step(.5,abs(vFinish-5.));
-        vec3 reflected=reflect(-eye,N);
-        float band=1.-smoothstep(.055,.16,abs(reflected.y-.25+.22*reflected.x));
-        float edge=pow(1.-clamp(dot(N,eye),0.,1.),3.);
-        float rim=band*(.29+.54*smoothstep(-.3,.7,reflected.z))+.44*edge;
-        outgoingLight+=rim*(brass*vec3(.82,.45,.16)+steel*vec3(.31,.36,.45)+glass*vec3(.25,.62,.82))*mix(.45,1.,sunlight);
-        outgoingLight=mix(outgoingLight,pigment*1.65,led);
-        #else
-        float glow=step(.98,pigment.r)*step(.74,pigment.g);
-        // The ivory sail in the clock bookcase is cloth, not a lamp.
-        if(q.x>8.9 && q.x<10.07 && q.z< -9.57) glow=0.;
-        outgoingLight=mix(outgoingLight,pigment*vec3(1.75,1.,.63),glow*lamps);
         #endif
         #include <opaque_fragment>
     `
@@ -214,65 +149,19 @@ export const furnitureShader: MeshLambertMaterial['onBeforeCompile'] = (shader, 
     shader.fragmentShader = '#define BAY_FURNITURE\n' + shader.fragmentShader;
 };
 
-export const equipmentShader: MeshLambertMaterial['onBeforeCompile'] = (shader, renderer) => {
-    timberShader(shader, renderer);
-    shader.vertexShader =
-        'attribute float _stock; varying float vFinish;\n' +
-        shader.vertexShader.replace('vStock=position;', 'vStock=position; vFinish=_stock;');
-    shader.fragmentShader = '#define BAY_EQUIPMENT\nvarying float vFinish;\n' + shader.fragmentShader;
-};
-
-// Combine the moving window light and static contact shadows on the floor.
-const rug = windRose();
 export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, renderer) => {
     timberShader(shader, renderer);
-    shader.uniforms.runner = { value: rug };
-    shader.fragmentShader =
-        'uniform sampler2D runner;\n' +
-        shader.fragmentShader
-            .replace(
-                '#include <normal_fragment_begin>',
-                `
-        if(q.y>.335 && q.y<.353 && abs(q.x-4.)<2.325 && abs(q.z+6.72)<1.70){
-            vec2 woven=vec2((q.x-4.)/4.65,(-6.72-q.z)/3.4)+.5;
-            diffuseColor.rgb=texture2D(runner,woven).rgb*(.84+.27*yarn);
-        }
-        #include <normal_fragment_begin>
-    `
-            )
-            .replace(
-                '#include <opaque_fragment>',
-                `
+    shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
         vec2 foot=q.xz;
-        vec2 desk=localDesk;
-        vec2 instrument=${rotate('scan')}*(foot-${point('scan')});
-        vec2 cart=${rotate('robot')}*(foot-${point('robot')});
-        float ao=smoothstep(.0,.48,length(max(abs(desk)-vec2(1.24,.47),0.)));
-        ao*=smoothstep(.0,.39,length(max(abs(cart)-vec2(.62,.46),0.)));
-        ao*=smoothstep(.01,.46,length(max(abs(instrument-vec2(-.5,-.32))-vec2(.31,.21),0.)));
-        ao*=.48+.52*smoothstep(.03,.67,length(instrument));
-        ao*=smoothstep(.01,.55,length(max(abs(foot-vec2(4.,-8.42))-vec2(1.83,.50),0.)));
-        ao*=smoothstep(.0,.5,length(max(abs(foot-vec2(4.,-6.71))-vec2(.92,.33),0.)));
-        ao*=smoothstep(.06,.62,length(foot-vec2(-1.35,-8.87)));
-        ao*=smoothstep(.01,.56,length(foot-vec2(8.54,-6.78)));
-        ${Object.values(reading).map(({ x, z, rx, rz }) =>
-            `ao*=smoothstep(.05,.56,length(max(abs(foot-vec2(${x},${z}))-vec2(${rx},${rz}),0.)));`
-        ).join('\n')}
-        ao*=smoothstep(0.,.49,min(edges.x,edges.y));
-        vec2 shelving=max(vec2(abs(abs(foot.x-4.13)-2.17)-1.2,abs(foot.y+9.98)-.29),0.);
-        ao*=smoothstep(0.,.34,length(shelving));
-        vec2 clockCase=max(abs(foot-vec2(10.075,-9.96))-vec2(1.17,.32),0.);
-        ao*=smoothstep(.01,.37,length(clockCase));
+        float ao=smoothstep(0.,.49,min(edges.x,edges.y));
         vec2 dividerGap=max(vec2(12.95-foot.x,abs(foot.y+3.185)-.13),0.);
         ao*=smoothstep(0.,.55,length(dividerGap));
-        vec2 table=abs(foot-vec2(${reading.table.x},${reading.table.z}));
-        float leg=min(length(abs(cart)-vec2(.555,.351)),length(abs(desk)-vec2(1.228,.391)));
-        leg=min(leg,min(length(instrument-vec2(0.,-.584)),length(vec2(abs(instrument.x),instrument.y)-vec2(.506,.292))));
-        leg=min(leg,length(max(vec2(abs(table.x-.7)-.043,table.y-.485),0.)));
         outgoingLight*=mix(vec3(1.),vec3(.62,.70,.86),room);
         if(room>0. && sunlight>0.){
             float dust=smoothstep(.09,.76,grain(foot*.92)+.31*grain(foot*3.8));
-            vec2 tableAtHeight=foot+cabinSun.xz*((.9-q.y)/max(.1,cabinSun.y));
+            vec2 tableAtHeight=foot+cabinSun.xz*((.81-q.y)/max(.1,cabinSun.y));
             vec2 tableShadow=max(abs(tableAtHeight-vec2(${reading.table.x},${reading.table.z}))
                                  -vec2(${reading.table.rx},${reading.table.rz}),0.);
             float sun=max(windowPatch(q)*(.35+.49*dust),gardenLight(q)*(.59+.39*dust));
@@ -281,16 +170,13 @@ export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, rend
             outgoingLight+=sun*sunTint*(diffuseColor.rgb*.95+.07);
         }
         outgoingLight*=mix(1.,.29+.71*ao,room);
-        outgoingLight*=1.-.52*room*(1.-smoothstep(.022,.156,leg));
-        float deckContact=0.;
-        ${Object.values(lounge).map(([x, z]) =>
-            `deckContact+=pool((foot-vec2(${x},${z}))*2.15);`
-        ).join('\n')}
-        deckContact+=pool(vec2((foot.x-17.71)*1.55,(foot.y-5.95)*3.6));
+        vec2 lamplight=foot-vec2(8.51,4.87);
+        outgoingLight+=diffuseColor.rgb*vec3(.7,.31,.067)*lamps*room*pool(lamplight*.94);
+        float deckContact=pool(vec2((foot.x-17.71)*1.55,(foot.y-5.95)*3.6));
         outgoingLight*=1.-.59*min(deckContact,1.);
         #include <opaque_fragment>
     `
-            );
+    );
 };
 
 // Billboards share one transparent draw. Offsets keep each halo on the

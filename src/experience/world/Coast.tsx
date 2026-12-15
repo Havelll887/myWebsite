@@ -3,15 +3,14 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { BufferGeometry, Mesh, DoubleSide, MeshPhongMaterial } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Studio } from './Studio';
-import { boards, furnish, lanterns, plants } from './furnish';
+import { furnish, lanterns, plants } from './furnish';
 import { Cabin } from './Cabin';
 import type { DriveSession } from '../player/Driver';
 import { cottage, dock, landmarks } from './architecture';
 import { hamlet, terrain } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
-import { floorShader, furnitureShader, timberShader, LampGlows } from './Workshop';
+import { furnitureShader, timberShader, LampGlows } from './Workshop';
 import { bindDaylight } from './cabinLight';
 
 export function useGeometry(build: () => BufferGeometry) {
@@ -60,15 +59,14 @@ const ceramicAndLeaves: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
         );
 };
 
-export function Coast({ work, session }: { work: string; session: DriveSession }) {
-    const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/bay-studio.glb', (loader) =>
-        loader.setMeshoptDecoder(MeshoptDecoder)
-    );
-    const { scene: shell } = useLoader(
-        GLTFLoader,
-        process.env.PUBLIC_URL + '/models/bay-cabin.glb',
-        (loader) => loader.setMeshoptDecoder(MeshoptDecoder)
-    );
+const shellAssets = ['bay-studio', 'bay-cabin'].map(name => process.env.PUBLIC_URL + '/models/' + name + '.glb');
+
+const decodeShell = (loader: GLTFLoader) => loader.setMeshoptDecoder(MeshoptDecoder);
+// Start the shell requests while Canvas is still setting up its WebGL context.
+useLoader.preload(GLTFLoader, shellAssets, decodeShell);
+
+export function Coast({ session }: { session: DriveSession }) {
+    const [{ scene }, { scene: shell }] = useLoader(GLTFLoader, shellAssets, decodeShell);
     const skiff = useRef<Mesh>(null);
     useFrame(({ clock }) => {
         if (!skiff.current) return;
@@ -80,8 +78,7 @@ export function Coast({ work, session }: { work: string; session: DriveSession }
     const ground = useGeometry(terrain);
     const pier = useGeometry(dock),
         hull = (scene.getObjectByName('Skiff') as Mesh).geometry;
-    const interior = useGeometry(useCallback(() => furnish(shell), [shell])),
-        floor = useGeometry(boards);
+    const interior = useGeometry(useCallback(() => furnish(shell), [shell]));
     const village = useGeometry(cottage),
         buildings = useGeometry(landmarks);
     return (
@@ -90,13 +87,9 @@ export function Coast({ work, session }: { work: string; session: DriveSession }
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
             <Cabin scene={shell} session={session} />
-            <mesh geometry={floor} userData={{ bayHit: 'land' }} receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={floorShader} />
-            </mesh>
             <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={furnitureShader} />
             </mesh>
-            <Studio assets={scene} label={work} time={session.time} />
             {lanterns.map((p, i) => (
                 <mesh
                     key={'lamp' + i}

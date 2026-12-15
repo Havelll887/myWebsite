@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { lazy, Suspense, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { DirectionalLight, Fog, HemisphereLight, Object3D } from 'three';
 import { BayFixtures } from './world/BayFixtures';
@@ -48,7 +48,9 @@ function Sunlight({ time }: { time: BayTime }) {
     );
 }
 
-export default function Experience({ work, ...props }: DriveProps & { work: string }) {
+const Studio = lazy(() => import('./world/Studio'));
+
+export default function Experience({ interior, english, ...props }: DriveProps & { interior: boolean; english: boolean }) {
     return (
         <div className="bay-world">
             <Canvas
@@ -60,12 +62,17 @@ export default function Experience({ work, ...props }: DriveProps & { work: stri
             >
                 <Sunlight time={props.session.time} />
                 <Sky />
-                <Coast work={work} session={props.session} />
+                <Coast session={props.session} />
                 <BayFixtures />
                 <Waypoint ray={props.session.ray} />
                 <Grove />
                 <Meadow />
                 <Driver {...props} />
+                {interior && (
+                    <Suspense fallback={null}>
+                        <Studio session={props.session} english={english} />
+                    </Suspense>
+                )}
             </Canvas>
         </div>
     );

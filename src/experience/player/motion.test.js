@@ -339,7 +339,7 @@ test('walk from the right-hand entry round the terrace and gardens without cross
     };
     for (const goal of [
         [28.85, -12.45],
-        [15.9, -24.2],
+        [15.9, -22.95], // clear the front edge of the city table
         [5.84, -24.2],
         [7.4, -16.02],
         [15.9, -15.23],
@@ -417,11 +417,26 @@ test('a click on the bevel of a garden tread lands there without selecting the e
     plank.material.dispose();
 });
 
+test('the city table has a walkable loop and the new seats, bookcase and console stop Ray', () => {
+    const open = (u, v) => passable(studio.x + u, studio.z + v);
+    for (const [u, v] of [[6.105, -4.6], [2, -2.6], [10.2, -6.6], [9.4, 4.85], [-6, -6.9], [16.6, 1.2], [5, -10]]) {
+        expect(open(u, v)).toBe(false);
+    }
+    for (let u = 0.55; u < 11.65; u += 0.1) {
+        expect(open(u, -1.25)).toBe(true);
+        expect(open(u, -8.32)).toBe(true);
+    }
+    for (let v = -8.32; v < -1.25; v += 0.1) {
+        expect(open(0.55, v)).toBe(true);
+        expect(open(11.65, v)).toBe(true);
+    }
+});
+
 test('Ray can round the divider, descend into the garden, turn back and reach every exhibit', () => {
     const ray = new Companion();
     const doors = new CabinDoors();
     const local = (u, v) => [studio.x + u, studio.z + v];
-    ray.x = studio.x + 16.6;
+    ray.x = studio.x + 13.45;
     ray.z = studio.z + 1.2;
     for (const goal of [local(12.75, -15.5), local(12.75, -7), ...exhibits]) {
         expect(ray.go(goal)).toBe(true);

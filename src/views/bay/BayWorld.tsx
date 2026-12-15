@@ -61,6 +61,8 @@ function Stick({ s }: { s: DriveSession }) {
 }
 
 export default function BayWorld({
+    interior,
+    english,
     sound,
     paused,
     onVisit,
@@ -68,6 +70,8 @@ export default function BayWorld({
     t,
     actions,
 }: {
+    interior: boolean;
+    english: boolean;
     sound: BaySound;
     paused: boolean;
     onVisit: (id: Exclude<Fixture, 'clock'>) => void;
@@ -158,7 +162,8 @@ export default function BayWorld({
             <Experience
                 session={session}
                 sound={sound}
-                work={t.work}
+                interior={interior}
+                english={english}
                 prompt={prompt}
                 onNear={setNear}
                 onReady={() => {

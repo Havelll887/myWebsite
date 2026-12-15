@@ -30,6 +30,7 @@ export function pick(
     if (!hit) return null;
     const { x, z } = hit.point;
     const kind = hit.object.userData.bayHit;
+    if (kind === 'solid') return null;
     if (kind === 'platform') {
         // The plank bevel rises 12 mm in 2 mm (normal.y ≈ 0.164). Pick it
         // like the tread, but exclude vertical risers and raised trim.

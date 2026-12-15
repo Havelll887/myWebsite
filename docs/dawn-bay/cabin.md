@@ -1,5 +1,16 @@
 # 曦光海湾 · 私人工作室
 
+## 六区接入正式海湾 · 2026-12-15
+
+打开 `#/bay`，从正门进入。下图来自生产构建，验收时设置了 Ray 的站位、自由相机角度和傍晚时间。
+
+[沙盘悬浮标注](./reviews/cabin-live/city.jpg) · [唱片柜](./reviews/cabin-live/music.jpg) · [主厅与影音区](./reviews/cabin-live/hall.jpg)
+
+- 主厅中央是 9 × 4.8 米的城市沙盘。走近桌边时，桥上车数、警务室、巡逻车和事件进度跟随模型投影。演示为 28 秒循环的虚构情景。远离沙盘、操作其他展项或打开菜单时收起标注。手机优先显示事件和巡逻车。
+- 后墙地图右侧的落地钟沿用系统时间与拨针调时。右侧书房靠近茶几自动开书，点击左右页翻阅。西窗转角工位、采集台和小车保留作品入口。露台和屋内的采集演示使用同一款摇椅。
+- 进门右转，前窗下是唱片柜。柜门、唱片封套、唱臂、茶具和台灯均在 [Blender 脚本](../../assets/blender/cabin_decor.py) 中。唱片机为静态陈设。
+- 首屏并行加载角色和建筑。海湾可操作后再请求四个陈设模型和两张地图墙贴图，接近小屋时创建沙盘。旧工位、扫描仪和小车仅保留在原可编辑工程。若重新导出首屏道具，运行 `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P assets/blender/studio.py -- --export`，再运行 `node assets/blender/pack.cjs`。
+
 ## 海湾时光 · 右书柜落地钟与昼夜 · 待验收
 
 2026-12-14　[落地钟近景](./reviews/cabin-clock/clock.jpg) · [手机竖屏](./reviews/cabin-clock/portrait.jpg) · [清晨](./reviews/cabin-clock/bay-dawn.jpg) · [正午](./reviews/cabin-clock/bay-noon.jpg) · [黄昏](./reviews/cabin-clock/bay-dusk.jpg) · [夜晚](./reviews/cabin-clock/bay-night.jpg)

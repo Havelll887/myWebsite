@@ -37,7 +37,7 @@ float pool(vec2 p) {
 }
 float pictureWash(vec3 q) {
     float dy=3.89-q.y;
-    float dx=min(abs(q.x-4.11),abs(abs(q.x-4.13)-2.17));
+    float dx=min(abs(q.x-4.955),min(abs(q.x-2.125),abs(q.x-7.255)));
     float cone=pool(vec2(dx/(.56+.22*max(dy,0.)),dy*.84));
     return cone*smoothstep(-.09,.23,dy)*(1.-smoothstep(.4,.95,abs(q.z+10.08)))*lampPower();
 }
@@ -106,11 +106,10 @@ export const liningShader: Modify = (shader) => {
         if(q.z < -10.26 && q.z > -10.36 && N.z>.9 && q.x>.7 && q.x<11.51){
             // Rough linen, with contact under the header and behind the shelves.
             float edge=min(min(q.x-.71,11.5-q.x),min(q.y-.33,4.56-q.y));
-            vec2 shelf=max(vec2(abs(abs(q.x-4.13)-2.17)-1.21,q.y-3.18),0.);
-            vec2 chart=max(abs(q.xy-vec2(4.11,2.91))-vec2(.86,.86),0.);
-            vec2 tower=max(vec2(abs(q.x-10.08)-1.17,q.y-3.19),0.);
+            vec2 shelf=max(vec2(abs(q.x-4.895)-3.99,q.y-3.26),0.);
+            vec2 tower=max(vec2(abs(q.x-10.08)-1.17,q.y-3.76),0.);
             float contact=(.46+.54*smoothstep(.0,.58,edge))
-                         *(1.-.59*pool(shelf*4.5))*(1.-.56*pool(chart*10.))*(1.-.64*pool(tower*5.));
+                         *(1.-.59*pool(shelf*4.5))*(1.-.64*pool(tower*5.));
             vec3 amber=vec3(1.,.61,.22);
             outgoingLight*=vec3(.72,.73,.88)+.083*fibre;
             outgoingLight+=amber*(pictureWash(q)*.85+lampPower()*(.063+.075*pool((q.xy-vec2(9.,2.3))*.74)));

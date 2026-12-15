@@ -776,6 +776,47 @@ def moon_record(b):
             for t in unit(24)],color,9+j)
 
 
+def matinee(b, metal):
+    # A second sleeve faces the room on its own little record stand.
+    # The fanlight, sunrise and proscenium pick up the house and cinema.
+    x,y,z = -.19,.102,.944
+    b.box((x,y,.778),(.367,.132,.035),walnut,.006)
+    metal.box((x,y-.064,.785),(.352,.009,.006),brass)
+    b.box((x,y,z),(.324,.012,.324),ink,.004)
+    def panel(points,colour,layer):
+        points=list(points)
+        if sum(a*d-b*c for (a,b),(c,d) in zip(points,points[1:]+points[:1])) < 0:
+            points.reverse()
+        b.patch([(x+.158*u,y-.007-.0008*layer,z+.158*v) for u,v in points],
+                [tuple(range(len(points)))],colour,False)
+    def arch(radius, height, bottom, color, level):
+        panel([(-radius,bottom),(radius,bottom)]+[
+            (radius*cos(t*pi), height+radius*sin(t*pi)) for t in unit(28)],color,level)
+    for size,c,d in ((1,"EDBE78",0),(.957,"67273A",1),(.899,"9F3542",2)):
+        panel([(-size,-size),(size,-size),(size,size),(-size,size)],c,d)
+    arch(.84,.032,-.79,"FFC366",3)
+    arch(.796,.032,-.75,"1C4D66",4)
+    for i in range(1,12):
+        t = i*pi/12
+        panel([(0,-.18),(.758*cos(t-.047),.013+.758*sin(t-.047)),
+               (.758*cos(t+.047),.013+.758*sin(t+.047))],aqua,5)
+    panel([(.45*cos(t),.45*sin(t)-.164) for t in circle(36)],"FFBF48",6)
+    panel([(.358*cos(t),.358*sin(t)-.164) for t in circle(36)],cream,7)
+    for i,colour in enumerate((sea,"12324D")):
+        panel([(-.793,-.74),(.793,-.74)]+[
+            (.793-1.586*u,-.207-i*.215+.092*sin(u*8+i)) for u in unit(26)],colour,8+i)
+    for j in range(3):
+        w=.28-.058*j
+        panel([(-w,-.32-j*.123),(w,-.32-j*.123),(w-.09,-.364-j*.123),
+               (-w+.09,-.364-j*.123)],honey,10)
+    for side in sides:
+        for i,color in enumerate(("7F2438","C24536","EC6A43")):
+            panel([(side*.92,.92),(side*(.14+i*.22),.92),(side*(.764+.054*i),.042),
+                   (side*(.54+.117*i),-.83),(side*.92,-.83)],color,11+i)
+        panel([(side*.735,.068),(side*.936,.105),(side*.936,-.013),(side*.735,.002)],brass,14)
+    metal.box((x,y-.038,.803),(.328,.013,.015),brass,.003)
+
+
 def sideboard():
     group = placed('FrontWindowConsole',9.40,4.855,pi)
     b, metal = Batch(), Batch()
@@ -784,31 +825,45 @@ def sideboard():
             p, q = (s*1.019,t*.175,0), (s*.968,t*.144,.214)
             b.leg((s*1.011,t*.17,.034),q,.029,.046,walnut)
             metal.leg(p,(s*1.01,t*.169,.039),.027,.032,brass)
+            metal.leg((s*.982,t*.154,.155),(s*.98,t*.152,.171),.046,.047,brass)
         b.box((s*1.086,0,.466),(.056,.423,.5),teak,.006)
         b.box((s*.395,0,.466),(.045,.419,.5),teak,.006)
     b.box((0,.192,.467),(2.15,.032,.524),"482622")
     b.box((0,0,.191),(2.254,.448,.059),teak,.009)
     b.box((0,0,.731),(2.3,.47,.058),"B66A3A",.009)
+    # A shadow reveal keeps the rounded cap clear of the drawer faces.
+    b.box((0,0,.688),(2.255,.451,.028),"52291E",.005)
+    b.box((0,0,.157),(2.174,.39,.023),"54291B",.006)
+    metal.box((0,-.224,.191),(2.226,.004,.006),brass)
     b.box((0,-.213,.696),(2.22,.013,.019),walnut)
     metal.box((0,-.232,.725),(2.27,.005,.006),brass)
     # Tambour slider on the left, two wide recessed drawers on the right.
-    b.box((-.739,-.176,.454),(.643,.05,.463),walnut)
+    b.box((-.739,-.176,.454),(.643,.05,.463),"48291D")
     for i in range(21):
         x = -1.043+.0304*i
-        b.box((x,-.206,.454),(.025,.022,.458),(oak,teak,"BC713D")[i%3],.004)
-    metal.tube([(-.513,-.222,.379),(-.513,-.222,.529)],.011,brass,8)
-    for h in (.379,.529):
-        metal.tube([(-.513,-.207,h),(-.513,-.222,h)],.008,brass)
-    for h in (.339,.572):
-        b.box((.737,-.178,h),(.632,.066,.223),teak,.007)
-        b.box((.737,-.213,h),(.576,.012,.169),"AC5D30",.004)
+        b.box((x,-.206,.454),(.024,.028,.433),("B76C3E","AF6231","BC713D")[i%3],.008)
+    for h in (.234,.667):
+        b.box((-.739,-.215,h),(.643,.019,.021),walnut,.004)
+    b.box((-.513,-.222,.45),(.052,.008,.216),"542C21",.003)
+    metal.box((-.513,-.226,.45),(.034,.004,.192),brass,.002)
+    metal.box((-.513,-.229,.45),(.018,.004,.139),ink,.002)
+    for h in (.337,.564):
+        b.box((.737,-.172,h),(.632,.066,.217),"7F4125",.007)
+        b.box((.737,-.206,h),(.594,.008,.178),"C07946",.003)
+        b.box((.737,-.211,h),(.571,.007,.157),"9E542D",.003)
+        # Recessed fan-shaped pulls, with a rolled brass lip and two pins.
+        for r,c,y in ((.085,walnut,-.215),(.075,brass,-.216),(.058,ink,-.217)):
+            arc=[(.737+r*cos(t*pi),y,h-.021+r*.73*sin(t*pi)) for t in unit(20)]
+            b.patch(arc,[tuple(range(len(arc)))],c,False)
+        metal.tube([(.646,-.218,h-.018),(.677,-.225,h-.021),(.797,-.225,h-.021),
+                    (.828,-.218,h-.018)],.008,brass,8)
         for s in sides:
-            b.box((.737,-.22,h+.071*s),(.543,.003,.004),walnut)
-            b.box((.737+s*.27,-.22,h),(.004,.003,.144),walnut)
-        metal.tube([(.648,-.228,h+.028),(.826,-.228,h+.028)],.007,brass,8)
-        for x in (.655,.819):
-            metal.tube([(x,-.211,h+.028),(x,-.228,h+.028)],.006,brass)
-    # LP sleeves all face the room. One square jacket shows a sail at sunset.
+            p=.737+s*.091
+            metal.tube([(p,-.214,h-.018),(p,-.223,h-.018)],.012,brass,10)
+            metal.box((.737+s*.226,-.216,h),(.02,.004,.02),brass,.001,(0,pi/4,0))
+    b.emit(group,'Teak','ConsoleJoinery',uv=lambda i,x,y,z:(.91*x+.34*y,3.3*z+1.8*y))
+    b = Batch()
+    # The moon and the matinée jackets have separate original illustrations.
     colors = (ink,rust,cream,sea,oak,"E6B052","61443D")
     for i in range(12):
         x = -.34+i*.021
@@ -816,9 +871,12 @@ def sideboard():
         b.box((x,-.022,.221+h/2),(.019,.314,h),colors[i%7])
         for a in (.26,.48):
             b.box((x,-.182,a),(.015,.008,.009),honey)
+        if i%3:
+            b.box((x,-.181,.414),(.014,.007,.053),cream)
+            b.box((x,-.185,.412),(.01,.003,.019),ink)
     moon_record(b)
+    matinee(b,metal)
     gramophone(metal)
-
 
     # Belt-drive turntable, static pickup and separate LP with a centred spindle.
     b.box((-.711,0,.783),(.551,.392,.039),walnut,.006)
@@ -838,16 +896,25 @@ def sideboard():
     vinyl.lathe((0,0),[(.054,.007),(.054,.009)],rust,28)
     vinyl.hoop((0,0),.037,.01,.0015,honey,24)
     vinyl.emit(record,"Record")
+    for h,r,c in ((.857,.166,walnut),(.863,.166,brass),(.874,.155,ink)):
+        metal.hoop(platter,r,h,.0018,c,48,4)
     metal.lathe((-.501,.123),[(.031,.85),(.031,.904)],brass,12)
     metal.tube([(-.501,.122,.903),(-.517,-.041,.902),(-.593,-.119,.889)],.007,brass,8)
+    metal.tube([(-.501,.139,.904),(-.501,.089,.904)],.017,brass,12)
+    metal.tube([(-.54,-.064,.898),(-.558,-.083,.894)],.011,brass,10)
     b.box((-.597,-.122,.887),(.029,.048,.021),ink,.003,(0,0,-.69))
     for x in (-.488,-.538):
         metal.lathe((x,-.155),[(.016,.848),(.016,.869)],brass,12)
     metal.tube([(-.442,0,.82),(-.377,0,.82),(-.375,-.069,.848),(-.327,-.069,.848)],
                .007,brass,8)
     b.tube([(-.35,-.069,.848),(-.296,-.069,.848)],[.012,.016],walnut,10)
+    b.emit(group,'Wood')
+    b = Batch()
     node("FrontWindowTea",group,(.271,0,.79))
     b.box((.28,0,.779),(.609,.318,.038),walnut,.012)
+    for s in sides:
+        b.box((.28,s*.15,.805),(.592,.013,.019),teak,.004)
+        metal.box((.28+s*.294,0,.807),(.013,.297,.015),brass,.004)
     for x,y,h,r,c in ((.077,.053,.172,.067,sea),(.233,.05,.131,.062,rust)):
         b.lathe((x,y),[(r-.006,.798),(r,.804),(r,.782+h),(r-.007,.79+h)],c,16)
         metal.lathe((x,y),[(r,.783+h),(r,.795+h),(r-.009,.801+h)],brass,16)
@@ -867,6 +934,10 @@ def sideboard():
                 (.046,1.011)],sea,24)
     for z,r in ((.777,.099),(.913,.108),(.965,.066)):
         metal.hoop(xy,r,z,.004,brass,24)
+    for i in range(12):
+        a=i*tau/12
+        b.box((xy[0]+.116*cos(a),xy[1]+.116*sin(a),.86),(.019,.005,.031),
+              honey if i%2 else aqua,.002,(0,.28,a+pi/2))
     metal.lathe(xy,[(.018,1),(.018,1.333)],brass,12)
     shade = Batch()
     shade.grid([[(xy[0]+(r+.009*(j%2))*cos(t),xy[1]+(r+.009*(j%2))*sin(t),z)
@@ -875,7 +946,7 @@ def sideboard():
     for z,r in ((1.069,.198),(1.301,.109)):
         metal.hoop(xy,r,z,.006,brass,32)
     shade.emit(group,'Shade')
-    b.emit(group,'Wood')
+    b.emit(group,'Glaze')
     metal.emit(group,'Brass')
 
 

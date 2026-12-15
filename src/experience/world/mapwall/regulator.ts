@@ -248,7 +248,6 @@ export function fitRegulator(dial: (b: Batch) => void, bob: BufferGeometry, face
     }, [scale, scale, 1]);
     return {
         body: b.geometry(),
-        sky: new BufferGeometry(),
         glass: new PlaneGeometry(0.588, 1.724).translate(0, 1.429, 0.004),
         hour: hand(0.266 * scale, 0.024 * scale),
         minute: hand(0.369 * scale, 0.017 * scale),

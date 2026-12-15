@@ -4,12 +4,12 @@ import type { createDiorama } from './index';
 type Diorama = ReturnType<typeof createDiorama>;
 type Rect = { x: number; y: number; w: number; h: number };
 const stages = {
-    patrol:     { color: '#6dd9ff', event: '日常巡逻', car: '巡逻中', step: -1 },
-    argument:   { color: '#ffba45', event: '发生口角', car: '待命', step: -1 },
-    reported:   { color: '#ff6754', event: '双方推搡', car: '待命', step: 0 },
-    responding: { color: '#ff6754', event: '肢体冲突', car: '出警中', step: 1 },
-    onsite:     { color: '#6dd9ff', event: '现场劝阻', car: '已到场', step: 2 },
-    resolved:   { color: '#4bf6c5', event: '双方分开', car: '已处置', step: 3 },
+    patrol:     { color: '#6dd9ff', event: ['日常巡逻', 'Patrol'], car: ['巡逻中', 'Patrol'], step: -1 },
+    argument:   { color: '#ffba45', event: ['发生口角', 'Dispute'], car: ['待命', 'Idle'], step: -1 },
+    reported:   { color: '#ff6754', event: ['双方推搡', 'Alert'], car: ['待命', 'Ready'], step: 0 },
+    responding: { color: '#ff6754', event: ['肢体冲突', 'Conflict'], car: ['出警中', 'En route'], step: 1 },
+    onsite:     { color: '#6dd9ff', event: ['现场劝阻', 'On site'], car: ['已到场', 'On site'], step: 2 },
+    resolved:   { color: '#4bf6c5', event: ['双方分开', 'Resolved'], car: ['已处置', 'Done'], step: 3 },
 };
 
 const symbols = {
@@ -22,12 +22,15 @@ const icon = (paths: string) => `<g transform="translate(12 8)" fill="none" stro
 
 // An opt-in screen layer. Reuse its DOM, project actual model points after camera
 // updates and reserve space for the emergency first. The Three asset stays DOM-free.
-export function createDioramaLabels(container: HTMLElement, model: Diorama) {
+export function createDioramaLabels(container: HTMLElement, model: Diorama, { english = false, inRoom = false } = {}) {
+    const text = (zh: string, en: string) => english ? en : zh;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;' +
         'font:600 15px "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden';
-    svg.setAttribute('fill', '#effaff');
-    svg.setAttribute('aria-label', '曦光海湾接处警模拟');
+    svg.style.fill = '#effaff';
+    svg.style.stroke = 'none';
+    svg.style.strokeWidth = '1';
+    svg.setAttribute('aria-label', text('曦光海湾接处警模拟', 'Dawn Bay dispatch simulation'));
     container.appendChild(svg);
     const clock = document.createElementNS(svg.namespaceURI!, 'g');
     clock.innerHTML = `<g transform="translate(26 27)">
@@ -36,7 +39,8 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
         <text x="19" y="5" fill="#c9effd">接处警模拟</text>
         <text x="109" y="5" font-family="Consolas,monospace" fill="#80ebfa">00:00</text>
     </g>`;
-    svg.appendChild(clock);
+    if (!inRoom) svg.appendChild(clock);
+    else svg.style.visibility = 'hidden';
     const time = clock.querySelectorAll('text')[1];
     const labels: Rect[] = [];
     const v = new Vector3();
@@ -94,18 +98,18 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
             <text x="44" y="26">${name}</text>
             <text x="${w - 12}" y="26" text-anchor="end" fill="currentColor"></text>`);
     }
-    const bridge = small('bridge', '河口大桥', 191);
-    const office = small('office', '西山警务室', 189);
-    const car = small('car', '巡逻警车 01', 191);
+    const bridge = small('bridge', text('河口大桥', 'Bridge'), 191);
+    const office = small('office', text('西山警务室', 'Outpost'), 189);
+    const car = small('car', text('巡逻警车 01', 'Patrol 01'), 191);
     const report = tag(253, 96, `
         <path data-mark="" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/>
         <path data-symbol="" stroke="#071729" stroke-linecap="round" stroke-width="2.6"/>
-        <text x="45" y="28" font-size="17">滨海站西广场</text>
+        <text x="45" y="28" font-size="17">${text('滨海站西广场', 'West Plaza')}</text>
         <rect x="161" y="9" width="80" height="25" rx="3" fill="currentColor"/>
         <text x="201" y="27" text-anchor="middle" fill="#051b27"></text>
         <path d="M30 52H222" stroke="#466379" stroke-width="2"/>
         <path data-progress="" stroke="currentColor" stroke-width="2"/>
-        ${['接警','出警','到场','办结'].map((title,i) =>
+        ${(english ? ['Call','Sent','Here','Done'] : ['接警','出警','到场','办结']).map((title,i) =>
             `<g data-step="" transform="translate(${30 + i * 64} 52)">
                 <circle r="5" fill="#041b2d" stroke="currentColor" stroke-width="2"/>
                 <text y="29" text-anchor="middle" fill="currentColor">${title}</text>
@@ -114,9 +118,14 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
     const progress = report.panel.querySelector('[data-progress]')!;
     const steps = report.panel.querySelectorAll<SVGGElement>('[data-step]');
 
-    function update(camera: Camera) {
+    function update(camera: Camera, visible = true, ray?: { x: number; z: number }) {
+        if (!visible) {
+            if (svg.style.visibility !== 'hidden') svg.style.visibility = 'hidden';
+            return;
+        }
+        if (svg.style.visibility) svg.style.visibility = '';
         const { anchors, telemetry: data } = model;
-        const scale = Math.max(0.8, Math.min(1.45, svg.clientWidth / 1560));
+        const scale = Math.max(inRoom ? .68 : .8, Math.min(1.45, svg.clientWidth / (inRoom ? 1750 : 1560)));
         const w = svg.clientWidth / scale, h = svg.clientHeight / scale;
         if (w <= 0 || h <= 0) return;
         if (width !== w || height !== h) {
@@ -125,7 +134,19 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
             svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
         }
         labels.length = 0;
-        labels.push({ x: 0, y: 0, w: 176, h: 50 });
+        labels.push({ x: 0, y: 0, w: 176, h: inRoom ? 116 : 50 });
+        if (inRoom) labels.push({ x: width - 320, y: 0, w: 320, h: 115 });
+        // Keep the leader attached to the miniature, but move the text clear
+        // of Ray's hat even when the follow camera retracts through a doorway.
+        if (ray) {
+            const floor = model.root.getWorldPosition(v).y;
+            v.set(ray.x, floor + 1.68, ray.z).project(camera);
+            const top = (1 - v.y) * height / 2;
+            const mid = (1 + v.x) * width / 2;
+            v.set(ray.x, floor, ray.z).project(camera);
+            const size = Math.min(height * .82, (1 - v.y) * height / 2 - top);
+            if (size > 0) labels.push({ x: mid - size * .43, y: top - size * .09, w: size * .86, h: size * 1.15 });
+        }
         const { color, event, car: status, step } = stages[data.stage];
         const stamp = [Math.floor(data.time), data.stage, data.bridgeCars].join('/');
         if (stamp !== lastStamp) {
@@ -134,15 +155,15 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama) {
             const done = data.stage === 'resolved';
             mark.setAttribute('d', done ? 'M24 9a12 12 0 1 0 .1 0' : 'M24 10L36 31H12Z');
             symbol.setAttribute('d', done ? 'M18 21l4 4 7-8' : 'M24 17v6m0 4v1');
-            report.field(1, event);
+            report.field(1, event[english ? 1 : 0]);
             progress.setAttribute('d', 'M30 52H' + (30 + Math.max(0, step) * 64));
             steps.forEach((node, i) => {
                 node.style.color = i <= step ? color : '#92aaba';
                 node.firstElementChild!.setAttribute('fill', i <= step ? color : '#041b2d');
             });
-            car.field(1, status);
-            bridge.field(1, data.bridgeCars + ' 辆在桥');
-            office.field(1, step === 0 ? '已接警' : step === 1 || step === 2 ? '已派警' : '值守中');
+            car.field(1, status[english ? 1 : 0]);
+            bridge.field(1, data.bridgeCars + text(' 辆在桥', data.bridgeCars === 1 ? ' car' : ' cars'));
+            office.field(1, step === 0 ? text('已接警', 'Alert') : step === 1 || step === 2 ? text('已派警', 'Sent') : text('值守中', 'On duty'));
         }
         const compact = width < 790 || height < 420;
         anchors.plaza.localToWorld(v.set(0, 0.286, 0));

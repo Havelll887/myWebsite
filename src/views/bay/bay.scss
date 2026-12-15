@@ -126,13 +126,13 @@
     pointer-events: none;
 }
 .bay[data-phase='reveal'] .bay-entry {
-    animation: bay-open 1.12s cubic-bezier(0.39, 0.05, 0.23, 1) both;
+    animation: bay-open 0.56s cubic-bezier(0.39, 0.05, 0.23, 1) both;
     mask-image: radial-gradient(circle closest-side, #000 77%, #000d 84%, #0006 92%, transparent 100%);
     mask-repeat: no-repeat;
     mask-position: 50% 55%;
 }
 .bay[data-phase='reveal'] .bay-arrival {
-    animation: bay-fade 0.34s ease-in both;
+    animation: bay-fade 0.26s ease-in both;
 }
 @keyframes bay-open {
     from {

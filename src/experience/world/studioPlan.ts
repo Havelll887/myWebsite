@@ -38,10 +38,11 @@ export const reading = {
 } as const;
 // The sheltered end of the west deck, beyond the open side doors.
 export const lounge = {
-    first: [-5.92, -6.95],
-    second: [-5.96, -8.8],
-    table: [-6.96, -7.91],
+    first: [-6.04, -6.891],
+    second: [-6.19, -9.012],
+    table: [-6.36, -7.94],
 } as const;
+export const cityTable = { x: 6.105, z: -4.6, rx: 4.5, rz: 2.4 } as const;
 export const exhibits = ['work', 'scan', 'robot'] as const;
 export type Exhibit = (typeof exhibits)[number];
 
@@ -49,22 +50,22 @@ export type Exhibit = (typeof exhibits)[number];
 export const displays = {
     work: {
         name: 'Computer',
-        x: -2.55,
-        z: -8.01,
+        x: -2.85,
+        z: -8.295,
         angle: 1.33,
         height: 2.294,
-        rx: 0.79,
-        rz: 1.48,
+        rx: 0.49,
+        rz: 1.705,
         approach: [-0.94, -6.32],
     },
     scan: {
         name: 'Scanner',
-        x: -2.32,
-        z: 2.64,
+        x: -1.96,
+        z: 2.58,
         angle: 1.82,
         height: 2.53,
-        rx: 0.91,
-        rz: 0.93,
+        rx: 1.27,
+        rz: 0.67,
         approach: [-1.04, 0.94],
     },
     robot: {

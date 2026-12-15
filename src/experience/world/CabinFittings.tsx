@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DriveSession } from '../player/Driver';
@@ -8,8 +8,7 @@ import { layout, reading } from './studioPlan';
 import { cabinDaylight } from './bayTime';
 import { createDiorama } from './diorama';
 import { dioramaPlan } from './diorama/plan';
-import { EastWing } from './east/EastWing';
-import { MapWall } from './mapwall';
+import { createDioramaLabels } from './diorama/labels';
 import { useFurnishedModel } from './furnitureFinish';
 
 // Shallow contact falloff, independent of the moving sun. One draw for all
@@ -49,58 +48,85 @@ function furnitureContacts() {
     return geometry;
 }
 
-const pieces = ['desk', 'decor', 'capture'].map(name => process.env.PUBLIC_URL + '/models/cabin-' + name + '.glb');
+const pieces = ['desk', 'decor', 'capture'];
+type Props = { session: Pick<DriveSession, 'ray' | 'paused'>; english: boolean };
 
-// Mount at world level alongside the shell and the single interactive clock.
-// The map-wall cabinet and clock movement share a bay with the existing shelf.
-export function CabinFittings({ session }: { session: Pick<DriveSession, 'ray' | 'paused'> }) {
-    const [desk, decor, capture] = useLoader(GLTFLoader, pieces);
-    const workstation = useFurnishedModel(desk.scene);
-    const terrace = useFurnishedModel(decor.scene);
-    const instruments = useFurnishedModel(capture.scene);
-    const contacts = useMemo(furnitureContacts, []);
+function Furniture({ name }: { name: string }) {
+    const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/cabin-' + name + '.glb');
+    return <primitive object={useFurnishedModel(scene)} dispose={null} />;
+}
+
+function City({ session, english }: Props) {
     const city = useMemo(createDiorama, []);
+    const canvas = useThree(state => state.gl.domElement);
+    const labels = useRef<ReturnType<typeof createDioramaLabels> | null>(null);
     const elapsed = useRef(0);
-    useFrame((_, dt) => {
-        if (!session.paused) elapsed.current += Math.min(dt, .1);
-        city.update(elapsed.current, cabinDaylight.value);
+    useLayoutEffect(() => {
+        const layer = createDioramaLabels(canvas.parentElement!, city, { english, inRoom: true });
+        labels.current = layer;
+        return () => {
+            labels.current = null;
+            layer.dispose();
+        };
+    }, [canvas, city, english]);
+    useEffect(() => () => city.dispose(), [city]);
+    useFrame(({ camera }, dt) => {
+        const u = session.ray.x - studio.x, v = session.ray.z - studio.z;
+        const { center, halfWidth, halfDepth } = dioramaPlan;
+        const distance = Math.hypot(Math.max(0, Math.abs(u - center[0]) - halfWidth),
+            Math.max(0, Math.abs(v - center[2]) - halfDepth));
+        if (!session.paused && distance < 16) {
+            elapsed.current += Math.min(dt, .1);
+            city.update(elapsed.current, cabinDaylight.value);
+        }
+        // The driver moves the camera at priority -1. Project after it, before drawing.
+        const nearby = !session.paused && !session.ray.near && distance < 4.25 &&
+            u > layout.west && u < layout.study && v > layout.back && v < layout.front;
+        labels.current?.update(camera, nearby, session.ray);
     });
-    useEffect(() => () => {
-        city.dispose();
-        contacts.dispose();
-    }, [city, contacts]);
+    return <primitive object={city.root} dispose={null} />;
+}
+
+export function CabinFittings(props: Props) {
+    const contacts = useMemo(furnitureContacts, []);
+    useEffect(() => () => contacts.dispose(), [contacts]);
+    const [approaching, setApproaching] = useState(false);
+    useFrame(() => {
+        if (approaching) return;
+        const { x, z } = props.session.ray;
+        // Build the animated miniature once, on the approach from any of the three doors.
+        if (Math.hypot(x - studio.x - dioramaPlan.center[0], z - studio.z - dioramaPlan.center[2]) < 24) setApproaching(true);
+    });
     return (
         <>
-            <group position={[studio.x, studio.floor, studio.z]}>
-                <primitive object={workstation} />
-                <primitive object={terrace} />
-                <primitive object={instruments} />
-                <primitive object={city.root} />
-                <MapWall withCompanion />
-                <mesh geometry={contacts}>
-                    <shaderMaterial transparent depthWrite={false}
-                        vertexShader={`
-                            attribute vec4 footprint;
-                            varying vec4 shape;
-                            varying vec2 edge;
-                            void main(){
-                                shape=footprint;
-                                edge=uv;
-                                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-                            }
-                        `}
-                        fragmentShader={`
-                            varying vec4 shape;
-                            varying vec2 edge;
-                            void main(){
-                                float d=length(max(abs(edge)-shape.xy,0.))/shape.z;
-                                gl_FragColor=vec4(.051,.021,.029,shape.w*(1.-smoothstep(.0,1.,d)));
-                            }
-                        `}
-                    />
-                </mesh>
-            </group>
-            <EastWing session={session} />
+            {pieces.map(name => (
+                <Suspense key={name} fallback={null}>
+                    <Furniture name={name} />
+                </Suspense>
+            ))}
+            {approaching && <City {...props} />}
+            <mesh geometry={contacts}>
+                <shaderMaterial transparent depthWrite={false}
+                    vertexShader={`
+                        attribute vec4 footprint;
+                        varying vec4 shape;
+                        varying vec2 edge;
+                        void main(){
+                            shape=footprint;
+                            edge=uv;
+                            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+                        }
+                    `}
+                    fragmentShader={`
+                        varying vec4 shape;
+                        varying vec2 edge;
+                        void main(){
+                            float d=length(max(abs(edge)-shape.xy,0.))/shape.z;
+                            gl_FragColor=vec4(.051,.021,.029,shape.w*(1.-smoothstep(.0,1.,d)));
+                        }
+                    `}
+                />
+            </mesh>
         </>
     );
 }

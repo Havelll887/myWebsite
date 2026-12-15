@@ -5,6 +5,7 @@ Y up, Z towards viewer). Keep the editable collection hierarchy before baking.
 from pathlib import Path
 from math import sin, cos, pi, sqrt
 import bpy
+import sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -529,9 +530,15 @@ for tall in [True,False]:
 
 # Save the original construction with editable modifiers and splines.
 bpy.ops.object.select_all(action='DESELECT')
-bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')),compress=True)
+if '--export' not in sys.argv:
+    bpy.ops.wm.save_as_mainfile(filepath=str(Path(__file__).with_suffix('.blend')),compress=True)
 
-# Material ids survive AO baking and batch export. Match equipmentShader in Workshop.tsx.
+# Retain the original stations in the editable source only. The web interior
+# streams their replacements from cabin-desk and cabin-capture.
+for name in ('Computer', 'Scanner', 'Rover'):
+    for obj in list(assets.pop(name).objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+
 finishes = {color: face for face, colors in (
     (1, (wood, amber, '58382a', 'ad6934', '432b28')),
     (2, (gold, brass, 'cba575')),
