@@ -36,6 +36,8 @@
         pointer-events: none;
     }
     nav {
+        --chapter-width: 156px;
+        --arrow-width: 106px;
         position: absolute;
         display: flex;
         align-items: center;
@@ -48,14 +50,18 @@
         padding: 8px;
         text-align: center;
         white-space: nowrap;
-        button { width: 106px; }
+        &:lang(en) { --chapter-width: 246px; }
+        button { width: var(--arrow-width); }
         &.last .book-next { display: none; }
-        &.last div { min-width: 246px; border-right: none; }
+        &.last div { width: calc(var(--chapter-width) + var(--arrow-width)); border-right: none; }
         div {
-            min-width: 140px;
+            width: var(--chapter-width);
             border-inline: 1px solid #e5bb6a66;
             font: 600 17px/1.28 Georgia, 'STSong', 'SimSun', serif;
             letter-spacing: .06em;
+            white-space: normal;
+            text-wrap: balance;
+            &:lang(en) { letter-spacing: .01em; }
         }
         small {
             display: block;
@@ -85,20 +91,20 @@
     @media (pointer: coarse) {
         kbd { display: none; }
     }
-    @media (max-width: 580px), (max-height: 540px) {
+    @media (max-width: 660px), (max-height: 540px) {
         nav {
+            --arrow-width: 44px;
+            --chapter-width: clamp(112px, 100vw - 236px, 160px);
+            &:lang(en) { --chapter-width: clamp(108px, 100vw - 246px, 208px); }
             bottom: max(8px, env(safe-area-inset-bottom));
-            button { width: 44px; }
-            div { min-width: 122px; font-size: 15px; }
-            &.last div { min-width: 166px; }
+            div { font-size: 15px; }
             span, kbd { display: none; }
             .book-close { padding: 0 10px; }
         }
     }
     @media (max-width: 355px) {
         nav .book-close svg { display: none; }
-        nav div { min-width: 105px; font-size: 14px; }
-        nav.last div { min-width: 149px; }
+        nav div { font-size: 14px; }
     }
     @media (max-height: 500px) {
         nav {

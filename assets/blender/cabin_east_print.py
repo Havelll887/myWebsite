@@ -14,20 +14,23 @@ rust,gilt,foil,mist='#9D4028','#B47938','#F6CB80','#CEAC76'
 atlas=Image.new('RGB',(3*W,3*H),paper)
 fonts=Path('C:/Windows/Fonts')
 
-# The three project names are aliases. Each entry is set in its own language.
+cover_lines = ('About Me','and the World I Build') if english else ('关于我，','和我创造的世界')
+book_title = (' ' if english else '').join(cover_lines)
+
+# Each spread opens with a scene from the author's work.
 entries = (
-    ('Full-stack developer','Ao Yue',('I started out building web pages.',
+    ('Full-stack developer','Hi, I’m Ao Yue',('I started out building web pages.',
         'These days, I can fit a whole city','inside one.'),'3D maps   /   BIM   /   3D reconstruction'),
-    ('Web 3D   /   Digital twins','City Atlas',('My city runs in a browser.','Follow the river and you’ll see','a tram glide across the bridge.'),''),
-    ('BIM   /   GIS','BuildPilot',('The map gets me to the building.',
+    ('Web 3D   /   Digital twins','A City in the Browser',('My city runs in a browser.','Follow the river and you’ll see','a tram glide across the bridge.'),''),
+    ('BIM   /   GIS','From a Map to a Window',('The map gets me to the building.',
         'The model takes me all the way','to window B-203.'),''),
-    ('Video & handheld scans   /   3DGS','SceneLift 3D',('Film the cottage or scan it by hand.',
+    ('Video & handheld scans   /   3DGS','The World on Screen',('Film the cottage or scan it by hand.',
         'Either way, you can turn around','and see the bay again.'),''),
 ) if english else (
-    ('从前端到全栈','敖越',('最初，我在网页上排版。','后来，我在网页里铺路、架桥。'),'三维地图   /   建筑信息   /   空间重建'),
-    ('Web3D   /   城市数字孪生','街区云图',('我把街巷搬进了浏览器。','沿河走，就能看见电车过桥。'),''),
-    ('BIM   /   GIS','筑航云',('在地图上找到这栋楼，','再点开一扇窗，读到它的编号。'),''),
-    ('视频与手持扫描   /   3DGS','拾境 3D',('录段视频，或绕着小屋扫一圈。','回到屏幕前，还能转身看海。'),''),
+    ('从前端到全栈','你好，我是敖越',('最初，我在网页上排版。','后来，我在网页里铺路、架桥。'),'三维地图   /   建筑信息   /   空间重建'),
+    ('Web3D   /   城市数字孪生','浏览器里的城市',('我把街巷搬进了浏览器。','沿河走，就能看见电车过桥。'),''),
+    ('BIM   /   GIS','从地图到一扇窗',('在地图上找到这栋楼，','再点开一扇窗，读到它的编号。'),''),
+    ('视频与手持扫描   /   3DGS','把现实带进屏幕',('录段视频，或绕着小屋扫一圈。','回到屏幕前，还能转身看海。'),''),
 )
 
 
@@ -210,10 +213,11 @@ def cover():
         star(384,y,13,foil)
         for s in (-1,1):
             line([(384+s*24,y),(384+s*107,y)],foil)
-    text(384,181,'Notes from the Bay' if english else '潮 汐 手 记',75 if english else 96,
-         '#FFE1A4','GARA.TTF' if english else 'STXINGKA.TTF','mm',1,568)
-    text(384,267,'A POP-UP JOURNAL' if english else '海  湾  立  体  札  记',29,foil,
-         'georgia.ttf' if english else 'STZHONGS.TTF','mm')
+    title_font='GARA.TTF' if english else 'STXINGKA.TTF'
+    # Optically center the first line with the full-width comma hanging right.
+    text(384 if english else 405,153,cover_lines[0],77 if english else 82,
+         '#FFE1A4',title_font,'mm',1,570)
+    text(384,246,cover_lines[1],65 if english else 80,'#FFE1A4',title_font,'mm',1,570)
     engraving(3,True)
     text(384,841,'Ao Yue' if english else '敖  越',58,foil,
          'georgiai.ttf' if english else 'STXINGKA.TTF','mm')
@@ -225,8 +229,7 @@ def story(i):
     rim(mist)
     topic,title,lines,legend=entries[i]
     compass(111,119,33,gilt)
-    text(166,120,'Notes from the Bay' if english else '潮 汐 手 记',37,blue,
-         'georgiai.ttf' if english else 'STXINGKA.TTF')
+    text(166,120,book_title,35,blue,'georgiai.ttf' if english else 'STXINGKA.TTF',width=386)
     text(683,120,f'{i+1:02d}/04',34,rust,'georgiab.ttf','rm')
     line([(83,173),(685,173)],mist)
     text(85,244,topic,35,rust,'georgia.ttf' if english else 'msyh.ttc',stroke=0)

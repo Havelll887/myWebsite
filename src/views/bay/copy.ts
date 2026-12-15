@@ -29,7 +29,7 @@ const zh = {
     scan: '从采集到重建',
     robot: '移动机器人感知',
     prompts: {
-        book: '翻阅潮汐手记',
+        book: '翻阅立体书',
         clock: '调整海湾时间',
         studio: '走进工作室',
         work: '查看作品',
@@ -38,8 +38,8 @@ const zh = {
         mail: '打开信箱',
     },
     book: {
-        title: '潮汐手记', back: '合上手记', previous: '上一页', next: '下一页',
-        chapters: ['敖越', '街区云图', '筑航云', '拾境 3D'],
+        title: '关于我，和我创造的世界', back: '合上书本', previous: '上一页', next: '下一页',
+        chapters: ['你好，我是敖越', '浏览器里的城市', '从地图到一扇窗', '把现实带进屏幕'],
     },
     exhibit: '工作室里的扫描仪是示意模型。实际开发中，我做过雷达数据接入、设备联调和桌面端的点云处理工具。',
     concept:
@@ -113,11 +113,11 @@ const en: typeof zh = {
     scan: 'From capture to reconstruction',
     robot: 'Mobile robot perception',
     book: {
-        title: 'Notes from the Bay', back: 'Close book', previous: 'Previous', next: 'Next',
-        chapters: ['Ao Yue', 'City Atlas', 'BuildPilot', 'SceneLift 3D'],
+        title: 'About Me and the World I Build', back: 'Close book', previous: 'Previous', next: 'Next',
+        chapters: ['Hi, I’m Ao Yue', 'A City in the Browser', 'From a Map to a Window', 'The World on Screen'],
     },
     prompts: {
-        book: 'Read Notes from the Bay',
+        book: 'Open pop-up book',
         clock: 'Set bay time',
         studio: 'Enter studio',
         work: 'Portfolio',
