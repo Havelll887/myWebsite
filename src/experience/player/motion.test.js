@@ -282,13 +282,22 @@ test('indoor orbit respects three roof heights and the real wall openings', () =
 test('door, mail and exhibit prompts stay on the correct side of the glass', () => {
     const local = (u, v) => nearby(studio.x + u, studio.z + v);
     expect(local(4, 5.58)).toBe('studio');
-    expect(local(-1.22, 9.55)).toBe('mail');
+    expect(local(-1.22, 9.55)).toBeNull();
+    expect(local(layout.mailX, 7.1)).toBe('mail');
+    expect(local(layout.mailX, 4.44)).toBeNull();
     expect(local(4, 0)).toBeNull();
     expect(local(-4.32, -7.55)).toBeNull();
     expect(local(-1.02, -6.8)).toBe('work');
     expect(local(0, 0.78)).toBe('robot');
     expect(local(-1.04, 0.94)).toBe('scan');
     expect(nearby(-15, pier.z)).toBeNull();
+});
+
+test('the front deck connects the mailbox and seating to the west terrace', () => {
+    for (let u = -5; u <= 17.8; u += .1)
+        expect(passable(studio.x + u, studio.z + (u < 10 ? 6.94 : 7.22))).toBe(true);
+    for (const u of [-3.02, 14.11, 16.91, 17.79])
+        expect(passable(studio.x + u, studio.z + 6.24)).toBe(false);
 });
 
 test('equipment blocks walking and low orbits, its new approach is walkable and selects just that station', () => {

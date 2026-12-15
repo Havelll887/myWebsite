@@ -135,8 +135,6 @@ frame = material("窗框  |  Petrol", "213C45", .44)
 trim = material("深木  |  Walnut", "673621")
 stone = material("基座  |  Stone", "C6B397")
 pane = material("固定玻璃  |  Sky", "81C7D8", .16, clear=.9)
-sunlit = material("日出中心  |  Sun", "FFE991", .34, glow=2.8, clear=.07)
-sunlit["surface"] = "Glow"
 ocean = material("陈设  |  Bay", "397573")
 saffron = material("陈设  |  Sunrise", "F8A138")
 clay = material("陈设  |  Clay", "B95135")
@@ -330,7 +328,7 @@ box(truss,"主梁下弦",trim,(DIVIDE,door_y,3.954),(.293,FRONT-BACK+.04,.056))
 for y,d in ((fy,1),(by,-1)):
     span(truss,"梁端托撑",oak,(DIVIDE,y,3.28),(DIVIDE,y+d*1.16,4.10),.152,.16)
 
-# A segmental fanlight cut through the cedar wall, with concentric amber panes.
+# The opal fanlight and the cedar courses share the same elliptic opening.
 radius = 3.02
 fan_height = 2.04
 
@@ -345,19 +343,7 @@ profile(gable, "正山墙开洞", soffit, (CENTER,fy,0),
         [(x,SILL+z) for x,z in fan[::-1]] + gable_top, .15)
 profile(gable,"后山墙",honey,(CENTER,by,0),
         [(HALL,5.18),(HALL,RISE-.09),(0,RIDGE-.09),(-HALL,RISE-.09),(-HALL,5.18)],.15)
-for j,(r0,r1,code) in enumerate(((.78,1.36,"FFDA50"),(1.36,1.94,"FFBB36"),
-                                 (1.94,2.51,"FF9A24"),(2.51,radius,"F57C1E"))):
-    glow = material("晨光渐层 "+str(j+1),code,.34,glow=1.38-.15*j,clear=.06)
-    glow["surface"]="Glow"
-    profile(gable,"日出渐层玻璃",glow,(CENTER,fy,SILL),fan_arc(r1)+fan_arc(r0)[::-1],.042,0)
-profile(gable,"日轮",sunlit,(CENTER,fy-.04,SILL),fan_arc(.78),.105)
-for r,w in ((radius,.156),(.78,.106)):
-    profile(gable,"日出窗框",trim,(CENTER,fy-.044,SILL),fan_arc(r+w/2)+fan_arc(r-w/2)[::-1],.32)
-for i in range(1,8):
-    x,z = cos(pi*i/8),sin(pi*i/8)*fan_height/radius
-    span(gable,"扇窗放射梃",trim,(CENTER+.78*x,fy-.035,SILL+.78*z),
-         (CENTER+radius*x,fy-.035,SILL+radius*z),.078,.173)
-box(gable,"日出窗底槛",trim,(CENTER,fy-.05,SILL),(2*radius+.24,.38,.089))
+run_path(str(Path(__file__).with_name("cabin_fanlight.py")), init_globals=globals())
 
 # Weather vane facing the sea. The brass details are in cabin_detail.py.
 vane_y, vane_z = crown_y+.19, RIDGE+.16
@@ -719,7 +705,8 @@ def verify_routes():
              [(CENTER,-1.46),(-1.36,-1.46)],
              [(-.35,-1.46),(-.35,-3.05)],
              [(.32,door_y),(-6.1,door_y),(-6.1,desk_y-2.55)],
-             [(-6.1,door_y),(-6.1,.15),(-4.48,.15),(-4.48,-6.8),(CENTER,-6.8)],
+             [(-6.1,door_y),(-6.1,.15),(-4.48,.15),(-4.48,-6.94),(CENTER,-6.94)],
+             [(CENTER,-7.01),(10.845,-7.01),(15.8,-7.22),(17.5,-7.22)],
              [(11.95,4.57),(12.75,4.57),(12.75,13.50)],
              [(12.75,8.32),(15.36,8.32)],
              [(12.75,4.57),(15.45,5.38)],

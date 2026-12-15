@@ -439,7 +439,7 @@ export const stations = exhibits.map((id) => {
 });
 export const furniture = [
     ...stations,
-    obstacle(plan.mailX, plan.mailZ, 0.34, 0.27),
+    obstacle(plan.mailX, plan.mailZ - 0.08, 0.42, 0.16),
     obstacle(-1.96, -8.75, 0.4, 0.4),
     obstacle(-1.1075, -9.575, 1.2525, 0.425),
     obstacle(-1.63, -7.91, 0.46, 0.46),
@@ -457,8 +457,11 @@ export const furniture = [
     obstacle(-6.66, -6.24, 0.22, 0.22),
     obstacle(-2.84, -0.19, 0.36, 0.36),
     obstacle(11, 4.52, 0.34, 0.34),
-    obstacle(-2.71, 6.26, 0.33, 0.34),
-    obstacle(17.81, 6.48, 0.36, 0.36),
+    // The two herb pots, cushioned bench and olive urn share a clear front lane.
+    obstacle(-2.73, 5.96, 0.62, 0.32),
+    obstacle(14.11, 5.98, 1.96, 0.41),
+    obstacle(16.91, 6.07, 0.48, 0.48),
+    obstacle(17.79, 6.13, 0.30, 0.30),
 ];
 export const barriers: Barrier[] = [
     ...studioShell,

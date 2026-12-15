@@ -116,7 +116,7 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
             outgoingLight*=shade*(.89+reliefEdge+.23*detail.b);
             if(frontBoard){
                 // Lantern light hits the timber below its hood, not the interior.
-                vec2 lamp=vec2(abs(q.x-15.15)-2.3184,q.y-1.964);
+                vec2 lamp=vec2(abs(q.x-14.11)-1.45,q.y-1.964);
                 float lampPool=pool(lamp*vec2(1.57,1.24))+.52*pool(lamp*vec2(4.2,2.2));
                 outgoingLight+=diffuseColor.rgb*vec3(1.92,1.46,.67)*lampPool*lamps*(1.+reliefEdge);
             } else {
@@ -172,8 +172,13 @@ export const floorShader: MeshLambertMaterial['onBeforeCompile'] = (shader, rend
         outgoingLight*=mix(1.,.29+.71*ao,room);
         vec2 lamplight=foot-vec2(8.51,4.87);
         outgoingLight+=diffuseColor.rgb*vec3(.7,.31,.067)*lamps*room*pool(lamplight*.94);
-        float deckContact=pool(vec2((foot.x-17.71)*1.55,(foot.y-5.95)*3.6));
-        outgoingLight*=1.-.59*min(deckContact,1.);
+        if(foot.y>5.45 && foot.y<7.6) {
+            vec2 bench=vec2(max(abs(foot.x-14.11)-1.71,0.),foot.y-5.98);
+            float shade=.62*pool(bench*vec2(3.4,2.7));
+            shade+=.79*pool((foot-vec2(16.91,6.07))*2.7)+.74*pool((foot-vec2(17.79,6.13))*4.1);
+            shade+=.77*pool((foot-vec2(-3.02,5.97))*4.2)+.79*pool((foot-vec2(-2.37,5.92))*5.);
+            outgoingLight*=1.-min(.84,shade);
+        }
         #include <opaque_fragment>
     `
     );
@@ -197,7 +202,7 @@ function glowGeometry() {
         halo(x + studio.x, y + studio.floor, z + studio.z, radius, front);
     for (const s of [-1, 1]) {
         add(4 + s * 4.17, 3.684, 6.03, 1.24, 0.26);
-        add(15.15 + s * 2.3184, 1.964, 5.655, 0.77, 0.114);
+        add(14.11 + s * 1.45, 1.964, 5.655, 0.77, 0.114);
         add(15.81 + s * 2.285, 1.98, -2.923, 0.55, 0.08);
         add(18.465, 2.141, 1.78 + s * 2.08, 0.55, 0.08);
         add(15.145 + s * 2.735, 2.141, 5.165, 0.55, 0.08);

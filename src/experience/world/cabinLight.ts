@@ -29,6 +29,69 @@ export const shadeLamps: Modify = (shader) => {
     );
 };
 
+// The brass-set panes are coloured on both faces. Modulate the actual pane
+// pigments so the whale stays dark when the interior backlight warms up.
+export const fanlightShader: Modify = (shader) => {
+    bindDaylight(shader);
+    shader.vertexShader = 'varying vec2 fan;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nfan=position.xy-vec2(4.,5.84);'
+    );
+    shader.fragmentShader = 'varying vec2 fan;\n' + noiseGLSL + shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float edge=length(fan/vec2(3.02,2.04));
+        float sun=length(fan-vec2(.34,1.49));
+        float flecks=grain(fan*6.)*.082+grain(fan*47.)*.069;
+        float bevel=1.-.34*smoothstep(.88,.995,edge);
+        vec3 milk=mix(vec3(1.,.64,.33),vec3(.99,.99,1.),cabinDay);
+        outgoingLight*=mix(vec3(.78,.9,1.),milk,smoothstep(.06,.85,diffuseColor.r))
+                     *bevel*(.88+flecks+.29*exp2(-sun*sun*4.));
+        outgoingLight+=vec3(.37,.25,.054)*exp2(-sun*sun*16.);
+        #include <opaque_fragment>
+        `
+    );
+};
+
+export const leafShader: Modify = (shader) => {
+    bindDaylight(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+        outgoingLight+=diffuseColor.rgb*(vec3(.31,.34,.27)+.19*rim)*mix(.23,1.,cabinDay);
+        #include <opaque_fragment>
+        `
+    );
+};
+
+// Satin, iron-speckled stoneware. A broad sky wash follows the shoulder.
+// Throwing marks and mineral flecks stay fixed on the clay as the camera moves.
+export const ceramicShader: Modify = (shader) => {
+    bindDaylight(shader);
+    shader.vertexShader = 'varying vec3 porchPoint;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nporchPoint=position;'
+    );
+    shader.fragmentShader = 'varying vec3 porchPoint;\n' + noiseGLSL + shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 N=inverseTransformDirection(normal,viewMatrix);
+        // Blend all three projections to avoid stretched flecks on the shoulder.
+        vec3 w=N*N;
+        vec3 p=porchPoint*vec3(22.,8.,22.);
+        float slip=dot(w,vec3(grain(p.yz),grain(p.zx),grain(p.xy)))-.5;
+        float lathe=sin(porchPoint.y*254.+slip*.89);
+        p=porchPoint*118.;
+        float iron=dot(w,smoothstep(vec3(.76),vec3(.96),vec3(grain(p.yz),grain(p.zx),grain(p.xy))));
+        float wrap=smoothstep(-.86,.91,dot(N,normalize(vec3(-.71,.67,.22))));
+        float day=mix(.19,1.,cabinDay);
+        outgoingLight+=diffuseColor.rgb*day*(.09+.44*wrap);
+        outgoingLight*=.71+.47*wrap+.23*slip+.034*lathe-.225*iron;
+        outgoingLight+=vec3(.86,.93,.82)*day*.076*pow(wrap,4.);
+        #include <opaque_fragment>
+        `
+    );
+};
+
 // Cabin-local metres. The same pools cross the material boundaries between
 // plaster, cabinets, floor and trim without adding point lights to the bay.
 export const cabinLight = `
@@ -114,6 +177,11 @@ export const liningShader: Modify = (shader) => {
             outgoingLight*=vec3(.72,.73,.88)+.083*fibre;
             outgoingLight+=amber*(pictureWash(q)*.85+lampPower()*(.063+.075*pool((q.xy-vec2(9.,2.3))*.74)));
             outgoingLight*=contact;
+        } else if(q.x>12.1 && q.z>5.55 && q.z<6.4 && q.x<16.1){
+            // Canvas seat and striped cushion below the two exterior lanterns.
+            vec2 lamps=vec2(abs(q.x-14.11)-1.45,q.y-1.964);
+            outgoingLight+=diffuseColor.rgb*(.13*cabinDay+vec3(1.04,.55,.18)*pool(lamps)*lampPower());
+            outgoingLight*=.92+.12*fibre+.12*N.y;
         } else if(q.x>12.94 && q.z>=-3.09 && q.z<5.39 && q.x<18.73){
             outgoingLight*=vec3(.62,.75,.89)+fibre*.15;
             outgoingLight+=sconce(q)*vec3(.69,.315,.069);

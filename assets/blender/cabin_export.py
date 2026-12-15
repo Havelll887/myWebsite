@@ -113,13 +113,14 @@ def append_faces(obj, mesh, layer):
         bucket = (layer, kind)
         rgb8 = tuple(round(255*c) for c in mat.diffuse_color[:3])
         n = y_up((normal_matrix @ face.normal).normalized())
-        normal_key = tuple(round(v, 5) for v in n)
+        normal_key = None if face.use_smooth else tuple(round(v, 5) for v in n)
         for i in face.vertices:
             key = (i, normal_key, mat)
             if key not in cache:
                 cache[key] = len(vertices[bucket])
                 color = tuple(round(255*c) for c in tint.data[i].color[:3]) if tint else rgb8
-                vertices[bucket].append((points[i], n, color))
+                normal = y_up((normal_matrix @ mesh.vertices[i].normal).normalized()) if face.use_smooth else n
+                vertices[bucket].append((points[i], normal, color))
             indices[bucket].append(cache[key])
 
 
@@ -143,7 +144,7 @@ for group, layer in groups:
     for obj in sorted(group.all_objects, key=lambda o:o.name):
         if obj.type == "MESH":
             owner = obj.parent.get("leaf") if obj.parent else None
-            append_faces(obj, obj.data, owner or layer)
+            append_faces(obj, obj.data, owner or obj.get("part") or layer)
         elif obj.type == "FONT":
             evaluated = obj.evaluated_get(deps)
             try:
@@ -168,6 +169,8 @@ def material_id(kind):
             m["alphaMode"] = "BLEND"
         if kind == "Glow":
             m["emissiveFactor"] = [.78,.34,.064]
+        if kind == "Leaves":
+            m["doubleSided"] = True
         materials[kind] = len(doc["materials"])
         doc["materials"].append(m)
     return materials[kind]

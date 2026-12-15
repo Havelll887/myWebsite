@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { type Group, type Mesh, type Material } from 'three';
+import { DoubleSide, type Group, type Mesh, type Material } from 'three';
 import type { DriveSession } from '../player/Driver';
 import { studio } from './land';
 import { bayProjection, useBayPanorama } from './Sky';
 import { beamShader, floorShader } from './Workshop';
-import { liningShader, metalShader, shadeLamps } from './cabinLight';
+import { ceramicShader, fanlightShader, leafShader, liningShader, metalShader, shadeLamps } from './cabinLight';
 
 // The GLB contains closed panes. Draw only the near face of each pane. Its
 // front frame, rear frame and side doors all remain part of the physical model.
@@ -62,6 +62,11 @@ function Glazing() {
 
 function Finish({ kind, base }: { kind: string; base: boolean }) {
     if (kind === 'Glass') return <Glazing />;
+    if (kind === 'Opal') return <meshBasicMaterial vertexColors onBeforeCompile={fanlightShader} />;
+    if (kind === 'Leaves')
+        return <meshLambertMaterial vertexColors side={DoubleSide} onBeforeCompile={leafShader} />;
+    if (kind === 'Ceramic')
+        return <meshLambertMaterial vertexColors onBeforeCompile={ceramicShader} />;
     if (kind === 'Glow')
         return <meshBasicMaterial vertexColors color={[1.66, 1.25, 0.72]} onBeforeCompile={shadeLamps} />;
     if (kind === 'Wood')
@@ -112,7 +117,10 @@ export function Cabin({ scene, session }: { scene: Group; session: DriveSession 
                         receiveShadow={!glass}
                         castShadow={!glass && kind !== 'Glow'}
                         renderOrder={glass ? 2 : 0}
-                        userData={{ ...mesh.userData, bayHit: platform ? 'platform' : 'studio' }}
+                        userData={{
+                            ...mesh.userData,
+                            bayHit: mesh.name === 'CabinMailMetal' ? 'mail' : platform ? 'platform' : 'studio',
+                        }}
                     >
                         <Finish kind={kind} base={base} />
                     </mesh>

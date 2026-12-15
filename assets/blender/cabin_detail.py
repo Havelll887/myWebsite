@@ -204,9 +204,6 @@ for y,sign in ((fy,-1),(by,1)):
     cladding(woods,0,y+sign*.088,DIVIDE,ex+.04,3.47,lambda x:4.455-(x-DIVIDE)*.138)
 cladding(joinery,0,by+.106,.71,DIVIDE-.1,F+.01,lambda x:4.54,pitch_width=.285)
 
-for r,w in ((radius+.135,.045),(.78+.081,.038)):
-    profile(gable,"日出铜弧",brass,(CENTER,fy-.194,SILL),fan_arc(r+w/2)+fan_arc(r-w/2)[::-1],.048,.004)
-
 for x in (wx,CENTER,DIVIDE-.18):
     box(hardware,"拉梁连接箍",iron,(x,mid,4.71),(.248,.265,.39))
     for sign in SIDES:

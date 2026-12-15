@@ -1,5 +1,11 @@
 # 曦光海湾 · 私人工作室
 
+## 正门与海景门廊 · 2026-12-15
+
+- [半圆窗](../../assets/blender/cabin_fanlight.py)保留原拱洞和门楣。双面鲸鱼、太阳和海浪由铜条分隔，网页用室内时钟的昼夜权重调节乳色玻璃的背光。
+- [前廊陈设](../../assets/blender/cabin_porch.py)包含西端转角花箱、蕨类吊篮、青釉陶盆、带坐垫的长凳和嵌入式信箱。长凳是静态陈设。右侧两盏灯对齐长凳，灯位与光晕需同步更新。
+- 信箱位于入口右侧格栅，局部坐标为 (10.845, 1.61, 5.70)。远处双击会引导 Ray 到前廊，靠近后点击或按 E 打开联系面板。网页直接拾取小屋的信箱网格，已停止单独加载旧的立柱信箱。
+
 ## 六区接入正式海湾 · 2026-12-15
 
 打开 `#/bay`，从正门进入。下图来自生产构建，验收时设置了 Ray 的站位、自由相机角度和傍晚时间。
@@ -152,8 +158,8 @@ Blender 成片可分别查看[步道正面](./reviews/cabin-t1/coastal/front.png
 [bay-cabin.glb](../../public/models/bay-cabin.glb) 使用米和 Y 向上坐标，(x, y, z) = (u, 相对场地地坪的高度, v)。所有网格变换均已烘焙。网页只需将根节点平移至 (11.9, 2.78, -21.7)，无需缩放或旋转。楼面局部 y = 0.33。
 
 - 固定节点按 `CabinBase*`（平台、基础、台阶、栏杆和檐柱）、`CabinLower*`（墙、门套和低窗）、`CabinUpper*`（屋顶、梁、山墙、高窗和天窗）分组。正门和露台门分别用 `CabinEntry*` 和 `CabinTerrace*`，每个活动网格在 glTF 的 extras 中记录 `leaf`、`pivot`、`slide` 和 `swing`。平移量用米，转角用弧度。
-- 材质名为 `Wood`、`Stone`、`Metal`、`Roof`、`Glass`、`Glow`。颜色存于线性顶点色 `COLOR_0`。普通玻璃为 `CabinLowerGlass` 和 `CabinUpperGlass`，日出窗为 `CabinUpperGlow`，门灯为 `CabinLowerGlow`。替换材质时需保留顶点色。
-- 模型有 14 个固定网格、10 个随门扇运动的网格，每个网格一个图元，共 52,306 个三角形，3,451,764 字节。浅色亚麻和植物归入使用漫反射的 Stone 材质组，上部遮阳布单独归入 CabinUpperStone。GLB 保留门灯发光面，省略渲染倒角、家具占位、坡地、光源、相机、标注和邮箱。
+- 材质包括 `Wood`、`Stone`、`Metal`、`Roof`、`Glass`、`Glow`、`Opal`、`Ceramic` 和 `Leaves`。保留线性顶点色 `COLOR_0` 和平滑法线。普通玻璃为 `CabinLowerGlass` 和 `CabinUpperGlass`，半圆窗为 `CabinUpperOpal`，门灯为 `CabinLowerGlow`。信箱单独合并为 `CabinMailMetal`。
+- 模型有 17 个固定网格、14 个随门扇运动的网格，每个网格一个图元，共 94,226 个三角形，4,532,988 字节。GLB 省略渲染倒角、家具占位、坡地、光源、相机和标注。
 - 已通过 Three.js 加载测试。用射线穿过正门、海侧门，抽查楼面和三级踏面高度，并检查主屋脊是否等高、西坡天窗以外的屋面是否连续。场地脚本的 `--check` 核对了四处边界、两个门中心和前廊衔接。
 
 ## T0 扩建与通长屋檐 · 已确认的尺度

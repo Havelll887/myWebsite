@@ -20,8 +20,6 @@ export const lanterns: XYZ[] = [
 ];
 export const plants: [string, XYZ, number, number][] = [
     ['Lilies', at(-2.84, 0.33, -0.19), 1.36, 0.16],
-    ['Marigolds', at(-2.71, 0.33, 6.26), 1.04, 0.82],
-    ['Lilies', at(17.81, 0.33, 6.48), 1.31, 1.71],
     ['Lilies', at(11, 0.33, 4.52), 1.32, -0.32],
 ];
 

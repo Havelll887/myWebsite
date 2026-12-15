@@ -170,7 +170,8 @@ def facade(along_x,line,a,b,count):
         panel("高窗侧收边",oak,x,mid_z,.082,height,.086,.118)
     if not along_x:
         return
-    for x in (a+width*.164,b-width*.164):
+    # Frame the seat, leaving the tree at its far end clear of both sconces.
+    for x in (12.66,15.56):
         panel("外灯木座",trim,x,1.964,.18,.511,.062,.139)
         panel("檐灯磨砂面",lamp,x,1.964,.202,.314,.198,.255)
         for s in SIDES:

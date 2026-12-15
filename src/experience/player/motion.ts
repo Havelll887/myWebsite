@@ -40,7 +40,7 @@ export function goalPoint(goal: Goal): XZ {
 export function nearby(x: number, z: number): Fixture | null {
     const u = x - studio.x,
         v = z - studio.z;
-    if (v >= layout.porch && Math.hypot(u - layout.mailX, v - layout.mailZ) < 2.05) return 'mail';
+    if (v >= layout.mailZ && Math.hypot(u - layout.mailX, v - layout.mailZ) < 2.05) return 'mail';
     if (v > layout.front - 1.0 && v < layout.porch + 0.5 && Math.abs(u - layout.door) < 1.75) return 'studio';
     if (v > layout.front - 0.2 || v < layout.back + 0.2 || u < layout.west + 0.2 || u > layout.east - 0.2)
         return null;

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { DirectionalLight, Fog, HemisphereLight, Object3D } from 'three';
-import { BayFixtures } from './world/BayFixtures';
 import { Waypoint } from './player/Waypoint';
 import { Driver, DriveProps } from './player/Driver';
 import { Coast } from './world/Coast';
@@ -63,7 +62,6 @@ export default function Experience({ interior, english, ...props }: DriveProps &
                 <Sunlight time={props.session.time} />
                 <Sky />
                 <Coast session={props.session} />
-                <BayFixtures />
                 <Waypoint ray={props.session.ray} />
                 <Grove />
                 <Meadow />

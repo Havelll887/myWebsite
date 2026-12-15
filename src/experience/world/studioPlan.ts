@@ -15,8 +15,9 @@ export const layout = {
     doorHalf: 1.8,
     sideDoor: -2.5,
     sideHalf: 1.2,
-    mailX: -1.22,
-    mailZ: 8.33,
+    // Centre of the blue door recessed in the right-hand cedar screen.
+    mailX: 10.845,
+    mailZ: 5.7,
 } as const;
 // The rear leaves swing out over the landing, towards negative Z.
 export const gardenEntry = {
