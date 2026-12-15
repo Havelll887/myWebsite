@@ -1,4 +1,4 @@
-import { type Camera, Vector3 } from 'three';
+import { type Camera, MathUtils, Vector3 } from 'three';
 import type { createDiorama } from './index';
 
 type Diorama = ReturnType<typeof createDiorama>;
@@ -47,16 +47,19 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
     let width = 0, height = 0, lastStamp = '';
     function tag(w: number, h: number, content: string) {
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        g.innerHTML = `<path fill="none" stroke="#04131f" stroke-opacity=".75" stroke-width="4"/>
+        g.innerHTML = `<g><path fill="none" stroke="#04131f" stroke-opacity=".75" stroke-width="4"/>
             <path fill="none" stroke="currentColor" stroke-width="1.55"/>
-            <g><circle r="8" fill="currentColor" fill-opacity=".23" stroke="currentColor"/>
-            <circle r="3.8" fill="currentColor" stroke="#fff" stroke-width="1.4"/></g>
             <g><path d="M0 0H${w}V${h - 9}L${w - 9} ${h}H0Z" fill="#041b2d" fill-opacity=".96"
                 stroke="currentColor" stroke-opacity=".72"/>
             <path d="M0 0V${h}" stroke="currentColor" stroke-width="3"/>
-            ${content}</g>`;
+            ${content}</g></g>
+            <g><circle r="8" fill="currentColor" fill-opacity=".23" stroke="currentColor"/>
+            <circle r="3.8" fill="currentColor" stroke="#fff" stroke-width="1.4"/></g>`;
         svg.appendChild(g);
-        const [shadow, line, point, panel] = Array.from(g.children);
+        const [caption, point] = Array.from(g.children) as SVGGElement[];
+        const [shadow, line, panel] = Array.from(caption.children);
+        caption.style.transition = 'opacity 150ms ease-out';
+        let collapsed = false;
         const fields = panel.querySelectorAll('text');
         return {
             g, panel,
@@ -70,26 +73,29 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
                     g.style.display = 'none';
                     return;
                 }
-                const left = Math.round(Math.max(10, Math.min(width - w - 10, x - w / 2 + offset)));
-                // Prefer a short leader. Flip to the opposite side if the top is crowded.
-                for (const dy of [vertical, -vertical, vertical * 0.56, -vertical * 0.56]) {
-                    const top = Math.round(y + dy - (dy < 0 ? h : 0));
-                    if (top < 8 || top + h > height - 8) continue;
-                    if (labels.some(r => r.x < left + w + 8 && r.x + r.w + 8 > left &&
-                        r.y < top + h + 8 && r.y + r.h + 8 > top)) continue;
-                    labels.push({ x: left, y: top, w, h });
-                    g.style.display = '';
-                    g.style.color = color;
-                    const end = dy < 0 ? top + h : top;
-                    const tip = Math.max(left + 20, Math.min(left + w - 20, x + offset * 0.64));
-                    const d = `M${x} ${y} V${end - dy * 0.34} L${tip} ${end}`;
-                    line.setAttribute('d', d);
-                    shadow.setAttribute('d', d);
-                    point.setAttribute('transform', `translate(${x} ${y})`);
-                    panel.setAttribute('transform', `translate(${left} ${top})`);
-                    return;
+                // Each caption stays on one side of its anchor. At the viewport
+                // edge shorten the leader instead of jumping across the model.
+                const above = vertical < 0;
+                const left = MathUtils.clamp(x - w / 2 + offset, 10, width - w - 10);
+                const top = MathUtils.clamp(y + vertical - (above ? h : 0), 8, height - h - 8);
+                const end = above ? top + h : top;
+                let gap = (above ? y - end : end - y) - 12;
+                for (const r of labels) {
+                    gap = Math.min(gap, Math.max(left - r.x - r.w, r.x - left - w, top - r.y - r.h, r.y - top - h));
                 }
-                g.style.display = 'none';
+                // Keep the pin visible. Require extra space on re-entry so tiny
+                // changes around the collision boundary don't flicker.
+                collapsed = gap < (collapsed ? 22 : 6);
+                if (!collapsed) labels.push({ x: left, y: top, w, h });
+                caption.style.opacity = collapsed ? '0' : '1';
+                g.style.display = '';
+                g.style.color = color;
+                const tip = MathUtils.clamp(x + offset * .64, left + 20, left + w - 20);
+                const d = `M${x} ${y} V${end + (y - end) * .34} L${tip} ${end}`;
+                line.setAttribute('d', d);
+                shadow.setAttribute('d', d);
+                point.setAttribute('transform', `translate(${x} ${y})`);
+                panel.setAttribute('transform', `translate(${left} ${top})`);
             },
         };
     }
@@ -125,7 +131,8 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
         }
         if (svg.style.visibility) svg.style.visibility = '';
         const { anchors, telemetry: data } = model;
-        const scale = Math.max(inRoom ? .68 : .8, Math.min(1.45, svg.clientWidth / (inRoom ? 1750 : 1560)));
+        const scale = inRoom ? MathUtils.clamp(svg.clientWidth / 2180, .7, 1)
+            : MathUtils.clamp(svg.clientWidth / 1560, .8, 1.45);
         const w = svg.clientWidth / scale, h = svg.clientHeight / scale;
         if (w <= 0 || h <= 0) return;
         if (width !== w || height !== h) {
@@ -168,12 +175,13 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
         const compact = width < 790 || height < 420;
         anchors.plaza.localToWorld(v.set(0, 0.286, 0));
         report.place(camera, color, compact ? 0 : -40, compact ? -64 : -172, data.stage !== 'patrol');
-        anchors.patrol.localToWorld(v.set(0, 0.025, 0.085));
-        car.place(camera, '#4bf6c5', -65, compact ? 54 : 88);
         anchors.surface.localToWorld(v.set(1.91, 0.86, -0.66));
-        bridge.place(camera, stages.patrol.color, 56, -74, !compact);
+        bridge.place(camera, stages.patrol.color, 92, -74, !compact);
         anchors.surface.localToWorld(v.set(-3.19, 0.31, -0.53));
         office.place(camera, stages.patrol.color, -34, -110, !compact);
+        // A heading change must not move the pin or displace fixed landmarks.
+        anchors.patrol.localToWorld(v.set(0, .117, 0));
+        car.place(camera, '#4bf6c5', -65, compact ? 54 : 88);
     }
     return { update, dispose: () => svg.remove() };
 }

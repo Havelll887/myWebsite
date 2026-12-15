@@ -87,16 +87,49 @@ test('the incident label tracks the response and clears after the square is calm
             expect(svg.textContent).toContain(title);
             expect(svg.textContent).toContain(status);
             expect(svg.textContent).toContain(model.telemetry.bridgeCars + ' 辆在桥');
-            expect(svg.querySelector('[data-mark]').parentNode.parentNode.style.display).toBe('');
+            const report = svg.querySelector('[data-mark]').closest('svg > g');
+            expect(report.style.display).toBe('');
+            expect(report.firstElementChild.style.opacity).toBe('1');
         }
         model.update(24);
         labels.update(camera);
-        expect(svg.querySelector('[data-mark]').parentNode.parentNode.style.display).toBe('none');
+        expect(svg.querySelector('[data-mark]').closest('svg > g').style.display).toBe('none');
     } finally {
         labels.dispose();
         model.dispose();
     }
     expect(container.childElementCount).toBe(0);
+});
+
+test('room labels stay at native size on wide screens and do not swap sides during the patrol', () => {
+    const model = createDiorama();
+    const container = document.createElement('div');
+    const labels = createDioramaLabels(container, model, { inRoom: true });
+    const svg = container.firstElementChild;
+    Object.defineProperties(svg, { clientWidth: { value: 2560 }, clientHeight: { value: 1330 } });
+    const camera = new PerspectiveCamera(62, 2560 / 1330, .085, 380);
+    camera.position.copy(model.root.position).add(new Vector3(0, 3.2, 8));
+    camera.lookAt(model.root.position.clone().add(new Vector3(0, 1.1, 0)));
+    camera.updateMatrixWorld();
+    const find = title => Array.from(svg.children).find(g => g.textContent.includes(title));
+    const bridge = find('河口大桥'), car = find('巡逻警车');
+    const position = g => g.firstElementChild.lastElementChild.getAttribute('transform');
+    const pin = g => g.lastElementChild.getAttribute('transform');
+    try {
+        let fixed;
+        for (const time of [3, 5.9999, 6, 10, 16, 22.9999, 23, 24]) {
+            const before = pin(car);
+            model.update(time);
+            labels.update(camera);
+            expect(svg.getAttribute('viewBox')).toBe('0 0 2560 1330');
+            if (time === 3) fixed = position(bridge);
+            expect(position(bridge)).toBe(fixed);
+            if (time === 6 || time === 23) expect(pin(car)).toBe(before);
+        }
+    } finally {
+        labels.dispose();
+        model.dispose();
+    }
 });
 
 test('the scan crosses from the mountains to the estuary and returns after resolution', () => {
