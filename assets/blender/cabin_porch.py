@@ -238,6 +238,12 @@ for m in (leafmat,glaze):
 greens = ("26634D","428053","7B9F4C","A4BA53","54934E")
 silvers = ("426D4E","7D9A54","A2B765","BEC87E","4D8568")
 up = Vector((0,0,1))
+vine_green = finish("藤蔓 · 青茎","52703B","Stone")
+
+# Width samples along the blade, excluding its base and tip.
+oval = (.50,.84,1,.94,.69,.36)
+lance = (.63,1,.75)
+heart = (.69,.96,1,.93,.75,.53,.30,.13)
 
 
 def radial(a):
@@ -247,21 +253,47 @@ def radial(a):
 class Spray:
     def __init__(self):
         self.points,self.faces,self.tint=[],[],[]
+        self.blades=[]
 
-    def add(self,points,faces,color,factors):
+    def add(self,points,faces,color,factors,coords=None):
         start=len(self.points)
         self.points.extend(points)
         self.faces.extend(tuple(start+j for j in f) for f in faces)
+        self.blades.extend(coords if coords is not None else [0.,0.]*len(points))
         c=rgb(color)
         for k in factors:
             self.tint.extend([min(1,k*v) for v in c[:3]]+[1])
 
-    def leaf(self,p,d,w,color,curl=.22):
-        v=d.cross(up).normalized()*w
-        # A raised midrib and turned point catch the grazing sun.
-        q=p+.43*d+up*(curl*d.length)
-        self.add([p,q+v,q+up*(w*.41),q-v,p+d],[(0,1,2),(0,2,3),(1,4,2),(2,4,3)],
-                 color,(.28,.81,1.06,.72,1.12))
+    def leaf(self,p,d,w,color,curl=.18,shape=lance,normal=up,twist=.24):
+        # Sweep the two half-blades around a curved spine. Project the
+        # preferred normal onto the blade so trailing leaves can face out.
+        axis=d.normalized()
+        side=normal.cross(axis).normalized()
+        face=axis.cross(side)
+        vs,fs,tones,uv=[p],[],[.29],[.5,.02]
+        for k,width in enumerate(shape):
+            t=(k+1)/(len(shape)+1)
+            i=len(vs)
+            spine=p+t*d+face*(4*t*(1-t)*d.length*curl)
+            off=side*(w*width)
+            fold=face*(w*width)
+            roll=twist*(2*t-.45)
+            # Broad basal lobes curve back towards the petiole.
+            lobe=d*(.232*max(0,1-3*t)) if shape is heart else Vector()
+            vs.extend((spine-off-fold*(.205+roll)-lobe,spine,
+                       spine+off-fold*(.205-roll)-lobe))
+            shade=.49+.55*t+.17*sin(pi*t)
+            tones.extend((shade*.86,shade*1.11,shade*.95))
+            uv.extend((0,t,.5,t,1,t))
+            if k:
+                fs.extend(((i-3,i,i+1,i-2),(i-2,i+1,i+2,i-1)))
+            else:
+                fs.extend(((0,1,2),(0,2,3)))
+        vs.append(p+d)
+        fs.extend(((i,i+1,i+3),(i+1,i+2,i+3)))
+        tones.append(1.19)
+        uv.extend((.5,1))
+        self.add(vs,fs,color,tones,uv)
 
     def daisy(self,p,axis,r):
         x = axis.orthogonal().normalized()
@@ -283,23 +315,26 @@ class Spray:
         o=smooth(solid(group,name,leafmat,(0,0,0),self.points,self.faces,0))
         colors=o.data.color_attributes.new(name="Larch",type="FLOAT_COLOR",domain="POINT")
         colors.data.foreach_set("color",self.tint)
+        coords=o.data.attributes.new("Blade","FLOAT2","POINT")
+        coords.data.foreach_set("vector",self.blades)
 
 
-def tuft(plant,p,count,reach,height,palette=greens):
+def tuft(plant,p,count,reach,height):
     for i in range(count):
-        a=2.4*i
-        r=rand(.32,1.)
-        plant.leaf(p+radial(a)*.04,radial(a)*r*reach+up*height*(1.22-r)*rand(.62,1.32),
-                   reach*rand(.06,.17),rng.choice(palette),.31)
+        a=2.4*i+rand(-.25,.25)
+        r=rand(.39,1.)
+        d=radial(a)*r*reach+up*height*(1.09-r)*rand(.72,1.17)
+        plant.leaf(p+radial(a)*.039,d,reach*rand(.104,.205),rng.choice(greens[:3]),
+                   rand(.13,.29),oval,twist=rand(-.5,.5))
 
 
-def daisies(plant,p,r,h,count):
+def daisies(group,plant,p,r,h,count):
     for i in range(count):
         a=i*2.4
         d=radial(a)*r*sqrt(i/count)
         flower=p+d+up*h*rand(.87,1.06)*(1-.42*i/count)
         v=(radial(a)*.8+Vector((0,-.72,1-.48*i/count))).normalized()
-        plant.leaf(p,flower-p,.014,"699340",0)
+        tube(group,"雏菊梗",vine_green,[p,flower],.004,4)
         plant.daisy(flower,v,rand(.065,.097))
 
 
@@ -335,7 +370,8 @@ def hydrangea(plant,p,r,root,index):
             if k:
                 for h in (3*k,3*k+1):
                     fs.append((h-3,h-2,h+1,h))
-        plant.add(vs,fs,seeds.choice(("42794A","508345","699238","216955")),factors)
+        coords=[v for k in range(6) for u in (0,.5,1) for v in (u,.02+.196*k)]
+        plant.add(vs,fs,seeds.choice(("42794A","508345","699238","216955")),factors,coords)
 
     # A shaded inner head hides gaps between florets at grazing angles.
     # Tuck the bases of the florets into it rather than leaving them floating.
@@ -381,15 +417,26 @@ def hydrangea(plant,p,r,root,index):
                   "FFF0AD" if j<12 else "C3D9FF",(1,.68,.82,.64,.89,.66,.82))
 
 
-def trail(plant,p,length):
-    stem=[]
-    for j in range(14):
-        t=j/14
-        a=j*2.4
-        start=p+Vector((sin(5*t)*.058,-.084*t,-length*t))
+def trail(plant,x,length,lean):
+    # Arch over the wooden lip before the stem hangs free of the straps.
+    p=Vector((x,by_box-.286,1.385))
+    stem=[p+Vector((-.04,.186,-.094)),p+Vector((-.019,.09,.025))]
+    phase=rand(0,tau)
+    count=round(length/.058)+2
+    for j in range(count):
+        t=j/(count-1)
+        start=p+Vector((.038*sin(phase+6*t)+lean*t,-.044*sin(pi*t),-length*t))
         stem.append(start)
-        plant.leaf(start,(radial(a)*.116-up*.118)*(1-.41*t),.046*(1-.51*t),rng.choice(silvers),.34)
-    tube(border,"藤茎",bark,stem,.007,4)
+        s=1 if j%2 else -1
+        petiole=start+Vector((s*rand(.024,.043),-.042,.002-.017*t))
+        tube(border,"叶柄",vine_green,[start,petiole],.004,4)
+        size=(1-.55*t)*rand(.91,1.17)
+        d=Vector((s*rand(.059,.105),-rand(.023,.103),-.115+.111*(1-t)**6))*size
+        normal=Vector((s*rand(-.36,.52),-1,rand(.23,.93)))
+        palette=("276552","408457","589961","8CB557","A7C960")
+        plant.leaf(petiole,d,.062*size,palette[min(4,int(2.85*t)+rng.randrange(3))],
+                   .124,heart,normal,s*rand(.16,.37))
+    tube(border,"藤茎",vine_green,stem,[.009-.005*i/len(stem) for i in range(len(stem))],5)
 
 
 # Front corner only. Straps go over the handrail and carry the weight from below.
@@ -410,15 +457,16 @@ for s in SIDES:
         profile(border,"黄铜钉",brass,(x,-8.225,z),arc(.017,0,tau,10)[:-1],.012,0)
 plants=Spray()
 for k in range(6):
-    tuft(plants,Vector((bx-.713+.28*k,by_box,1.3)),24,.334,.43)
-    tuft(plants,Vector((bx-.713+.28*k,by_box-.18,1.316)),13,.215,.19)
+    tuft(plants,Vector((bx-.713+.28*k,by_box,1.3)),13,.317,.43)
+    tuft(plants,Vector((bx-.713+.28*k,by_box-.165,1.316)),8,.241,.18)
 for i,(dx,dy,h,r) in enumerate([(-.633,.028,1.625,.194),(-.337,.064,1.776,.224),
                                 (-.32,-.204,1.512,.167),(.016,-.115,1.669,.212),
                                 (.211,.123,1.58,.143)]):
     hydrangea(plants,Vector((bx+dx,by_box+dy,h)),r,Vector((bx+dx*.85,by_box,1.297)),i)
-daisies(plants,Vector((bx+.48,by_box,1.31)),.342,.518,20)
-for x,h in ((-.77,.443),(.72,.721),(.58,.502),(.83,.362)):
-    trail(plants,Vector((bx+x,-8.234,1.4)),h)
+daisies(border,plants,Vector((bx+.48,by_box,1.31)),.342,.518,20)
+for x,h,lean in ((-.78,.441,-.073),(-.64,.284,.075),(.698,.673,.04),
+                 (.53,.422,-.104),(.816,.316,.092)):
+    trail(plants,bx+x,h,lean)
 plants.save(border,"绣球 · 雏菊 · 银叶垂藤")
 
 
@@ -436,42 +484,81 @@ for i in range(7):
 for i in range(3):
     end=Vector(hp)+.316*radial(tau*i/3)+up*.303
     tube(border,"吊绳",rope,[(hx,hy,hook-.06),end,Vector(hp)],.015,6)
-tuft_basket=Spray()
-tuft(tuft_basket,Vector(hp)+up*.311,47,.39,.47)
-for i in range(24):
-    root=Vector(hp)+up*.29
-    ray=radial(i*2.4)
-    side=ray.cross(up)
-    length=rand(.41,.669)
-    stem=[]
-    droop=rand(1.60,2.14)
-    for j in range(11):
-        t=j/10
-        point=root+ray*(.07+.87*t*length)+up*(.056+1.46*t-droop*t*t)*length
-        stem.append(point)
+def frond(plant,root,a,reach,rise,fall,pairs):
+    # A bowed rachis carries opposite pairs of leaflets. The outside
+    # fronds turn down under gravity, the young shoots stay upright.
+    ray=radial(a)
+    across=up.cross(ray)
+    lean=rand(-.147,.147)
+    def path(t):
+        along=.052+reach*(1-(1-t)**1.54)
+        return root+ray*along+across*lean*t*t+up*(rise*t*(2-t)-fall*t*t*t)
+    # Uniform parameter steps bunch the leaflets at the bend and leave a
+    # bare drop. Measure the arc before distributing the paired leaflets.
+    stem=[path(j/16) for j in range(17)]
+    lengths=[0.]
+    for p,q in zip(stem,stem[1:]):
+        lengths.append(lengths[-1]+(p-q).length)
+    def sample(t):
+        distance=t*lengths[-1]
+        k=next(i for i in range(1,len(stem)) if lengths[i]>=distance)
+        return path((k-1+(distance-lengths[k-1])/(lengths[k]-lengths[k-1]))/16)
+    tube(border,"蕨叶轴",vine_green,stem,[.008-.005*j/16 for j in range(17)],5)
+    for j in range(pairs):
+        t=.115+.855*j/(pairs-1)
+        point=sample(t)
+        tangent=(sample(t+.012)-sample(t-.012)).normalized()
+        normal=tangent.cross(across).normalized()
+        length=(.075+.148*reach)*(.76+.25*sin(1.29*pi*t))*(1-.33*t**4)
         for s in SIDES:
-            tuft_basket.leaf(point,(.103*ray+s*.14*side+up*(.065-t*.259))*(1-.48*t),
-                             .044*(1-.53*t),rng.choice(greens[1:]))
-    tube(border,"蕨叶中肋",willow,stem,.006,4)
+            spread=across*(s*(1-.24*t))
+            d=(spread+tangent*(.44+.49*t)-normal*rand(.014,.18))*length
+            palette=("287359","4D9042","68A83F","97BE4D")
+            shade=min(3,int((t+.11)*2.5)+rng.randrange(2))
+            plant.leaf(point,d,rand(.191,.241)*length,palette[shade],.135,
+                       lance,normal,s*rand(.16,.374))
+    plant.leaf(sample(.953),sample(1)-sample(.953)+.033*tangent,.016,"A2C452",.069,lance,normal)
+
+
+tuft_basket=Spray()
+for i in range(22):
+    if i<13:
+        reach,rise=rand(.464,.663),rand(.209,.38)
+        fall=rise+rand(.113,.394)
+    else:
+        reach,rise=rand(.174,.43),rand(.36,.635)
+        fall=rand(.041,.19)
+    frond(tuft_basket,Vector(hp)+up*.29,i*2.4,reach,rise,fall,15 if i<13 else 8)
 tuft_basket.save(border,"垂吊波士顿蕨")
 
 
-# Two unequal pots beneath the now clear left-hand screen.
+# Keep the root collar broad: individual shoots spread across the soil
+# and curve towards the light, with smaller, paler leaves at each tip.
 p=planter(-3.02,-5.974,.303,.681)
 plants=Spray()
-for j in range(23):
-    a=j*2.4
-    shoot=radial(a)*rand(.08,.212)+up*rand(.32,.75)
-    tube(garden,"芳草茎",willow,[p, p+shoot],.005,4)
-    for i in range(13):
-        t=(i+.5)/13
-        plants.leaf(p+t*shoot,(radial(a+i*2.4)*.121+up*.116)*(1-.43*t),.036,
-                    rng.choice(silvers),.013)
-plants.save(garden,"迷迭香")
+for i in range(15):
+    a=i*2.4
+    ray=radial(a)
+    side=up.cross(ray)
+    radius=rand(.145,.228) if i<9 else rand(.025,.125)
+    height=rand(.33,.539) if i<9 else rand(.54,.714)
+    bend=rand(-.064,.064)
+    def shoot(t):
+        return p+ray*radius*(.43+.57*t*(2-t))+side*bend*t*t+up*(t*height-.018)
+    tube(garden,"芳草分枝",vine_green,[shoot(t/4) for t in range(5)],[.012,.01,.008,.006,.003],5)
+    for j in range(7):
+        t=.14+j*.137
+        for s in SIDES:
+            size=rand(.91,1.08)*(1-.42*t*t)
+            d=(radial(a+j*1.46)*s*.119+up*(.064+.095*t))*size
+            palette=("285C48","42765B","609767","88AF69","B1C879")
+            plants.leaf(shoot(t),d,.041*size,palette[int(3.1*t)+rng.randrange(2)],
+                        .138,oval,twist=s*.292)
+plants.save(garden,"海边香草")
 p=planter(-2.374,-5.922,.245,.406,True)
 plants=Spray()
-tuft(plants,p,44,.309,.36)
-daisies(plants,p,.287,.39,22)
+tuft(plants,p,26,.309,.36)
+daisies(garden,plants,p,.287,.39,22)
 plants.save(garden,"雏菊")
 
 

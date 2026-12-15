@@ -54,11 +54,26 @@ export const fanlightShader: Modify = (shader) => {
 
 export const leafShader: Modify = (shader) => {
     bindDaylight(shader);
-    shader.fragmentShader = shader.fragmentShader.replace(
+    // UV runs across the blade and up its spine. Flowers use (0, 0).
+    shader.vertexShader = 'varying vec2 blade;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nblade=uv;'
+    );
+    shader.fragmentShader = 'varying vec2 blade;\n' + shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
         float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
         outgoingLight+=diffuseColor.rgb*(vec3(.31,.34,.27)+.19*rim)*mix(.23,1.,cabinDay);
+        float across=abs(blade.x*2.-1.);
+        float pixel=fwidth(blade.x);
+        float detail=1.-smoothstep(.034,.27,pixel);
+        if(blade.y>0. && detail>0.){
+            float vein=(1.-smoothstep(.005,.055+pixel,across))*.055/(.055+pixel);
+            float fork=abs(fract(5.3*blade.y-1.15*across+.39*across*across)-.5);
+            float sides=(1.-smoothstep(.012,.089+pixel,fork))*(1.-across)*(1.-smoothstep(.02,.076,pixel));
+            float edge=smoothstep(.84,1.,across);
+            vec3 pigment=mix(diffuseColor.rgb,vec3(.63,.78,.26),.37);
+            outgoingLight+=pigment*(.39*vein+.24*sides+.12*edge)*detail*mix(.19,1.,cabinDay);
+        }
         #include <opaque_fragment>
         `
     );

@@ -104,6 +104,7 @@ def append_faces(obj, mesh, layer):
     normal_matrix = world.to_3x3().inverted().transposed()
     points = [y_up(world @ p.co) for p in mesh.vertices]
     tint = mesh.color_attributes.get("Larch")
+    blade = mesh.attributes.get("Blade")
     cache = {}
     for face in mesh.loop_triangles:
         if face.area < 1e-10:
@@ -121,10 +122,14 @@ def append_faces(obj, mesh, layer):
                 color = tuple(round(255*c) for c in tint.data[i].color[:3]) if tint else rgb8
                 normal = y_up((normal_matrix @ mesh.vertices[i].normal).normalized()) if face.use_smooth else n
                 vertices[bucket].append((points[i], normal, color))
+                if blade is not None:
+                    u,v = blade.data[i].vector
+                    blade_uv[bucket].extend(pack("<2B2x",round(u*255),round(v*255)))
             indices[bucket].append(cache[key])
 
 
 vertices, indices = defaultdict(list), defaultdict(list)
+blade_uv = defaultdict(bytearray)
 # Keep the closed world-space geometry for the material shaders. Each moving
 # part carries the same travel and pivot as its editable Blender parent.
 leaves = {}
@@ -196,11 +201,28 @@ for key, verts in sorted(vertices.items()):
     layer, kind = key
     name = "Cabin"+layer+kind
     count = len(verts)
-    v = view(b"".join(pack("<6f3Bx", *p, *n, *col) for p,n,col in verts), 34962, byteStride=28)
+    if key in blade_uv:
+        # Foliage is diffuse. Store its smooth normals at signed byte
+        # precision, retaining full positions and the existing material batch.
+        doc["extensionsUsed"] = doc["extensionsRequired"] = ["KHR_mesh_quantization"]
+        assert len(blade_uv[key]) == count*4
+        data = bytearray()
+        for i,(p,n,col) in enumerate(verts):
+            data.extend(pack("<3f3bx3Bx",*p,*(round(127*a) for a in n),*col))
+            data.extend(blade_uv[key][4*i:4*i+4])
+        v = view(data,34962,byteStride=24)
+        normal = accessor(v,count,"VEC3",5120,12,normalized=True)
+        color_offset = 16
+    else:
+        v = view(b"".join(pack("<6f3Bx", *p, *n, *col) for p,n,col in verts), 34962, byteStride=28)
+        normal = accessor(v,count,"VEC3",5126,12)
+        color_offset = 24
     axes = list(zip(*(p for p,n,col in verts)))
     attributes = dict(POSITION=accessor(v,count,"VEC3",5126,min=list(map(min,axes)),max=list(map(max,axes))),
-                      NORMAL=accessor(v,count,"VEC3",5126,12),
-                      COLOR_0=accessor(v,count,"VEC3",5121,24,normalized=True))
+                      NORMAL=normal,
+                      COLOR_0=accessor(v,count,"VEC3",5121,color_offset,normalized=True))
+    if key in blade_uv:
+        attributes["TEXCOORD_0"] = accessor(v,count,"VEC2",5121,20,normalized=True)
     idx = indices[key]
     short = count < 65536
     data = pack(f"<{len(idx)}" + ("H" if short else "I"), *idx)

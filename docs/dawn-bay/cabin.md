@@ -159,7 +159,8 @@ Blender 成片可分别查看[步道正面](./reviews/cabin-t1/coastal/front.png
 
 - 固定节点按 `CabinBase*`（平台、基础、台阶、栏杆和檐柱）、`CabinLower*`（墙、门套和低窗）、`CabinUpper*`（屋顶、梁、山墙、高窗和天窗）分组。正门和露台门分别用 `CabinEntry*` 和 `CabinTerrace*`，每个活动网格在 glTF 的 extras 中记录 `leaf`、`pivot`、`slide` 和 `swing`。平移量用米，转角用弧度。
 - 材质包括 `Wood`、`Stone`、`Metal`、`Roof`、`Glass`、`Glow`、`Opal`、`Ceramic` 和 `Leaves`。保留线性顶点色 `COLOR_0` 和平滑法线。普通玻璃为 `CabinLowerGlass` 和 `CabinUpperGlass`，半圆窗为 `CabinUpperOpal`，门灯为 `CabinLowerGlow`。信箱单独合并为 `CabinMailMetal`。
-- 模型有 17 个固定网格、14 个随门扇运动的网格，每个网格一个图元，共 94,226 个三角形，4,532,988 字节。GLB 省略渲染倒角、家具占位、坡地、光源、相机和标注。
+- 模型有 17 个固定网格、14 个随门扇运动的网格，每个网格一个图元，共 117,938 个三角形，4,982,972 字节。GLB 省略渲染倒角、家具占位、坡地、光源、相机和标注。
+- 花箱垂藤、吊篮蕨叶和门前盆栽共用 `CabinLowerLeaves`。脚本用 `Blade` 顶点属性记录叶片的横向位置和生长方向，导出为 `TEXCOORD_0` 供网页绘制叶脉。花瓣坐标固定为零。该网格通过 `KHR_mesh_quantization` 压缩法线，顶点位置仍保留单精度。
 - 已通过 Three.js 加载测试。用射线穿过正门、海侧门，抽查楼面和三级踏面高度，并检查主屋脊是否等高、西坡天窗以外的屋面是否连续。场地脚本的 `--check` 核对了四处边界、两个门中心和前廊衔接。
 
 ## T0 扩建与通长屋檐 · 已确认的尺度
