@@ -14,6 +14,7 @@ import { clamp, studio, surface, onPier, onBoards } from '../world/land';
 import { CabinDoors } from '../world/doorMotion';
 import { BayTime, cabinDaylight, daylightAt } from '../world/bayTime';
 import { ClockView } from './clockView';
+import { BookView } from './bookView';
 const portraitAngle = 0.632;
 const landscapeAngle = -0.076;
 const openingPitch = 0.31;
@@ -32,6 +33,7 @@ export class DriveSession {
     doors = new CabinDoors();
     time = new BayTime();
     clockView = new ClockView();
+    bookView = new BookView();
     paused = false;
     cameraYaw = landscapeAngle;
     pitch = openingPitch;
@@ -251,7 +253,8 @@ export function Driver({
     useFrame(({ camera }, delta) => {
         const dt = Math.min(delta, 0.1);
         cabinDaylight.value = daylightAt(s.time.hours());
-        if (s.clockView.focus(camera as PerspectiveCamera, size.width, size.height, s.time.editing, dt)) {
+        if (s.clockView.focus(camera as PerspectiveCamera, size.width, size.height, s.time.editing, dt) ||
+            s.bookView.focus(camera as PerspectiveCamera, dt, size.height)) {
             model.rig.visible = false;
             return;
         }
@@ -271,7 +274,8 @@ export function Driver({
             s.visitOnArrival = null;
             if (at === goal) onVisit(at);
         }
-        const near = ray.goal ? null : ray.near;
+        const fixture = ray.goal ? null : ray.near;
+        const near = fixture === 'book' && !s.bookView.motion ? null : fixture;
         if (previous.current !== near) {
             previous.current = near;
             onNear(near);

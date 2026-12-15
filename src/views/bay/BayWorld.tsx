@@ -15,6 +15,7 @@ import { type Fixture } from '@/experience/world/fixtures';
 import type { Selection } from '@/experience/player/picking';
 import type { Copy } from './copy';
 import { ClockPanel } from './ClockPanel';
+import { BookReader } from './BookReader';
 
 export type DriveActions = (action: Destination | 'reset') => void;
 
@@ -74,7 +75,7 @@ export default function BayWorld({
     english: boolean;
     sound: BaySound;
     paused: boolean;
-    onVisit: (id: Exclude<Fixture, 'clock'>) => void;
+    onVisit: (id: Exclude<Fixture, 'clock' | 'book'>) => void;
     onReady: () => void;
     t: Copy;
     actions: MutableRefObject<DriveActions | null>;
@@ -84,12 +85,21 @@ export default function BayWorld({
     const [near, setNear] = useState<Fixture | null>(null);
     const [ready, loaded] = useState(false);
     const [clockOpen, setClockOpen] = useState(false);
+    const [reading, setReading] = useState(false);
     const [notice, setNotice] = useState<'edge' | 'blocked' | 'water' | null>(null);
     useEffect(() => {
-        session.paused = paused || clockOpen;
+        session.paused = paused || clockOpen || reading;
         if (session.paused) session.ray.brake();
-    }, [session, paused, clockOpen]);
+    }, [session, paused, clockOpen, reading]);
     const visit = useCallback((id: Fixture) => {
+        if (id === 'book') {
+            if (!session.bookView.motion) return;
+            session.ray.brake();
+            session.bookView.motion.open();
+            sound.cue('open');
+            setReading(true);
+            return;
+        }
         if (id !== 'clock') return onVisit(id);
         session.ray.brake();
         session.time.begin();
@@ -174,9 +184,12 @@ export default function BayWorld({
                 onBoundary={onBoundary}
                 onPick={select}
             />
-            {ready && !clockOpen && <Stick s={session} />}
+            {ready && !clockOpen && !reading && <Stick s={session} />}
+            {reading && (
+                <BookReader view={session.bookView} english={english} t={t.book} close={() => setReading(false)} />
+            )}
             {clockOpen && <ClockPanel session={session} t={t.time} close={() => setClockOpen(false)} />}
-            {near && !paused && !clockOpen && (
+            {near && !paused && !clockOpen && !reading && (
                 <button
                     key={near}
                     ref={prompt}

@@ -15,7 +15,7 @@ import {
 
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
-import { layout } from '../world/studioPlan';
+import { layout, reading } from '../world/studioPlan';
 import { clockFace } from '../world/clockPlan';
 function approachPoint(id: (typeof exhibits)[number]) {
     const [x, z] = displays[id].approach;
@@ -26,6 +26,8 @@ export const places = {
     studio: approachPoint('work'),
     mail: { x: studio.x + layout.mailX, z: studio.z + layout.mailZ + 1.4 },
     clock: { x: studio.x + clockFace.x, z: studio.z - 8.32 },
+    // Stop beside the cup, leaving the cover visible past Ray's hat.
+    book: { x: studio.x + reading.table.x - 1.28, z: studio.z + reading.table.z + reading.table.rz + .7 },
     work: approachPoint('work'),
     scan: approachPoint('scan'),
     robot: approachPoint('robot'),
@@ -44,6 +46,9 @@ export function nearby(x: number, z: number): Fixture | null {
         return null;
     if (v > clockFace.z && u < 11.85 && Math.hypot(u - clockFace.x, v - clockFace.z) < 2.32)
         return 'clock';
+    const table = reading.table;
+    if (Math.hypot(Math.max(0, Math.abs(u - table.x) - table.rx),
+                   Math.max(0, Math.abs(v - table.z) - table.rz)) <= 1) return 'book';
     let best: Fixture | null = null,
         distance = 2.78;
     for (const id of exhibits) {

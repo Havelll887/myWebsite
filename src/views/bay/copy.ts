@@ -29,12 +29,17 @@ const zh = {
     scan: '从采集到重建',
     robot: '移动机器人感知',
     prompts: {
+        book: '翻阅潮汐手记',
         clock: '调整海湾时间',
         studio: '走进工作室',
         work: '查看作品',
         scan: '扫描与重建',
         robot: '机器人感知',
         mail: '打开信箱',
+    },
+    book: {
+        title: '潮汐手记', back: '合上手记', previous: '上一页', next: '下一页',
+        chapters: ['敖越', '街区云图', '筑航云', '拾境 3D'],
     },
     exhibit: '工作室里的扫描仪是示意模型。实际开发中，我做过雷达数据接入、设备联调和桌面端的点云处理工具。',
     concept:
@@ -107,7 +112,12 @@ const en: typeof zh = {
     work: 'Selected work',
     scan: 'From capture to reconstruction',
     robot: 'Mobile robot perception',
+    book: {
+        title: 'Notes from the Bay', back: 'Close book', previous: 'Previous', next: 'Next',
+        chapters: ['Ao Yue', 'City Atlas', 'BuildPilot', 'SceneLift 3D'],
+    },
     prompts: {
+        book: 'Read Notes from the Bay',
         clock: 'Set bay time',
         studio: 'Enter studio',
         work: 'Portfolio',

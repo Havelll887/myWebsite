@@ -48,6 +48,17 @@ test('the clock can be reached from spawn and from the garden without blocking t
     }
     expect(nearby(studio.x + gardenEntry.center, studio.z + layout.back)).toBeNull();
 });
+test('the book is reachable, with a prompt around the table but not in the aisle', () => {
+    const ray = new Companion();
+    const { x, z, rx, rz } = reading.table;
+    expect(ray.go('book')).toBe(true);
+    for (let i = 0; i < 1800 && ray.goal; i++) ray.step(1 / 60);
+    expect(ray.goal).toBeNull();
+    expect(ray.near).toBe('book');
+    expect(nearby(studio.x + x - rx - .74, studio.z + z)).toBe('book');
+    expect(nearby(studio.x + x - rx - .8, studio.z + z + rz + .8)).toBeNull();
+    expect(nearby(studio.x + x, studio.z + z + rz + 1.12)).toBeNull();
+});
 test('manual input cancels navigation, water and walls stop Ray', () => {
     const ray = new Companion();
     ray.go('studio');
