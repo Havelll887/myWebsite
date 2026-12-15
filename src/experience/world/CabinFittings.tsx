@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useFrame, useLoader, useThree } from '@react-three/fiber';
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { BufferGeometry, Float32BufferAttribute, MathUtils } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { DriveSession } from '../player/Driver';
 import { studio } from './land';
@@ -8,7 +8,7 @@ import { layout, reading } from './studioPlan';
 import { cabinDaylight } from './bayTime';
 import { createDiorama } from './diorama';
 import { dioramaPlan } from './diorama/plan';
-import { createDioramaLabels } from './diorama/labels';
+import { createDioramaMarkers } from './diorama/markers';
 import { useFurnishedModel } from './furnitureFinish';
 
 // Shallow contact falloff, independent of the moving sun. One draw for all
@@ -58,17 +58,16 @@ function Furniture({ name }: { name: string }) {
 
 function City({ session, english }: Props) {
     const city = useMemo(createDiorama, []);
-    const canvas = useThree(state => state.gl.domElement);
-    const labels = useRef<ReturnType<typeof createDioramaLabels> | null>(null);
+    const markers = useRef<ReturnType<typeof createDioramaMarkers> | null>(null);
     const elapsed = useRef(0);
     useLayoutEffect(() => {
-        const layer = createDioramaLabels(canvas.parentElement!, city, { english, inRoom: true });
-        labels.current = layer;
+        const layer = createDioramaMarkers(city, english);
+        markers.current = layer;
         return () => {
-            labels.current = null;
+            markers.current = null;
             layer.dispose();
         };
-    }, [canvas, city, english]);
+    }, [city, english]);
     useEffect(() => () => city.dispose(), [city]);
     useFrame(({ camera }, dt) => {
         const u = session.ray.x - studio.x, v = session.ray.z - studio.z;
@@ -79,10 +78,9 @@ function City({ session, english }: Props) {
             elapsed.current += Math.min(dt, .1);
             city.update(elapsed.current, cabinDaylight.value);
         }
-        // The driver moves the camera at priority -1. Project after it, before drawing.
-        const nearby = !session.paused && !session.ray.near && distance < 4.25 &&
+        const nearby = !session.paused && !session.ray.near &&
             u > layout.west && u < layout.study && v > layout.back && v < layout.front;
-        labels.current?.update(camera, nearby, session.ray);
+        markers.current?.update(camera, nearby ? 1 - MathUtils.smoothstep(distance, 3, 4.25) : 0);
     });
     return <primitive object={city.root} dispose={null} />;
 }

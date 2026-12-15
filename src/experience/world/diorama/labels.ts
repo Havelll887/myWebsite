@@ -3,7 +3,7 @@ import type { createDiorama } from './index';
 
 type Diorama = ReturnType<typeof createDiorama>;
 type Rect = { x: number; y: number; w: number; h: number };
-const stages = {
+export const stages = {
     patrol:     { color: '#6dd9ff', event: ['日常巡逻', 'Patrol'], car: ['巡逻中', 'Patrol'], step: -1 },
     argument:   { color: '#ffba45', event: ['发生口角', 'Dispute'], car: ['待命', 'Idle'], step: -1 },
     reported:   { color: '#ff6754', event: ['双方推搡', 'Alert'], car: ['待命', 'Ready'], step: 0 },
@@ -12,7 +12,7 @@ const stages = {
     resolved:   { color: '#4bf6c5', event: ['双方分开', 'Resolved'], car: ['已处置', 'Done'], step: 3 },
 };
 
-const symbols = {
+export const symbols = {
     office: '<path d="M2 20h20M5 20V7h14v13M3 7l9-5 9 5M10 20v-5h4v5M8 11h2m4 0h2"/>',
     bridge: '<path d="M1 16h22M2 15Q12-5 22 15M6 10v9m12-9v9M12 6v9"/>',
     car: '<path d="M3 17V11l3-5h12l3 5v6Zm0-6h18M6 14h2m8 0h2M5 17v3m14-3v3M9 3h6"/>',
@@ -22,7 +22,7 @@ const icon = (paths: string) => `<g transform="translate(12 8)" fill="none" stro
 
 // An opt-in screen layer. Reuse its DOM, project actual model points after camera
 // updates and reserve space for the emergency first. The Three asset stays DOM-free.
-export function createDioramaLabels(container: HTMLElement, model: Diorama, { english = false, inRoom = false } = {}) {
+export function createDioramaLabels(container: HTMLElement, model: Diorama, { english = false } = {}) {
     const text = (zh: string, en: string) => english ? en : zh;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;' +
@@ -39,8 +39,7 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
         <text x="19" y="5" fill="#c9effd">接处警模拟</text>
         <text x="109" y="5" font-family="Consolas,monospace" fill="#80ebfa">00:00</text>
     </g>`;
-    if (!inRoom) svg.appendChild(clock);
-    else svg.style.visibility = 'hidden';
+    svg.appendChild(clock);
     const time = clock.querySelectorAll('text')[1];
     const labels: Rect[] = [];
     const v = new Vector3();
@@ -124,15 +123,9 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
     const progress = report.panel.querySelector('[data-progress]')!;
     const steps = report.panel.querySelectorAll<SVGGElement>('[data-step]');
 
-    function update(camera: Camera, visible = true, ray?: { x: number; z: number }) {
-        if (!visible) {
-            if (svg.style.visibility !== 'hidden') svg.style.visibility = 'hidden';
-            return;
-        }
-        if (svg.style.visibility) svg.style.visibility = '';
+    function update(camera: Camera) {
         const { anchors, telemetry: data } = model;
-        const scale = inRoom ? MathUtils.clamp(svg.clientWidth / 2180, .7, 1)
-            : MathUtils.clamp(svg.clientWidth / 1560, .8, 1.45);
+        const scale = MathUtils.clamp(svg.clientWidth / 1560, .8, 1.45);
         const w = svg.clientWidth / scale, h = svg.clientHeight / scale;
         if (w <= 0 || h <= 0) return;
         if (width !== w || height !== h) {
@@ -141,19 +134,7 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
             svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
         }
         labels.length = 0;
-        labels.push({ x: 0, y: 0, w: 176, h: inRoom ? 116 : 50 });
-        if (inRoom) labels.push({ x: width - 320, y: 0, w: 320, h: 115 });
-        // Keep the leader attached to the miniature, but move the text clear
-        // of Ray's hat even when the follow camera retracts through a doorway.
-        if (ray) {
-            const floor = model.root.getWorldPosition(v).y;
-            v.set(ray.x, floor + 1.68, ray.z).project(camera);
-            const top = (1 - v.y) * height / 2;
-            const mid = (1 + v.x) * width / 2;
-            v.set(ray.x, floor, ray.z).project(camera);
-            const size = Math.min(height * .82, (1 - v.y) * height / 2 - top);
-            if (size > 0) labels.push({ x: mid - size * .43, y: top - size * .09, w: size * .86, h: size * 1.15 });
-        }
+        labels.push({ x: 0, y: 0, w: 176, h: 50 });
         const { color, event, car: status, step } = stages[data.stage];
         const stamp = [Math.floor(data.time), data.stage, data.bridgeCars].join('/');
         if (stamp !== lastStamp) {

@@ -3,6 +3,7 @@ import { Box3, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { squareScene } from './square';
 import { createDiorama } from './index';
 import { createDioramaLabels } from './labels';
+import { createDioramaMarkers } from './markers';
 import { bypass, cycle, depot, direct, dispatch, forecourt, street, viaduct } from './plan';
 
 // The shared Batch imports this ESM-only helper for cushions. This model uses
@@ -101,35 +102,60 @@ test('the incident label tracks the response and clears after the square is calm
     expect(container.childElementCount).toBe(0);
 });
 
-test('room labels stay at native size on wide screens and do not swap sides during the patrol', () => {
+test('room markers shrink in perspective, stay on their pins, and leave no overlay on disposal', () => {
+    // jsdom does not rasterise text. Exercise the real scene and perspective projection.
+    const context = {
+        clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {},
+        save() {}, restore() {}, translate() {}, scale() {}, fillRect() {}, fillText() {},
+        createLinearGradient: () => ({ addColorStop() {} }), measureText: () => ({ width: 112 }),
+    };
+    const draw = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
+    const originalPath = window.Path2D;
+    window.Path2D = class {};
     const model = createDiorama();
-    const container = document.createElement('div');
-    const labels = createDioramaLabels(container, model, { inRoom: true });
-    const svg = container.firstElementChild;
-    Object.defineProperties(svg, { clientWidth: { value: 2560 }, clientHeight: { value: 1330 } });
-    const camera = new PerspectiveCamera(62, 2560 / 1330, .085, 380);
-    camera.position.copy(model.root.position).add(new Vector3(0, 3.2, 8));
-    camera.lookAt(model.root.position.clone().add(new Vector3(0, 1.1, 0)));
-    camera.updateMatrixWorld();
-    const find = title => Array.from(svg.children).find(g => g.textContent.includes(title));
-    const bridge = find('河口大桥'), car = find('巡逻警车');
-    const position = g => g.firstElementChild.lastElementChild.getAttribute('transform');
-    const pin = g => g.lastElementChild.getAttribute('transform');
-    try {
-        let fixed;
-        for (const time of [3, 5.9999, 6, 10, 16, 22.9999, 23, 24]) {
-            const before = pin(car);
-            model.update(time);
-            labels.update(camera);
-            expect(svg.getAttribute('viewBox')).toBe('0 0 2560 1330');
-            if (time === 3) fixed = position(bridge);
-            expect(position(bridge)).toBe(fixed);
-            if (time === 6 || time === 23) expect(pin(car)).toBe(before);
-        }
-    } finally {
-        labels.dispose();
-        model.dispose();
+    const markers = createDioramaMarkers(model, false);
+    const camera = new PerspectiveCamera(62, 16 / 9, .085, 380);
+    const bridge = model.root.getObjectByName('Diorama-bridge');
+    const car = model.root.getObjectByName('Diorama-car');
+    const face = bridge.children[1];
+    const target = bridge.getWorldPosition(new Vector3());
+    function widthAt(distance) {
+        camera.position.copy(target);
+        camera.position.z += distance;
+        camera.lookAt(target);
+        camera.updateMatrixWorld();
+        markers.update(camera, 1);
+        const point = x => face.localToWorld(new Vector3(x, 0, 0)).project(camera).x;
+        return point(.4) - point(-.4);
     }
+    try {
+        expect(widthAt(4) / widthAt(8)).toBeCloseTo(2);
+        expect(face.material.depthTest).toBe(true);
+        expect(face.geometry.parameters.width).toBeLessThan(1);
+        const rotation = face.quaternion.clone();
+        camera.position.x += 4;
+        markers.update(camera, 1);
+        expect(rotation.angleTo(face.quaternion)).toBeGreaterThan(.1);
+        expect(bridge.getWorldPosition(new Vector3())).toEqual(target);
+        for (const t of [6, 23]) {
+            model.update(t - .0001);
+            markers.update(camera, 1);
+            const before = car.position.clone();
+            model.update(t);
+            markers.update(camera, 1);
+            expect(car.position.distanceTo(before)).toBeLessThan(.0001);
+        }
+        markers.update(camera, 0);
+        expect(bridge.visible).toBe(false);
+    } finally {
+        markers.dispose();
+        model.dispose();
+        draw.mockRestore();
+        if (originalPath) window.Path2D = originalPath;
+        else delete window.Path2D;
+    }
+    expect(bridge.parent).toBeNull();
+    expect(car.parent).toBeNull();
 });
 
 test('the scan crosses from the mountains to the estuary and returns after resolution', () => {
