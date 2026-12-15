@@ -42,7 +42,9 @@ def leaf(name,front,back,turn=None):
                 if cover and reverse:
                     x,y,curve=.007+.386*s,(v-.5)*.511,0
                 verts.append((-x if cover else x,y,z+curve))
-                bend.append(.075*sin(pi*s)*(.75+.37*v))
+                # Lift the leading corner first, then let the curl travel
+                # toward the spine. The two printed faces share this bend.
+                bend.append(.105*sin(pi*s)*(.63+.56*v)+.037*s*s*v*v)
                 uvs.append(((idx%3+.002+.996*(1-u if reverse else u))/3,
                             1-(idx//3+.002+.996*(1-v))/3))
                 if i and j:

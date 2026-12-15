@@ -56,12 +56,14 @@ sheets = []
 
 
 @contextmanager
-def at(p, rz=0, rx=0, ry=0, depth_scale=1):
+def at(p, rz=0, rx=0, ry=0, depth_scale=1, scale=1):
     global transform
     parent = transform
     transform = parent @ Matrix.Translation(p) @ Euler((rx,ry,rz)).to_matrix().to_4x4()
     if depth_scale != 1:
         transform = transform @ Matrix.Diagonal((1,depth_scale,1,1))
+    if scale != 1:
+        transform = transform @ Matrix.Scale(scale,4)
     try:
         yield
     finally:
@@ -98,11 +100,12 @@ def ease(frame,begin,end):
 def animate(obj,base,pose):
     """Key only changed channels. Each pose is relative to a local paper hinge."""
     obj.rotation_mode = 'QUATERNION'
+    size = base.to_scale()
     for frame in range(scene.frame_start,scene.frame_end+1):
         offset,rotation,scale = pose(frame)
         obj.location = base @ Vector(offset)
         obj.rotation_quaternion = base.to_quaternion() @ Euler(rotation).to_quaternion()
-        obj.scale = scale
+        obj.scale = tuple(a*b for a,b in zip(size,scale))
         for path in ('location','rotation_quaternion','scale'):
             obj.keyframe_insert(data_path=path,frame=frame)
 

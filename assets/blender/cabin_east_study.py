@@ -205,6 +205,30 @@ def crossing():
     folded_sail(.195,.119,.065,.052)
 
 
+def writing_pad():
+    # A recessed leather centre, bound in saddle brown. The dawn tooling on
+    # the empty half disappears under the left board when the book opens.
+    box(('Linen','713D29'),(0,0,.006),(1.162,.806,.012),.067,.004,6)
+    box(('Linen','174547'),(0,0,.012),(1.144,.788,.008),.06,.003,6)
+    welt(brass,1.119,.763,.016,.049,.0021)
+    welt('87A589',1.10,.744,.016,.042,.001)
+    for s in sides:
+        for t in sides:
+            with at((s*.534,t*.34,.017),pi/4):
+                box(brass,(0,0,0),(.021,.021,.003),.002)
+                box(ink,(0,0,.0018),(.012,.012,.001))
+    with at((-.265,0,.017)):
+        for r in (.196,.18):
+            tube('926A3B',[(r*x,r*y,0) for x,y in circle(64)],.0013,5,True)
+        for r in (.068,.077):
+            tube(brass,[(r*cos(i*pi/24),r*sin(i*pi/24),0) for i in range(25)],.002,5)
+        for i in range(11):
+            a=pi*(i+.5)/11
+            tube(brass,[(r*cos(a),r*sin(a),0) for r in (.09,.115 if i%2 else .14)],.0019,5)
+        for i,w in enumerate((.145,.103,.061)):
+            tube(brass,[(w*j/16,-.018-.029*i+.005*sin(.48*j+i),0) for j in range(-16,17)],.0025,6)
+
+
 def paper_stack(s):
     # The two boards meet on a common hinge with a clearance for the relief.
     box('164449',(.20*s,0,.0135 if s<0 else .0095),(.397,.521,.019),.014,.004)
@@ -213,6 +237,12 @@ def paper_stack(s):
         box('D79F4C',(s*.377,t*.241,.014),(.041,.043,.025),.009,.002)
         disc('FFE7A5',(s*.389,t*.253,.0265),.0036,.002,10)
         box('F5CD82',(s*.19,t*.2602,.016),(.338,.001,.0016))
+        # Rolled gold edges with a teal cabochon on the outer binding.
+        box('F2BB68',(s*.398,t*.208,.014),(.004,.079,.018),.001)
+        box('F2BB68',(s*.344,t*.26,.014),(.081,.004,.018),.001)
+        if s<0:
+            disc('F9CB74',(-.373,t*.235,.001),.012,.004,16)
+            disc('21867D',(-.373,t*.235,-.001),.007,.004,12)
     box('D1A067',(s*.197,0,.038),(.365,.49,.036),.009,.002)
     for j,col in enumerate((paper,'E0BE87',ivory,'EBC992',paper)):
         with at((.197*s,0,.034+.006*j),s*(j-2)*.003):
@@ -225,10 +255,11 @@ def atlas():
     sheets.append(atlas_frame())
     paper_stack(1)
     tube('244C50',[(0,-.25,.032),(0,.25,.032)],.027,12)
-    part('207570',[(-.014,-.214,.023),(-.011,-.346,.002),(.003,-.328,.002),
-                   (.018,-.346,.002),(.014,-.214,.023)],[(0,1,2,3,4)])
+    part('BA4222',[(-.018,-.214,.024),(-.02,-.309,.003),(-.022,-.356,-.01),
+                   (0,-.339,-.0053),(.022,-.356,-.01),(.02,-.309,.003),(.018,-.214,.024)],
+         [(0,1,5,6),(1,2,3,4,5)])
     for s in sides:
-        tube(('Linen','EEC57A'),[(.002+s*.011,-.259,.0165),(.003+s*.011,-.338,.004)],.00085,4)
+        tube('FFD786',[(s*.016,-.259,.015),(s*.017,-.309,.004),(s*.019,-.352,-.008)],.0012,5)
         for j in range(3):
             with at((0,s*(.233+.005*j),.032),rx=pi/2):
                 disc(brass if j==1 else bronze,(0,0,0),.0274,.003,14)
@@ -239,14 +270,16 @@ def atlas():
 
 with at((15.445,6.875,0)):
     table()
-    with at((-.568,.086,.48),.23):
+    with at((-.738,.105,.48),.23):
         teacup()
-    with at((.605,-.115,.48),-.265):
+    with at((.687,-.115,.48),-.265):
         tube(ink,[(0,-.111,.009),(0,.103,.009)],.009,9)
         tube(brass,[(0,.1,.009),(0,.129,.009)],[.009,.001])
         for y in (-.106,-.041,.095):
             tube(brass,[(0,y,.009),(0,y+.005,.009)],.0096,9)
         box(brass,(0,-.082,.018),(.005,.047,.002))
     with at((0,0,.48),.10):
+        writing_pad()
+    with at((0,0,.496),.10,scale=1.3):
         atlas()
         anchor('EastBook', (0,0,.063))
