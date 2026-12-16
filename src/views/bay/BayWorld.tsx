@@ -62,7 +62,7 @@ function Stick({ s }: { s: DriveSession }) {
 }
 
 export default function BayWorld({
-    interior,
+    entered,
     english,
     sound,
     paused,
@@ -71,7 +71,7 @@ export default function BayWorld({
     t,
     actions,
 }: {
-    interior: boolean;
+    entered: boolean;
     english: boolean;
     sound: BaySound;
     paused: boolean;
@@ -172,7 +172,8 @@ export default function BayWorld({
             <Experience
                 session={session}
                 sound={sound}
-                interior={interior}
+                ready={entered}
+                paused={paused}
                 english={english}
                 prompt={prompt}
                 onNear={setNear}
@@ -184,7 +185,27 @@ export default function BayWorld({
                 onBoundary={onBoundary}
                 onPick={select}
             />
-            {ready && !clockOpen && !reading && <Stick s={session} />}
+            {ready && !paused && !clockOpen && !reading && (
+                <>
+                    <Stick s={session} />
+                    <button
+                        className="bay-jump"
+                        aria-label={t.jump}
+                        onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            e.preventDefault();
+                            session.jump();
+                        }}
+                        onClick={(e) => {
+                            if (e.detail === 0) session.jump();
+                        }}
+                    >
+                        <svg viewBox="0 0 32 32" aria-hidden="true">
+                            <path d="M7 14 16 5l9 9M16 6v15M6 27h20" />
+                        </svg>
+                    </button>
+                </>
+            )}
             {reading && (
                 <BookReader view={session.bookView} english={english} t={t.book} close={() => setReading(false)} />
             )}

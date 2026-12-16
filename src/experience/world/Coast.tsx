@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { BufferGeometry, Mesh, DoubleSide, MeshPhongMaterial } from 'three';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BufferGeometry, Mesh, DoubleSide, MeshPhongMaterial, Loader, type PlaneGeometry } from 'three';
+import { BayModel } from '../models';
 import { furnish, lanterns, plants } from './furnish';
 import { Cabin } from './Cabin';
 import type { DriveSession } from '../player/Driver';
 import { cottage, dock, landmarks } from './architecture';
-import { hamlet, terrain } from './land';
+import { hamlet, terrainChunks } from './land';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
 import { furnitureShader, timberShader, LampGlows } from './Workshop';
@@ -59,14 +58,33 @@ const ceramicAndLeaves: MeshPhongMaterial['onBeforeCompile'] = (shader) => {
         );
 };
 
-const shellAssets = ['bay-studio', 'bay-cabin'].map(name => process.env.PUBLIC_URL + '/models/' + name + '.glb');
+class TerrainLoader extends Loader<PlaneGeometry> {
+    load(_url: string, onLoad: (mesh: PlaneGeometry) => void, _progress?: unknown, onError?: (e: unknown) => void) {
+        const chunks = terrainChunks();
+        function advance() {
+            try {
+                const until = performance.now() + 8;
+                do {
+                    const next = chunks.next();
+                    if (next.done) return onLoad(next.value);
+                } while (performance.now() < until);
+                setTimeout(advance, 0);
+            } catch (error) {
+                onError?.(error);
+            }
+        }
+        setTimeout(advance, 0);
+    }
+}
 
-const decodeShell = (loader: GLTFLoader) => loader.setMeshoptDecoder(MeshoptDecoder);
+const shellAssets = ['bay-studio', 'bay-cabin'];
+
 // Start the shell requests while Canvas is still setting up its WebGL context.
-useLoader.preload(GLTFLoader, shellAssets, decodeShell);
+useLoader.preload(BayModel, shellAssets);
+useLoader.preload(TerrainLoader, 'bay-terrain');
 
-export function Coast({ session }: { session: DriveSession }) {
-    const [{ scene }, { scene: shell }] = useLoader(GLTFLoader, shellAssets, decodeShell);
+export function Coast({ session, tier }: { session: DriveSession; tier: number }) {
+    const [{ scene }, { scene: shell }] = useLoader(BayModel, shellAssets);
     const skiff = useRef<Mesh>(null);
     useFrame(({ clock }) => {
         if (!skiff.current) return;
@@ -75,7 +93,7 @@ export function Coast({ session }: { session: DriveSession }) {
         skiff.current.rotation.x = 0.026 * Math.sin(1.25 * t + 0.31);
         skiff.current.rotation.z = 0.012 * Math.sin(0.94 * t);
     });
-    const ground = useGeometry(terrain);
+    const ground = useLoader(TerrainLoader, 'bay-terrain');
     const pier = useGeometry(dock),
         hull = (scene.getObjectByName('Skiff') as Mesh).geometry;
     const interior = useGeometry(useCallback(() => furnish(shell), [shell]));
@@ -86,7 +104,7 @@ export function Coast({ session }: { session: DriveSession }) {
             <mesh geometry={ground} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
             </mesh>
-            <Cabin scene={shell} session={session} />
+            <Cabin scene={shell} session={session} tier={tier} />
             <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={furnitureShader} />
             </mesh>

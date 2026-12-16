@@ -179,18 +179,20 @@ function shelves(b: Joinery) {
     b.edged(oak, [mid, 3.092, -9.962], [joint - left, 0.053, 0.642]);
 }
 
-function library(b: Joinery, metal: Batch) {
+function* library(b: Joinery, metal: Batch) {
     let seed = 893;
     const row = (start: number, end: number, height: number) => volumes(b, start, end, height, ++seed);
     row(1.026, 2.08, 0.88);
     row(2.18, 2.724, 0.88);
     stack(b, 2.989, 0.88, -9.892, 4);
     armillary(b, metal, 1.676);
+    yield;
     row(1.032, 1.362, 1.4);
     row(2.18, 3.238, 1.4);
     stack(b, 1.286, 1.993, -9.892, 3);
     row(1.55, 2.078, 1.993);
     authorsRow(b, metal);
+    yield;
     row(1.038, 2.08, 2.52);
     row(2.852, 3.222, 2.52);
     // Slip-in paper labels behind brass bezels, with leather keepers on the lids.
@@ -267,15 +269,20 @@ function frame(b: Batch, metal: Batch) {
     }
 }
 
-export function buildMapWall(withCompanion = false) {
+export function* mapWallSteps(withCompanion = false) {
     const woodwork = new Joinery(), metal = new Batch(), glow = new Batch();
     cabinet(woodwork, metal, withCompanion);
+    yield;
     shelves(woodwork);
     frame(woodwork, metal);
+    yield;
     woodwork.collections = true;
-    library(woodwork, metal);
+    const books = library(woodwork, metal);
+    while (!books.next().done) yield;
     keepsakes(woodwork, metal);
+    yield;
     if (withCompanion) companionContents(woodwork, metal);
+    yield;
     lamps(metal, glow);
     return { joinery: woodwork.geometry(), brass: metal.geometry(), light: glow.geometry() };
 }

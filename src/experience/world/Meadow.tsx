@@ -1,17 +1,16 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { foliageUniforms } from './daylight';
-import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
+import { Box3, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, ShaderMaterial, Sphere, Vector3 } from 'three';
 import { isLawn, ground, onBoards, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth } from './land';
 
 // One instanced fan of tapered, bent blades. Only the tips flutter.
 function meadow() {
-    const grass = new InstancedBufferGeometry();
     const r = randomSource(1976),
         blades: number[] = [],
-        indices: number[] = [],
-        tufts: number[] = [],
-        paint: number[] = [];
+        indices: number[] = [];
+    const cells = new Map<number, { bounds: Box3; tufts: number[]; paint: number[] }>();
+    const origin = new Vector3();
     for (let i = 0; i < 8; i++) {
         const cx = (r() - 0.5) * 1.52,
             cz = r() - 0.5;
@@ -62,30 +61,35 @@ function meadow() {
         const hue = 0.36 + 0.36 * r() + 0.16 * patch, lean = r() * 0.94 - 0.47;
         // Keep the existing meadow seed sequence when omitting the new rear steps.
         if (onBoards(x, z)) continue;
-        tufts.push(x, ground(x, z) - 0.058, z, size);
-        paint.push(hue, cover(x, z), lean);
+        const key = Math.floor(x / 16) + 16 * Math.floor(z / 16);
+        let cell = cells.get(key);
+        if (!cell) {
+            cell = { bounds: new Box3(), tufts: [], paint: [] };
+            cells.set(key, cell);
+        }
+        origin.set(x, ground(x, z) - 0.058, z);
+        cell.bounds.expandByPoint(origin);
+        cell.tufts.push(x, origin.y, z, size);
+        cell.paint.push(hue, cover(x, z), lean);
     }
-    grass.setIndex(indices);
-    grass.setAttribute('position', new Float32BufferAttribute(blades, 3));
-    grass.setAttribute('tuft', new InstancedBufferAttribute(new Float32Array(tufts), 4));
-    grass.setAttribute('paint', new InstancedBufferAttribute(new Float32Array(paint), 3));
-    grass.instanceCount = tufts.length / 4;
-    return grass;
+    return Array.from(cells.values(), ({ bounds, tufts, paint }) => {
+        const grass = new InstancedBufferGeometry();
+        grass.setIndex(indices);
+        grass.setAttribute('position', new Float32BufferAttribute(blades, 3));
+        grass.setAttribute('tuft', new InstancedBufferAttribute(new Float32Array(tufts), 4));
+        grass.setAttribute('paint', new InstancedBufferAttribute(new Float32Array(paint), 3));
+        // The vertex shader positions the fans and sways their tips in world space.
+        grass.boundingSphere = bounds.expandByScalar(1).getBoundingSphere(new Sphere());
+        return grass;
+    });
 }
 
-export function Meadow() {
+export function Meadow({ density }: { density: number }) {
     const blades = useMemo(meadow, []);
-    const uniforms = useMemo(() => ({ time: { value: 0 }, ...foliageUniforms }), []);
-    useEffect(() => () => blades.dispose(), [blades]);
-    useFrame(({ clock }) => {
-        uniforms.time.value = clock.elapsedTime;
-    });
-    return (
-        <mesh geometry={blades} frustumCulled={false}>
-            <shaderMaterial
-                side={DoubleSide}
-                uniforms={uniforms}
-                vertexShader={`
+    const material = useMemo(() => new ShaderMaterial({
+        side: DoubleSide,
+        uniforms: { time: { value: 0 }, ...foliageUniforms },
+        vertexShader: `
             attribute vec4 tuft;
             attribute vec3 paint;
             uniform vec3 leafLight, leafHaze;
@@ -105,14 +109,25 @@ export function Meadow() {
                 rgb+=vec3(.21,.117,.033)*smoothstep(.8,.9,local.y);
                 rgb=mix(rgb,rgb*vec3(.29,.49,.81)+vec3(.01,.02,.04),paint.y);
                 rgb=mix(rgb*leafLight,leafHaze,smoothstep(18.,108.,-eye.z));
-            }`}
-                fragmentShader={`
+            }`,
+        fragmentShader: `
             varying vec3 rgb;
             void main(){
                 gl_FragColor=vec4(rgb,1.);
                 #include <colorspace_fragment>
-            }`}
-            />
-        </mesh>
-    );
+            }`,
+    }), []);
+    useEffect(() => () => {
+        blades.forEach(geometry => geometry.dispose());
+        material.dispose();
+    }, [blades, material]);
+    useLayoutEffect(() => {
+        for (const patch of blades) patch.instanceCount = Math.ceil(patch.attributes.tuft.count * density);
+    }, [density, blades]);
+    useFrame(({ clock }) => {
+        material.uniforms.time.value = clock.elapsedTime;
+    });
+    return <>{blades.map((geometry, i) => (
+        <mesh key={i} geometry={geometry} material={material} />
+    ))}</>;
 }

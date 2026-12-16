@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { copy, initialLanguage, languageKey, type Language, type Panel, type Copy } from './copy';
 import { BaySound } from '@/experience/sound';
+import { articleBooks } from '@/experience/world/mapwall/articles';
 import type { DriveActions } from './BayWorld';
 import './bay.scss';
 
@@ -76,7 +77,8 @@ function Guide({ t }: { t: Copy }) {
                 {[
                     [t.drive, 'W / S'],
                     [t.turn, 'A / D'],
-                    [t.brake, 'Space'],
+                    [t.jump, 'Space'],
+                    [t.stop, 'Esc'],
                     [t.use, 'E'],
                     [t.reset, 'R'],
                 ].map(([action, key]) => (
@@ -107,9 +109,9 @@ function Sheet({
     const sheet = useRef<HTMLDialogElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const t = copy[lang];
-    const title = { menu: t.title, studio: t.name, work: t.work, scan: t.scan, robot: t.robot, mail: t.mail }[
-        panel
-    ];
+    const title = panel === 'menu' ? t.title : panel === 'studio' ? t.name : t[panel];
+    const subtitle =
+        panel === 'menu' ? t.menu : panel === 'studio' ? t.profile : panel === 'articles' ? 'Juejin' : t.role;
     useEffect(() => {
         const dialog = sheet.current!;
         dialog.showModal();
@@ -146,39 +148,32 @@ function Sheet({
                     ×
                 </button>
             </div>
-            <small>AO YUE　/　{panel === 'menu' ? t.menu : t.role}</small>
+            <small>AO YUE　/　{subtitle}</small>
             <h1 id="bay-heading" tabIndex={-1} ref={heading}>
                 {title}
             </h1>
-            {panel === 'studio' && (
-                <>
-                    <p>{t.bio}</p>
-                    <h2>{t.future}</h2>
-                    <p>{t.ambition}</p>
-                </>
-            )}
-            {panel === 'scan' && (
-                <>
-                    <p>{t.exhibit}</p>
-                    <h2>{t.projects[0].title}</h2>
-                    <p>{t.projects[0].body}</p>
-                </>
-            )}
-            {panel === 'robot' && (
-                <>
-                    <p>{t.concept}</p>
-                    <h2>Ray</h2>
-                    <p>{t.ambition}</p>
-                </>
-            )}
+            {panel === 'studio' && t.bio.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {panel === 'scan' && <p>{t.exhibit}</p>}
+            {panel === 'robot' && <p>{t.concept}</p>}
             {panel === 'work' &&
                 t.projects.map((project) => (
                     <article key={project.title}>
                         <h2>{project.title}</h2>
                         <small>{project.meta}</small>
-                        <p>{project.body}</p>
                     </article>
                 ))}
+            {panel === 'articles' && (
+                <ol className="bay-articles">
+                    {articleBooks.map(({ title, url }) => (
+                        <li key={url}>
+                            <a href={url} target="_blank" rel="noopener noreferrer" title={t.readArticle}>
+                                <span lang="zh-CN">{title}</span>
+                                <span aria-hidden="true">↗</span>
+                            </a>
+                        </li>
+                    ))}
+                </ol>
+            )}
             {panel === 'mail' && (
                 <>
                     <p>{t.contact}</p>
@@ -197,6 +192,12 @@ function Sheet({
                 {(panel === 'scan' || panel === 'robot' || (panel !== 'work' && !actions.current)) && (
                     <button onClick={() => open('work')}>
                         {t.work}
+                        <span>↗</span>
+                    </button>
+                )}
+                {panel === 'menu' && (
+                    <button onClick={() => open('articles')}>
+                        {t.articles}
                         <span>↗</span>
                     </button>
                 )}
@@ -294,7 +295,7 @@ export default function Bay() {
                         <SceneBoundary onFail={() => setPhase('failed')}>
                             <Suspense fallback={null}>
                                 <BayWorld
-                                    interior={phase === 'ready'}
+                                    entered={phase === 'ready'}
                                     english={lang === 'en'}
                                     t={t}
                                     sound={sound}

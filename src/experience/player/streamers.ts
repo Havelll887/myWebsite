@@ -1,5 +1,5 @@
 import { BufferAttribute, DynamicDrawUsage, PlaneGeometry, Sphere, Vector3 } from 'three';
-import { clamp, surface, studioShell, furniture } from '../world/land';
+import { clamp, ledgeAt, surface, studioShell, furniture } from '../world/land';
 import { wrap } from './motion';
 
 const segments = 20;
@@ -64,7 +64,8 @@ export function streamer(side: number) {
         const turn = wrap(yaw - lastYaw);
         const travel = Math.hypot(x - last.x, z - last.z);
         const speed = travel / Math.max(0.0001, dt);
-        still = speed < 0.025 && Math.abs(turn) < 0.0015 ? Math.min(still + dt, 1) : 0;
+        const vertical = Math.abs(y - last.y) / Math.max(0.0001, dt);
+        still = speed < 0.025 && vertical < 0.05 && Math.abs(turn) < 0.0015 ? Math.min(still + dt, 1) : 0;
         const settle = clamp((still - 0.16) / 0.72, 0, 1);
         const steps = Math.max(1, Math.ceil(Math.min(dt, 0.12) * 120));
         const h = clamp(dt / steps, 0.0001, 1 / 120);
@@ -96,7 +97,8 @@ export function streamer(side: number) {
                 v.z -= s * crosswind;
                 v.multiplyScalar(1 / (1 + h * (2.25 + 1.67 * v.length())));
                 p.addScaledVector(v, h);
-                item.floor = surface(p.x, p.z) + 0.024;
+                const rock = ledgeAt(p.x, p.z);
+                item.floor = (rock && base.y + 0.72 >= rock.top ? rock.top : surface(p.x, p.z)) + 0.024;
             }
             // A weak bending constraint spreads a sudden pull over the cloth.
             for (let i = 1; i < segments; i++) {
@@ -158,7 +160,8 @@ export function streamer(side: number) {
                     else base.z += Math.sign(dz) * iz;
                 }
             }
-            const restFloor = surface(base.x, base.z) + 0.028;
+            const rock = ledgeAt(base.x, base.z);
+            const restFloor = (rock && base.y >= rock.top ? rock.top : surface(base.x, base.z)) + 0.028;
             const drop = Math.min(length, Math.max(0, base.y - restFloor) / segments);
             const blend = settle === 1 ? 1 : 1 - Math.exp(-dt * settle * 12);
             for (let i = 0; i <= segments; i++) {

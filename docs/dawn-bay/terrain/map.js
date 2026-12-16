@@ -236,13 +236,14 @@
     }
     function groundPaths() {
         const routes = version.paths;
+        const sideScale = version === proposal ? 2.06 / 2.62 : 0.78;
         for (const [stroke, w] of [
             ['#79945b66', 2.62],
             ['#e0cb8e', 2.26],
             ['#efce8f', 1.93],
             ['#f4dba0', 1.55],
         ]) {
-            routes.forEach((p, i) => draw(p, stroke, w * (i >= 3 ? 0.78 : 1)));
+            routes.forEach((p, i) => draw(p, stroke, w * (i >= 3 ? sideScale : 1)));
         }
         for (const trail of routes) {
             for (let j = 1; j < trail.length; j++) {
@@ -264,6 +265,20 @@
                     );
                 }
             }
+        }
+        if (version !== proposal) return;
+        // Eleven courses along the last 6.6 m of the approach, flaring towards the steps.
+        const entry = routes[2];
+        let j = entry.length - 1;
+        for (let i = 0; i < 11; i++) {
+            const z = version.steps[3] + 0.36 + i * 0.6;
+            while (j > 1 && z > entry[j - 1][1]) j--;
+            const [a, b] = entry[j - 1], [u, v] = entry[j];
+            const x = a + ((u - a) * (z - b)) / (v - b);
+            const w = 2 - i * 0.085;
+            const joint = x + (i % 2 ? -0.19 : 0.16);
+            box(x - w / 2, z - 0.27, w, 0.54, '#dbcaab', '#a58d6b');
+            line([joint, z - 0.27], [joint, z + 0.27], '#a58d6b', 0.04);
         }
     }
     function pine(x, z, r) {
@@ -625,7 +640,7 @@
             text(tight ? '草坡' : '临海草坡', 0.75, tight ? -22.7 : -19.28, 14, sea);
             text(tight ? '小径' : '东侧小径', 34.49, -17.95, 14, rust);
             if (!tight) text('通往后山', 35.6, -36.85, 13, rust);
-            if (!tight) text('入户小径', 26.48, -8.83, 13, rust);
+            if (!tight) text('入户石径', 26.48, -8.83, 13, rust);
         } else {
             text('工作室', origin[0], origin[1], 17);
             text('门廊', origin[0], deck[1] + 0.84, 13, rust);
@@ -745,9 +760,9 @@
         const a = version === proposal;
         $('before').setAttribute('aria-pressed', !a);
         $('after').setAttribute('aria-pressed', a);
-        $('edition').textContent = a ? 'T2  /  沙滩拓宽' : '原场地  /  1ce8329';
+        $('edition').textContent = a ? 'T3  /  道路与坡面' : '原场地  /  1ce8329';
         $('intro').textContent = a
-            ? '码头旁的沙滩从 4.18 米拓宽到 7.8 米，两端渐收。海岸线和木栈桥留在原位，草坡从沙滩缓缓升到露台下方。'
+            ? '沿前院走到右侧岔路。石径接上木台阶，另一条土路绕向后院。主路宽 2.62 米，东侧小径宽 2.06 米。'
             : '小屋夹在几株松树之间。门前的窄台阶接上坡道，草丛靠近水边，码头两侧的沙地较窄。';
         const { body, deck, steps } = version;
         const d = (v) => Number(v.toFixed(2));

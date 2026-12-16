@@ -1,15 +1,16 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { BufferGeometry, Float32BufferAttribute, MathUtils } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BayModel } from '../models';
 import type { DriveSession } from '../player/Driver';
 import { studio } from './land';
 import { layout, reading } from './studioPlan';
 import { cabinDaylight } from './bayTime';
-import { createDiorama } from './diorama';
+import { dioramaSteps, type createDiorama } from './diorama';
 import { dioramaPlan } from './diorama/plan';
 import { createDioramaMarkers } from './diorama/markers';
 import { useFurnishedModel } from './furnitureFinish';
+import { RoomPart, useRoomBuild } from './RoomPart';
 
 // Shallow contact falloff, independent of the moving sun. One draw for all
 // the new pieces, without shading the open stretches of floor between them.
@@ -48,16 +49,16 @@ function furnitureContacts() {
     return geometry;
 }
 
-const pieces = ['desk', 'decor', 'capture'];
+// The wall gets the second interval, between decor and capture.
+const pieces = ['desk', 'decor', null, 'capture'];
 type Props = { session: Pick<DriveSession, 'ray' | 'paused'>; english: boolean };
 
 function Furniture({ name }: { name: string }) {
-    const { scene } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/cabin-' + name + '.glb');
+    const { scene } = useLoader(BayModel, 'cabin-' + name);
     return <primitive object={useFurnishedModel(scene)} dispose={null} />;
 }
 
-function City({ session, english }: Props) {
-    const city = useMemo(createDiorama, []);
+function City({ session, english, city }: Props & { city: ReturnType<typeof createDiorama> }) {
     const markers = useRef<ReturnType<typeof createDioramaMarkers> | null>(null);
     const elapsed = useRef(0);
     useLayoutEffect(() => {
@@ -85,10 +86,11 @@ function City({ session, english }: Props) {
     return <primitive object={city.root} dispose={null} />;
 }
 
-export function CabinFittings(props: Props) {
+export function CabinFittings({ stage, ...props }: Props & { stage: number }) {
     const contacts = useMemo(furnitureContacts, []);
     useEffect(() => () => contacts.dispose(), [contacts]);
     const [approaching, setApproaching] = useState(false);
+    const city = useRoomBuild(approaching ? dioramaSteps : null);
     useFrame(() => {
         if (approaching) return;
         const { x, z } = props.session.ray;
@@ -97,12 +99,12 @@ export function CabinFittings(props: Props) {
     });
     return (
         <>
-            {pieces.map(name => (
-                <Suspense key={name} fallback={null}>
+            {pieces.slice(0, stage + 1).map(name => name && (
+                <RoomPart key={name}>
                     <Furniture name={name} />
-                </Suspense>
+                </RoomPart>
             ))}
-            {approaching && <City {...props} />}
+            {city && <RoomPart><City {...props} city={city} /></RoomPart>}
             <mesh geometry={contacts}>
                 <shaderMaterial transparent depthWrite={false}
                     vertexShader={`

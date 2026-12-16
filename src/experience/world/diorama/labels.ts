@@ -30,17 +30,17 @@ export function createDioramaLabels(container: HTMLElement, model: Diorama, { en
     svg.style.fill = '#effaff';
     svg.style.stroke = 'none';
     svg.style.strokeWidth = '1';
-    svg.setAttribute('aria-label', text('曦光海湾接处警模拟', 'Dawn Bay dispatch simulation'));
+    const title = text('Port 3000 接处警模拟', 'Port 3000 dispatch simulation');
+    svg.setAttribute('aria-label', title);
     container.appendChild(svg);
     const clock = document.createElementNS(svg.namespaceURI!, 'g');
     clock.innerHTML = `<g transform="translate(26 27)">
         <circle r="10" fill="none" stroke="#61e1ed" stroke-width="1.5"/>
         <path d="M0 0L8 -7A10 10 0 0 1 10 1Z" fill="#6bf2ef"/><circle r="3" fill="#6bf2ef"/>
-        <text x="19" y="5" fill="#c9effd">接处警模拟</text>
-        <text x="109" y="5" font-family="Consolas,monospace" fill="#80ebfa">00:00</text>
+        <text x="19" y="5" fill="#c9effd">${title}<tspan dx="15" font-family="Consolas,monospace" fill="#80ebfa">00:00</tspan></text>
     </g>`;
     svg.appendChild(clock);
-    const time = clock.querySelectorAll('text')[1];
+    const time = clock.querySelector('tspan')!;
     const labels: Rect[] = [];
     const v = new Vector3();
     let width = 0, height = 0, lastStamp = '';

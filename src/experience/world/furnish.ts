@@ -78,11 +78,13 @@ export function furnish(shell: Group) {
     b.place(at(-3.44, 0.32, -2.936), at(18.08, 0.33, 3.5), -Math.PI / 2, archive);
     // Measure the actual joist or roof underside once, in the GLB's local coordinates.
     const up = new Raycaster();
+    // Two hangers meet the metal frame and the glazed roof, not the timber.
+    const beams = shell.children.filter(part => /^CabinUpper(Wood|Roof|Metal|Glass)$/.test(part.name));
     up.ray.direction.set(0, 1, 0);
     for (const [x, y, z] of lanterns) {
         const cap = y + 0.92;
         up.ray.origin.set(x - studio.x, cap - studio.floor, z - studio.z);
-        const ceiling = up.intersectObjects(shell.children, false)[0];
+        const ceiling = up.intersectObjects(beams, false)[0];
         if (!ceiling) continue;
         const top = studio.floor + ceiling.point.y;
         b.branch(metal, [x, cap, z], [x, top, z], 0.018, 1);

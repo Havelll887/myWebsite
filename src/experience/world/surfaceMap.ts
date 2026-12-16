@@ -2,8 +2,8 @@ import { DataTexture, RepeatWrapping, LinearMipMapLinearFilter, LinearFilter } f
 
 // A small seamless material atlas. RG encodes the slope across and along
 // a growth ring, B its colour variation, A the interlaced threads of canvas.
-export function surfaceMap() {
-    const side = 256;
+const side = 256;
+function makePixels() {
     const data = new Uint8Array(side * side * 4);
     const height = new Float32Array(side * side);
     const { sin, cos, PI } = Math;
@@ -30,7 +30,14 @@ export function surfaceMap() {
             data[i * 4] = 128 + 61 * (height[index(x - 1, y)] - height[index(x + 1, y)]);
             data[i * 4 + 1] = 128 + 61 * (height[index(x, y - 1)] - height[index(x, y + 1)]);
         }
-    const map = new DataTexture(data, side, side);
+    return data;
+}
+
+// The workshop, clock and miniature can share pixels while keeping independent
+// texture lifetimes when React disposes individual props.
+const pixels = makePixels();
+export function surfaceMap() {
+    const map = new DataTexture(pixels, side, side);
     map.wrapS = map.wrapT = RepeatWrapping;
     map.generateMipmaps = true;
     map.minFilter = LinearMipMapLinearFilter;

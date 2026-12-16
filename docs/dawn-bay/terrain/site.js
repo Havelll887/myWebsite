@@ -1,4 +1,4 @@
-// Dawn Bay • T1 site and planned beach. Horizontal units are metres, +Z points towards the steps.
+// Dawn Bay • T3 site, beach and approaches. Horizontal units are metres, +Z points towards the steps.
 // The survey is pinned to 1ce8329. This file is deliberately independent of the game.
 const BaySite = (() => {
     const origin = [11.9, -21.7],

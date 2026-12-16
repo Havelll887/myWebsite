@@ -129,6 +129,8 @@ for foot in feet:
             stud(plinths,(x-.132,y,high),.024,side=True)
         stud(plinths,(x-.134,y,z+.2),.023,side=True)
 
+roof_trim = run_path(str(Path(__file__).with_name("cabin_roof.py")), init_globals=globals())
+
 # Seam layout follows the roof fall. Split it at each actual light well, leaving
 # both glass surfaces open, including the one above the reading room.
 for s,main in ((-1,True),(1,True),(1,False)):
@@ -149,6 +151,7 @@ for s,main in ((-1,True),(1,True),(1,False)):
         if j%2:
             strip("椽尾",honey,end-(4.98 if s < 0 else .79),end+.016,y-.048,y+.048,.139,-.151)
     for p,q in lights:
+        roof_trim["skylight"](CENTER+s*a,CENTER+s*e,p,q,m,b)
         for x in (a,e):
             strip("天窗侧泛水",copper,x-.071,x+.071,p-.09,q+.09,.083,.192)
             strip("天窗内收边",trim,x-.083,x+.083,p-.09,q+.09,.092,-.115)
@@ -168,7 +171,7 @@ for s,main in ((-1,True),(1,True),(1,False)):
             h = (main_z(x) if main else m*x+b)-.256
             box(hardware,"檩端",oak,(x,y-sign*.391,h),(.2,1.052,.214),.014)
             box(hardware,"檩端箍",iron,(x,y+sign*.055,h),(.219,.073,.228),.007)
-            stud(hardware,(x,y+sign*.144,h),.027)
+            roof_trim["end_cap"](x,y+sign*.135,h,sign,.224)
     strip("檐底收边",honey,end-.02,end+.086,y0-.057,y1+.057,.133,-.157)
     if s < 0 or not main:
         strip("檐沟卷边",copper,end+.07,end+.13,y0-.064,y1+.064,.17,.017)

@@ -9,7 +9,7 @@ const Bay = lazy(() => import('@/views/bay'));
 export const routerArray: RouteObject[] = [];
 
 export const rootRouter: RouteObject[] = [
-    { path: '/', element: <Classic /> },
+    { path: '/', element: <Navigate to="/bay" replace /> },
     { path: '/classic', element: <Classic /> },
     { path: '/bay', element: <Bay /> },
     {

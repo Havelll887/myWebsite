@@ -125,6 +125,35 @@ for i in range(8):
     ferrule(shine,p+axis*.023,.012,.003,axis,8)
     for off in [-.058,.058]:
         oval(copper,brim(a+off,.899,.019),(.005,.005,.005),8,4)
+
+# A stamped sunrise between the left clasp and the front panel seam.
+# Lay out the motif in metres on the sloping shell, not on a flat plaque.
+def crest(u,v,d):
+    # Allow for the shallow viewing angle of the visor from the front.
+    t=.595-v/.232
+    a=-.666+1.07*u/(.288+.351*t)
+    along=brim(a,t+.001)-brim(a,t-.001)
+    across=brim(a+.001,t)-brim(a-.001,t)
+    return brim(a,t)+along.cross(across).normalized()*d
+
+sun=[]
+for k in range(19):
+    a=(k/18-.5)*3.12
+    u=.042*sin(a)
+    sun.append([crest(u,-.004+.042*cos(a)*j/7,.008+.002*cos(a)*sin(pi*j/7)) for j in range(8)])
+patch('Sunrise relief',brass,list(zip(*sun)),'bronze',False)
+rim=[(.042*cos(a*pi/24),-.004+.042*sin(a*pi/24)) for a in range(25)]
+rim.extend((.042*(j/8-1),-.004) for j in range(1,16))
+patch('Sunrise bevel',brass,[[crest(u*f,v*f,d) for u,v in rim]
+      for f,d in [(1.035,-.001),(1.035,.005),(1,.0082)]],'bronze')
+for j in range(7):
+    a=(j+.5)*pi/7
+    cord(brass,[crest(r*cos(a),-.004+r*sin(a),.004) for r in [.053,.056,.069,.073]],
+         [.002,.0044,.0044,.0016],n=8,label='Sunbeam')
+for v,w in [(-.018,.079),(-.036,.067)]:
+    cord(brass,[crest(w*j/16,v+.0045*sin(j*pi/12+.45),.004) for j in range(-16,17)],
+         [.0018]+[.0048]*31+[.0018],n=8,label='Tide')
+
 revolve('Inner band',dark,[(.17,.154),(.279,.171),(.298,.191),(.307,.215),(.307,.236),(.291,.258)],n=64)
 revolve('Crown',teal,[(.304,.236),(.31,.246),(.306,.259),(.285,.319),(.273,.341),(.254,.351)],n=64,kind='enamel',detail=2)
 for r,h,w,c in [(.309,.245,.009,copper),(.307,.256,.004,shine),(.279,.335,.011,copper),(.276,.342,.005,shine),(.264,.351,.009,brass)]:
@@ -172,8 +201,6 @@ for s in sides:
     oval('b36425',(0,0,-.005),(.037,.085,.012),24,12,'metal','Iris frame')
     oval('ffb43d',(0,0,.0006),(.031,.076,.011),22,14,'eye','Optic')
     frame('Head',head)
-oval(dark,(0,-.144,.235),(.033,.012,.008),16,6)
-cord('916343',[(-.027,-.146,.241),(0,-.15,.244),(.027,-.146,.241)],.0025)
 
 
 frame('Spine')
@@ -286,42 +313,121 @@ for s in sides:
     for w,r,c in [(0,.055,copper),(.011,.045,steel),(.022,.018,brass)]:
         ferrule(c,(s*(.071+w),-.115,0),r,.016,X,14)
     frame('Boot'+suffix,(.163*s,.16,0),rot('Y',s*.204))
-    def last(stations):
-        rows=[]
-        for y,w,z,depth,k in stations:
-            row=[]
-            for i in range(40):
-                a=i*tau/40
-                toe=form(cos(a),k)
-                x=w*form(sin(a),k)*(1+.075*toe-.09*exp(-((toe+.19)/.4)**2))
-                row.append(Vector((x,y-.16,z+depth*toe)))
-            rows.append(row)
-        return rows
+    def shoePoint(a,section):
+        y,w,z,depth,k=section
+        toe=form(cos(a),k)
+        x=w*form(sin(a),k)*(1+.075*toe-.09*exp(-((toe+.19)/.4)**2))
+        return Vector((x,y-.16,z+depth*toe))
+    def last(sections):
+        return [[shoePoint(i*tau/40,section) for i in range(40)] for section in sections]
+
+    # Split the six tread bars into pads with channels. All pads touch y=0.
     sole=last([(.021,.119,.06,.179,.62),(.028,.131,.06,.19,.65),(.065,.132,.06,.19,.65),(.076,.128,.06,.187,.66)])
-    patch('Tread', '493334',sole,'inside')
+    patch('Tread','493334',sole,'inside')
     for j in range(6):
         z=-.09+j*.06
-        r=.111 if j in [0,5] else .125
-        patch('Lug',dark,last([(h,w,z,d,.34) for h,w,d in [(0,.001,.001),(0,r-.007,.023),(.006,r,.026),(.034,r,.026)]]),'inside')
+        radius=.111 if j in [0,5] else .125
+        for lane in [-1,0,1]:
+            rows=[]
+            for h,w,d in [(0,.001,.001),(0,radius-.007,.023),(.006,radius,.026),(.034,radius,.026)]:
+                row=[]
+                for i in [0,1,4,7,9,10,11,13,16,19,20,21,24,27,29,30,31,33,36,39]:
+                    a=i*tau/40
+                    p=shoePoint(a,(h,w,z,d,.34))
+                    # Keep the outer contour of the original heel and forefoot.
+                    # Only the inward edges are inset for the two channels.
+                    if lane*sin(a)<1e-6 or w==.001:
+                        p.x=lane*.68*radius+.30*w*form(sin(a),.34)
+                    elif abs(p.x)<.68*radius:
+                        p.x=lane*.68*radius+.2*p.x
+                    row.append(p)
+                rows.append(row)
+            patch('Lug',dark,rows,'inside')
     welt=last([(.064,.131,.06,.19,.65),(.069,.136,.06,.194,.65),(.082,.136,.06,.194,.65),(.088,.123,.06,.186,.66)])
-    patch('Welt',brass,welt,'bronze')
-    upper=last([(.082,.126,.06,.189,.65),(.102,.126,.062,.186,.69),(.124,.124,.062,.184,.73),
-                (.146,.12,.06,.177,.8),(.165,.114,.053,.163,.84),(.18,.106,.033,.139,.89),
-                (.19,.099,.011,.112,.9),(.212,.095,.005,.101,.95),(.233,.092,0,.098,1),(.269,.094,0,.094,1)])
-    patch('Sabatons',boot,upper,'enamel',detail=3)
-    for j in [-1,1]:
-        cord(copper,[row[j*8] for row in upper],.004)
-        cord(leather,[upper[i][j*4]+Vector((0,.004,.004)) for i in [4,5,6,7,8]],.009)
-    for i in [4,5,6]:
-        pins=[upper[i][j*4]+Vector((0,.009,.008)) for j in [-1,1]]
-        mid=upper[i][0]+Vector((0,.012,.009))
-        cord('774534',[pins[0],(pins[0]+mid)*.5+Vector((0,.004,.012)),mid,
-              (mid+pins[1])*.5+Vector((0,.004,.012)),pins[1]],.007,n=7)
-        for p in pins:oval(brass,p,(.011,.01,.011),10,5)
-    cord('b99060',[upper[1][j]+Vector((0,0,.003)) for j in range(-7,8)],.002,n=5)
-    revolve('Gaiter',boot,[(.094,.046),(.113,.052),(.119,.062),(.111,.093),(.12,.128),(.115,.14),(.091,.142),(.082,.108),(.08,.046)],n=32,kind='enamel',detail=2)
-    band(copper,(0,.136,0),.115,.004)
-    band(dark,(0,.139,0),.087,.007)
+    patch('Welt','ab693c',welt,'lining')
+    cord('cf9357',last([(.083,.133,.06,.191,.65)])[0],.0022,'lining',6,True)
+
+    # Additional stations along the original last carry diagonal flex creases.
+    sections=[(.082,.126,.060,.189,.65),(.093,.126,.061,.188,.67),(.105,.126,.062,.186,.69),
+              (.124,.124,.062,.184,.73),(.138,.122,.061,.181,.77),(.146,.120,.060,.177,.80),
+              (.153,.118,.058,.173,.82),(.161,.116,.055,.167,.83),(.168,.112,.049,.158,.85),
+              (.174,.109,.041,.149,.87),(.180,.106,.033,.139,.89),(.185,.102,.022,.125,.90),
+              (.190,.099,.011,.112,.90),(.200,.097,.008,.106,.93),(.212,.095,.005,.101,.95),
+              (.223,.093,.002,.099,.98),(.233,.092,0,.098,1),(.269,.094,0,.094,1)]
+    def upper(a,i):
+        j=min(int(i),len(sections)-2)
+        p=shoePoint(a,sections[j]).lerp(shoePoint(a,sections[j+1]),i-j)
+        u=i+1.15*cos(2*a)+.42*s*sin(3*a)
+        fold=.003*sin((u-6)*1.64)*exp(-((u-9)/4.3)**2)*sin(a)**2
+        return p+radial(a,fold,0)
+    def skin(a,i,d):
+        n=(upper(a+.005,i)-upper(a-.005,i)).cross(upper(a,i+.01)-upper(a,i-.01)).normalized()
+        return upper(a,i)+n*d
+    def stitch(path,count):
+        for k in range(count):
+            cord('bd925f',[path((k+t)/count) for t in [.08,.36,.72]],.00115,'lining',4,label='Topstitch')
+    patch('Sabatons',boot,[[upper(a*tau/48,i) for a in range(48)] for i in range(len(sections))],
+          'enamel',detail=3)
+
+    # Reinforced toe with a curved seam and separate saddle stitches.
+    cap=[j*1.44/18 for j in range(-18,19)]
+    def toeCap(a,t,d):
+        return skin(a,.78+t*(5.4-3.45*(a/1.44)**2),d)
+    patch('Sabatons','254e50',[[toeCap(a,t,d) for a in cap] for t,d in
+          [(0,.0004),(.07,.003),(.35,.0035),(.66,.0035),(.93,.003),(1,.0005)]],'enamel',False)
+    cord('173838',[toeCap(a,1,.002) for a in cap],.0019,'lining')
+    stitch(lambda u:toeCap((u-.5)*2.82,.86,.004),24)
+    stitch(lambda u:skin((u-.5)*4.3,1.44,.0044),35)
+
+    # Raised leather facings and three pairs of rolled brass eyelets.
+    eyeRows=[8.05,10.85,14.15]
+    for side in sides:
+        line=[7.15,7.52,8.25,9,10,10.6,11,12,13,13.7,14.5,15.7]
+        cols=[.315,.36,.54,.72,.82,.86]
+        patch('Sabatons','204346',[[skin(side*a,i,.002 if a in (cols[0],cols[-1]) else .005)
+              for a in cols] for i in line],'enamel',False,side<0)
+        cord('173534',[skin(side*.32,i,.003) for i in line],.002,'lining')
+        stitch(lambda u:skin(side*.76,7.6+7.65*u,.0057),10)
+        cord('1c4042',[skin(side*1.56,i,.002) for i in range(1,17)],.0025,'lining')
+        for i in eyeRows:
+            p=skin(side*.535,i,.006)
+            normal=(p-upper(side*.535,i)).normalized()
+            ferrule(brass,p,.012,.005,normal,12,label='Eyelet')
+            band(shine,p+normal*.0025,.009,.0027,normal,14)
+            ferrule(leather,p+normal*.003,.006,.002,normal,10,'lining','Eyelet lining')
+
+    # Alternate the overpass at each crossing and tuck the ends into the rings.
+    def lace(i,j,side,lift):
+        start=skin(side*.535,i,.010)
+        end=skin(-side*.535,j,.010)
+        mid=skin(0,(i+j)/2,.013)
+        normal=(mid-upper(0,(i+j)/2)).normalized()
+        bow=mid-(start+end)*.5
+        path=[]
+        for k in range(17):
+            t=k/16
+            path.append(start.lerp(end,t)+bow*(4*t*(1-t))+normal*(lift*sin(pi*t)**3))
+        cord('774534',path,.0056,'lining',8,label='Leather lace')
+    lace(eyeRows[0],eyeRows[0],1,0)
+    for j in range(2):
+        for side in sides:
+            lace(eyeRows[j],eyeRows[j+1],side,.013 if side==(-1)**j else 0)
+
+    # Twin padded rolls gathered at the buckle with the original cuff height.
+    rolls=[]
+    for r,h in [(.093,.063),(.108,.069),(.116,.078),(.117,.088),(.112,.099),(.105,.101),
+                (.109,.104),(.118,.112),(.120,.124),(.116,.136),(.108,.141),(.091,.142),
+                (.082,.134),(.081,.104),(.081,.064)]:
+        row=[]
+        for i in range(48):
+            a=i*tau/48
+            f=exp(-((h-.102)/.028)**2)
+            wave=.004*sin(3*a+.46*s)+.0027*cos(5*a+1.9*s)
+            row.append(radial(a,r+f*(.002*cos(5*a+31*h)-.003*sin(2*a+s)),h+f*wave))
+        rolls.append(row)
+    patch('Gaiter',boot,rolls,'enamel',detail=2)
+    cord('16383b',rolls[5],.0019,'lining',5,True)
+    band('183b3c',(0,.139,0),.087,.007,kind='lining')
     axis=Vector((s*.71,0,.71))
     for i,(r,c) in enumerate([(.041,leather),(.032,brass),(.022,copper),(.013,shine)]):
         ferrule(c,axis*(.112+i*.008)+Vector((0,.089,0)),r,.014,axis,12)

@@ -1,10 +1,12 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLoader } from '@react-three/fiber';
-import { type MeshLambertMaterial, SRGBColorSpace, TextureLoader } from 'three';
+import { ImageBitmapLoader, Loader, type MeshLambertMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three';
 import { bindDaylight } from '../cabinLight';
 import { lampHeight, lampOffset, metalFinish, opalFinish } from './lights';
 import { timberShader } from '../Workshop';
-import { buildMapWall } from './joinery';
+import { mapWallSteps } from './joinery';
+import { RoomPart, useRoomBuild } from '../RoomPart';
+import { articleShelf } from './articles';
 import { mapWall } from './plan';
 
 export { articleBooks } from './articles';
@@ -138,9 +140,29 @@ const chartFinish: Modify = (shader) => {
     );
 };
 
+// Decode the large prints from blobs off the main thread. ImageBitmap needs
+// the Y flip at decode time, before WebGL uploads the pixels.
+class WallPrint extends Loader<Texture> {
+    load(url: string, loaded: (map: Texture) => void, progress?: (e: ProgressEvent) => void, error?: (e: unknown) => void) {
+        const fallback = () => new TextureLoader(this.manager).load(url, loaded, progress, error);
+        if (typeof createImageBitmap === 'undefined') {
+            fallback();
+            return;
+        }
+        new ImageBitmapLoader(this.manager)
+            .setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
+            .load(url, bitmap => {
+                const texture = new Texture(bitmap);
+                texture.flipY = false;
+                texture.needsUpdate = true;
+                loaded(texture);
+            }, progress, fallback);
+    }
+}
+
 // Sibling of GrandClock inside Studio's floor-corrected group.
 export function MapWall({ withCompanion = false }: { withCompanion?: boolean }) {
-    const [chart, atlas] = useLoader(TextureLoader, [
+    const [chart, atlas] = useLoader(WallPrint, [
         process.env.PUBLIC_URL + '/models/cabin-mapwall-chart.webp',
         process.env.PUBLIC_URL + '/models/cabin-mapwall-shelf.webp',
     ]);
@@ -148,24 +170,34 @@ export function MapWall({ withCompanion = false }: { withCompanion?: boolean }) 
         texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = 4;
     }
-    const parts = useMemo(() => buildMapWall(withCompanion), [withCompanion]);
-    useEffect(() => () => Object.values(parts).forEach(geometry => geometry.dispose()), [parts]);
+    const build = useCallback(() => mapWallSteps(withCompanion), [withCompanion]);
+    const parts = useRoomBuild(build);
+    useEffect(() => () => {
+        if (parts) Object.values(parts).forEach(geometry => geometry.dispose());
+    }, [parts]);
+    if (!parts) return null;
 
     return (
-        <group name="CabinMapWall">
-            <mesh geometry={parts.joinery} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors map={atlas} onBeforeCompile={oakFinish} />
-            </mesh>
-            <mesh geometry={parts.brass} receiveShadow>
-                <meshPhongMaterial vertexColors specular="#eacb92" shininess={59} onBeforeCompile={metalFinish} />
-            </mesh>
-            <mesh geometry={parts.light}>
-                <meshLambertMaterial vertexColors onBeforeCompile={opalFinish} />
-            </mesh>
-            <mesh name="DawnBayChart" position={[frame.x, frame.y, paper.z]}>
-                <planeGeometry args={[paper.width, paper.height]} />
-                <meshBasicMaterial map={chart} onBeforeCompile={chartFinish} />
-            </mesh>
-        </group>
+        <RoomPart>
+            <group name="CabinMapWall">
+                <mesh position={[articleShelf.x, articleShelf.y, articleShelf.z]} userData={{ bayHit: 'articles' }}>
+                    <boxGeometry args={[...articleShelf.hitSize]} />
+                    <meshBasicMaterial visible={false} />
+                </mesh>
+                <mesh geometry={parts.joinery} castShadow receiveShadow>
+                    <meshLambertMaterial vertexColors map={atlas} onBeforeCompile={oakFinish} />
+                </mesh>
+                <mesh geometry={parts.brass} receiveShadow>
+                    <meshPhongMaterial vertexColors specular="#eacb92" shininess={59} onBeforeCompile={metalFinish} />
+                </mesh>
+                <mesh geometry={parts.light}>
+                    <meshLambertMaterial vertexColors onBeforeCompile={opalFinish} />
+                </mesh>
+                <mesh name="DawnBayChart" position={[frame.x, frame.y, paper.z]}>
+                    <planeGeometry args={[paper.width, paper.height]} />
+                    <meshBasicMaterial map={chart} onBeforeCompile={chartFinish} />
+                </mesh>
+            </group>
+        </RoomPart>
     );
 }

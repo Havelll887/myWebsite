@@ -317,6 +317,7 @@ class Spray:
         colors.data.foreach_set("color",self.tint)
         coords=o.data.attributes.new("Blade","FLOAT2","POINT")
         coords.data.foreach_set("vector",self.blades)
+        return o
 
 
 def tuft(plant,p,count,reach,height):
@@ -338,7 +339,7 @@ def daisies(group,plant,p,r,h,count):
         plant.daisy(flower,v,rand(.065,.097))
 
 
-def hydrangea(plant,p,r,root,index):
+def hydrangea(plant,p,r,root,index,*,with_stem=True,skirt=0):
     # Each head has its own growing direction, pigment and random stream.
     # Darker, mature flowers droop over the skirt. Small pale buds open on top.
     seeds=Random(431+index)
@@ -351,7 +352,8 @@ def hydrangea(plant,p,r,root,index):
     side=head.cross(up).normalized()
     front=side.cross(head)
     stem=p-r*.47*head
-    tube(garden if root.x>0 else border,"花梗",bark,[root,stem,p],[.008,.006,.004],5)
+    if with_stem:
+        tube(garden if root.x>0 else border,"花梗",bark,[root,stem,p],[.008,.006,.004],5)
     for j in range(7):
         a=2.4*j+index
         # Broad, folded leaves with a raised central vein and waved margin.
@@ -388,9 +390,12 @@ def hydrangea(plant,p,r,root,index):
 
     # Short, overlapping florets on an uneven dome. Fold each rounded sepal
     # toward a pale outer edge, with a tiny recessed centre shared by four.
-    for j in range(26):
+    for j in range(26+skirt):
         a=j*2.4+jitter(-.14,.14)
         z=1-1.49*j/26
+        if j>=26:
+            a=(j-26)*tau/skirt+index
+            z=jitter(-.71,-.54)
         ray=side*cos(a)+front*sin(a)
         n=ray*sqrt(1-z*z)+head*z
         mid=p+(n-.14*head*z)*r*jitter(.897,.999)
@@ -595,3 +600,6 @@ for i,(dx,dy,h,r) in enumerate([(-.159,-.119,.509,.183),(.032,.047,.682,.191),
                                 (.191,-.12,.388,.165),(.235,.121,.586,.142)]):
     hydrangea(plants,p+Vector((dx,dy,h)),r,p,i+5)
 plants.save(garden,"蓝绣球")
+
+# Keep the climbing garden on the same leaf material and UV convention.
+run_path(str(Path(__file__).with_name("cabin_garden.py")), init_globals=globals())

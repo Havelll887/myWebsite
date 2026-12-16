@@ -1,5 +1,6 @@
 /* eslint-env jest */
-import { Mesh, PerspectiveCamera, PlaneGeometry } from 'three';
+import { BoxGeometry, Mesh, PerspectiveCamera, PlaneGeometry } from 'three';
+import { articleBooks, articleShelf } from '../world/mapwall/articles';
 import { displays, exhibits, gardenEntry, layout, reading } from '../world/studioPlan';
 import { CabinDoors } from '../world/doorMotion';
 import { TapPair } from './taps';
@@ -10,6 +11,7 @@ import {
     ground,
     garden,
     isLawn,
+    ledges,
     onBoards,
     paths,
     studioShell,
@@ -48,6 +50,39 @@ test('the clock can be reached from spawn and from the garden without blocking t
     }
     expect(nearby(studio.x + gardenEntry.center, studio.z + layout.back)).toBeNull();
 });
+test('the article shelf is reachable and only prompts in front of the white books', () => {
+    const ray = new Companion();
+    expect(ray.go('articles')).toBe(true);
+    for (let i = 0; i < 1800 && ray.goal; i++) ray.step(1 / 60);
+    expect(ray.goal).toBeNull();
+    expect(ray.near).toBe('articles');
+    expect(nearby(studio.x + 3.5, studio.z - 8.32)).toBe('articles');
+    expect(nearby(studio.x + 6.1, studio.z - 8.32)).toBeNull();
+    expect(nearby(studio.x + articleShelf.x, studio.z + layout.back)).toBeNull();
+});
+
+test('a single invisible target covers all seven article spines without selecting adjacent shelves', () => {
+    const { x, y, z, hitSize } = articleShelf;
+    const shelf = new Mesh(new BoxGeometry(...hitSize));
+    shelf.position.set(x, y, z);
+    shelf.material.visible = false;
+    shelf.userData.bayHit = 'articles';
+    shelf.updateMatrixWorld();
+    const camera = new PerspectiveCamera();
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+    camera.position.set(x + 1, y + 1, z + 4);
+    const aim = (u, v, w) => {
+        camera.lookAt(u, v, w);
+        camera.updateMatrixWorld();
+        return pick(shelf, camera, canvas, { clientX: 50, clientY: 50 });
+    };
+    for (const book of articleBooks) expect(aim(...book.anchor)).toBe('articles');
+    expect(aim(x - 0.8, y, z)).toBeNull();
+    expect(aim(x, y + 0.5, z)).toBeNull();
+    shelf.geometry.dispose();
+    shelf.material.dispose();
+});
+
 test('the book is reachable, with a prompt around the table but not in the aisle', () => {
     const ray = new Companion();
     const { x, z, rx, rz } = reading.table;
@@ -86,7 +121,7 @@ test('manual input cancels navigation, water and walls stop Ray', () => {
 const run = (ray, seconds) => {
     for (let i = 0; i < seconds * 90; i++) ray.step(1 / 90);
 };
-test('movement follows the selected view, diagonal speed stays bounded and Space stops quickly', () => {
+test('movement follows the selected view, diagonal speed stays bounded and braking stops immediately', () => {
     const ray = new Companion();
     ray.keys.add('KeyD');
     run(ray, 0.5);
@@ -99,16 +134,183 @@ test('movement follows the selected view, diagonal speed stays bounded and Space
     ray.reset();
     ray.keys.add('KeyW');
     run(ray, 0.6);
-    const speed = ray.speed;
     ray.keys.clear();
     run(ray, 0.1);
-    const coasting = ray.speed;
-    ray.speed = speed;
-    ray.keys.add('Space');
-    run(ray, 0.1);
-    expect(ray.speed).toBeLessThan(coasting);
+    expect(ray.speed).toBeGreaterThan(0);
+    ray.brake();
+    expect(ray.speed).toBe(0);
     run(ray, 0.4);
     expect(ray.speed).toBe(0);
+});
+test.each([30, 60, 90])('jump at %i Hz has one apex, no double jump and a grounded recovery', (hz) => {
+    const ray = new Companion();
+    const y = ray.y;
+    expect(ray.jump()).toBe(true);
+    expect(ray.jump()).toBe(false);
+    let peak = 0;
+    let airborne = 0;
+    for (let i = 0; i < hz; i++) {
+        ray.step(1 / hz);
+        peak = Math.max(peak, ray.y - y);
+        if (ray.airborne) {
+            airborne++;
+            if (ray.verticalSpeed > 0) expect(ray.jump()).toBe(false);
+            const t = airborne / hz;
+            expect(ray.y - y).toBeCloseTo(Math.sqrt(2 * 9.81 * 0.78) * t - 4.905 * t * t, 5);
+        }
+    }
+    expect(peak).toBeCloseTo(0.78, 2);
+    expect(airborne / hz).toBeCloseTo(0.8, 1);
+    expect(ray.landing).toBeGreaterThan(0);
+    expect(ray.y).toBe(y);
+    expect(ray.distance).toBe(0);
+    expect(ray.jump()).toBe(true);
+});
+test('a running jump keeps momentum, suspends footsteps and respects the pier limits', () => {
+    const ray = new Companion();
+    ray.keys.add('KeyW');
+    run(ray, 0.4);
+    ray.jump();
+    run(ray, 0.1);
+    const { distance, z } = ray;
+    ray.keys.clear();
+    ray.keys.add('KeyS');
+    run(ray, 0.3);
+    expect(ray.z).toBeLessThan(z - 0.9);
+    expect(ray.distance).toBe(distance);
+    ray.reset();
+    expect(ray.airborne).toBe(false);
+    ray.x = dockLimits.end + 0.3;
+    ray.z = pier.z;
+    ray.stick.x = -1;
+    ray.jump();
+    run(ray, 1);
+    expect(ray.x).toBeGreaterThanOrEqual(dockLimits.end);
+    expect(ray.y).toBe(pier.deck);
+});
+test('jump takes over navigation and braking in the air still lands', () => {
+    const ray = new Companion();
+    expect(ray.go('studio')).toBe(true);
+    run(ray, 0.55);
+    expect(ray.speed).toBeGreaterThan(3);
+    const z = ray.z;
+    ray.jump();
+    expect(ray.goal).toBeNull();
+    run(ray, 0.3);
+    expect(ray.z).toBeLessThan(z - 0.5);
+    expect(ray.airborne).toBe(true);
+    ray.brake();
+    run(ray, 0.75);
+    expect(ray.airborne).toBe(false);
+    expect(ray.y).toBe(surface(ray.x, ray.z));
+});
+test('a late press queues one jump after contact, an early one expires in the air', () => {
+    for (const late of [false, true]) {
+        const ray = new Companion();
+        ray.jump();
+        run(ray, late ? 0.88 : 0.65);
+        expect(ray.verticalSpeed).toBeLessThan(0);
+        ray.jump();
+        expect(ray.verticalSpeed).toBeLessThan(0);
+        run(ray, 0.53);
+        expect(ray.airborne).toBe(late);
+    }
+});
+test('a run continues through push-off, flight and landing without releasing the movement key', () => {
+    const ray = new Companion();
+    ray.keys.add('KeyW');
+    run(ray, 0.4);
+    ray.jump();
+    for (let i = 0; i < 95; i++) {
+        const z = ray.z;
+        ray.step(1 / 90);
+        expect(z - ray.z).toBeCloseTo(4.4 / 90, 5);
+    }
+    expect(ray.airborne).toBe(false);
+    expect(ray.keys.has('KeyW')).toBe(true);
+});
+test.each(ledges)('jump from rest facing the $rise m rim, even after releasing the stick', (rock) => {
+    const ray = new Companion();
+    ray.x = rock.center[0] + 0.45;
+    ray.z = rock.center[1] + rock.radius + 0.59;
+    ray.yaw = 0;
+    ray.jump();
+    run(ray, 1.2);
+    expect(ray.y).toBe(rock.top);
+    expect(ray.airborne).toBe(false);
+    expect(ray.speed).toBe(0);
+});
+test.each(ledges)('an angled run lands inside the $rise m rim and braking keeps Ray on top', (rock) => {
+    for (const offset of [-0.65, 0, 0.65]) {
+        const ray = new Companion();
+        ray.x = rock.center[0] + offset;
+        ray.z = rock.center[1] + 2.45;
+        ray.keys.add('KeyW');
+        run(ray, 0.31);
+        ray.jump();
+        for (let i = 0; i < 120; i++) {
+            ray.step(1 / 90);
+            if (ray.landing > 0) ray.keys.clear();
+        }
+        expect(ray.y).toBe(rock.top);
+        expect(ray.airborne).toBe(false);
+    }
+});
+test.each(ledges)('Ray can jump or pull up onto the $rise m rock, then navigate down', (rock) => {
+    const [x, z] = rock.center;
+    const ray = new Companion();
+    ray.x = x - 1.8;
+    ray.z = z;
+    ray.stick.x = 1;
+    run(ray, 1);
+    expect(ray.x).toBeLessThan(x - rock.radius);
+    expect(passable(ray.x, ray.z)).toBe(true);
+    ray.jump();
+    let climbed = false;
+    for (let i = 0; i < 90; i++) {
+        ray.step(1 / 90);
+        if (ray.climbing !== null) climbed = true;
+        if (ray.landing > 0) ray.stick.x = 0;
+    }
+    expect(climbed).toBe(rock.rise > 0.75);
+    expect(ray.y).toBe(rock.top);
+    expect(ray.airborne).toBe(false);
+    expect(ray.go([0, 0])).toBe(true);
+    run(ray, 3);
+    expect(ray.goal).toBeNull();
+    expect(ray.y).toBeCloseTo(surface(0, 0));
+});
+test('walking off the rim starts a fall with a short jump grace period', () => {
+    const rock = ledges[1];
+    const ray = new Companion();
+    ray.x = rock.center[0] + rock.radius - 0.015;
+    ray.z = rock.center[1];
+    ray.keys.add('KeyD');
+    run(ray, 0.09);
+    expect(ray.airborne).toBe(true);
+    expect(ray.verticalSpeed).toBeLessThan(0);
+    expect(ray.jump()).toBe(true);
+    expect(ray.verticalSpeed).toBeGreaterThan(0);
+    expect(ray.jump()).toBe(false);
+});
+test.each(ledges)('stopping just off the $rise m rim leaves both boots on passable ground', (rock) => {
+    const ray = new Companion();
+    ray.x = rock.center[0] + rock.radius - 0.015;
+    ray.z = rock.center[1];
+    ray.keys.add('KeyD');
+    run(ray, 0.06);
+    expect(ray.airborne).toBe(true);
+    ray.brake();
+    run(ray, 0.6);
+    expect(ray.airborne).toBe(false);
+    expect(passable(ray.x, ray.z)).toBe(true);
+    expect(ray.y).toBe(surface(ray.x, ray.z));
+    expect(ray.go([0, 0])).toBe(true);
+    for (let i = 0; i < 270 && ray.goal; i++) {
+        ray.step(1 / 90);
+        expect(passable(ray.x, ray.z)).toBe(true);
+    }
+    expect(ray.goal).toBeNull();
 });
 test('northern road stops once per encounter and reversing lets Ray leave', () => {
     const ray = new Companion();

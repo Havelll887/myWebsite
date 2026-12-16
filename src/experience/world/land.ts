@@ -298,7 +298,8 @@ export function cover(x: number, z: number) {
     );
     return shade;
 }
-export function terrain() {
+// Both the synchronous survey tests and the incremental scene loader use this mesh.
+export function* terrainChunks() {
     const grid = new PlaneGeometry(120, 144, 304, 360);
     grid.rotateX(-Math.PI / 2);
     grid.translate(9, 0, -31);
@@ -315,6 +316,7 @@ export function terrain() {
     const rng = randomSource(627),
         color = new Color();
     for (let i = 0; i < position.count; i++) {
+        if (i && i % 2048 === 0) yield;
         const x = position.getX(i),
             z = position.getZ(i),
             y = ground(x, z);
@@ -351,6 +353,13 @@ export function terrain() {
     return grid;
 }
 
+export function terrain() {
+    const chunks = terrainChunks();
+    let result = chunks.next();
+    while (!result.done) result = chunks.next();
+    return result.value;
+}
+
 export type Barrier = { x: number; z: number; rx: number; rz: number };
 export const walls: Barrier[] = [
     span(plan.rail, plan.back, plan.east, plan.porch),
@@ -384,11 +393,25 @@ export const trees: XZ[] = [
     [6, -57],
     [32, -55],
 ];
+// The two broad stones east of the fork share their crowns with the controller.
+const lowRock: XZ = [3.6, 0.16];
+const highRock: XZ = [5.17, -2.1];
+export const ledges = [
+    { center: lowRock, radius: 0.8, rise: 0.46 },
+    { center: highRock, radius: 0.89, rise: 1.02 },
+].map((rock) => ({ ...rock, top: ground(...rock.center) + rock.rise }));
+export type Ledge = (typeof ledges)[number];
+export function ledgeAt(x: number, z: number, padding = 0) {
+    for (const rock of ledges) {
+        const dx = x - rock.center[0], dz = z - rock.center[1];
+        if (dx * dx + dz * dz <= (rock.radius + padding) ** 2) return rock;
+    }
+}
 export const stones: XZ[] = [
     [-4.85, -4.2],
     [-3.6, -1.1],
-    [3.6, 0.16],
-    [5.17, -2.1],
+    lowRock,
+    highRock,
     [-8.16, -39.52],
     [-6.38, -39.12],
     [-5.21, -40.32],
@@ -469,6 +492,8 @@ export const barriers: Barrier[] = [
     ...furniture,
     ...walls.slice(2),
     ...trees.map(([x, z]) => ({ x, z, rx: 0.38, rz: 0.38 })),
-    ...stones.map(([x, z]) => ({ x, z, rx: 0.62, rz: 0.5 })),
+    ...stones
+        .filter((stone) => !ledges.some((rock) => rock.center === stone))
+        .map(([x, z]) => ({ x, z, rx: 0.62, rz: 0.5 })),
     ...hamlet.map(({ x, z, size }) => ({ x, z, rx: 2.56 * size, rz: 2.55 * size })),
 ];

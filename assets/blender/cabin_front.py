@@ -38,7 +38,7 @@ for s in SIDES:
         box(hood,"出挑檩木",oak,(x,(crown_y+fy)/2,h),(.32,fy-crown_y+.415,.374),.021)
         box(hood,"檩头端木",teak,(x,crown_y-.22,h),(.287,.056,.333))
         box(hood,"檩端铁箍",iron,(x,crown_y-.034,h),(.342,.096,.393),.006)
-        stud(hood,(x,crown_y-.258,h),.041)
+        roof_trim["end_cap"](x,crown_y-.248,h,-1,.358)
     x = CENTER+s*portal_half
     # Keep the lower part within the existing glazed wall's collision envelope.
     # Above head height, the corbels carry the projecting fascia and lanterns.

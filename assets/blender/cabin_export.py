@@ -10,6 +10,7 @@ from struct import pack
 
 import bpy
 from math import cos, sin, sqrt
+from mathutils import Matrix
 from mathutils.bvhtree import BVHTree
 
 
@@ -34,7 +35,7 @@ def opaque_shell(groups):
     points, triangles = [], []
     for group, _ in groups:
         for obj in group.all_objects:
-            if obj.type != "MESH" or (obj.parent and obj.parent.get("leaf")):
+            if obj.type != "MESH" or obj.get("spray") or (obj.parent and obj.parent.get("leaf")):
                 continue
             mesh = obj.data
             if surface(mesh.materials[0]) in ("Glass", "Glow"):
@@ -95,11 +96,11 @@ def contact_grid(obj, mesh, layer):
     return True
 
 
-def append_faces(obj, mesh, layer):
+def append_faces(obj, mesh, layer, *, local=False):
     if contact_grid(obj, mesh, layer):
         return
     mesh.calc_loop_triangles()
-    world = obj.matrix_world
+    world = Matrix.Identity(4) if local else obj.matrix_world
     assert world.determinant() > 0, obj.name
     normal_matrix = world.to_3x3().inverted().transposed()
     points = [y_up(world @ p.co) for p in mesh.vertices]
@@ -130,6 +131,8 @@ def append_faces(obj, mesh, layer):
 
 vertices, indices = defaultdict(list), defaultdict(list)
 blade_uv = defaultdict(bytearray)
+instances = defaultdict(list)
+prototypes = {}
 # Keep the closed world-space geometry for the material shaders. Each moving
 # part carries the same travel and pivot as its editable Blender parent.
 leaves = {}
@@ -148,6 +151,16 @@ for i in range(32):
 for group, layer in groups:
     for obj in sorted(group.all_objects, key=lambda o:o.name):
         if obj.type == "MESH":
+            # Linked flower heads and shoots share a mesh. Only their transforms repeat.
+            species = obj.get("spray")
+            if species:
+                if species not in prototypes:
+                    prototypes[species] = obj.data
+                    append_faces(obj, obj.data, species, local=True)
+                assert prototypes[species] == obj.data
+                p,q,s = obj.matrix_world.decompose()
+                instances[species].append((y_up(p),(q.x,q.z,-q.y,q.w),(s.x,s.z,s.y)))
+                continue
             owner = obj.parent.get("leaf") if obj.parent else None
             append_faces(obj, obj.data, owner or obj.get("part") or layer)
         elif obj.type == "FONT":
@@ -197,6 +210,23 @@ def accessor(buffer, count, type_name, component, offset=0, **extra):
     return ident
 
 
+def instance_attributes(copies):
+    result = {}
+    for name, values in zip(("TRANSLATION","ROTATION","SCALE"),zip(*copies)):
+        n = len(values[0])
+        data = b"".join(pack(f"<{n}f",*v) for v in values)
+        result[name] = accessor(view(data,34962),len(values),f"VEC{n}",5126)
+    return result
+
+
+extensions = []
+if blade_uv:
+    extensions.append("KHR_mesh_quantization")
+if instances:
+    extensions.append("EXT_mesh_gpu_instancing")
+if extensions:
+    doc["extensionsUsed"] = doc["extensionsRequired"] = extensions
+
 for key, verts in sorted(vertices.items()):
     layer, kind = key
     name = "Cabin"+layer+kind
@@ -204,7 +234,6 @@ for key, verts in sorted(vertices.items()):
     if key in blade_uv:
         # Foliage is diffuse. Store its smooth normals at signed byte
         # precision, retaining full positions and the existing material batch.
-        doc["extensionsUsed"] = doc["extensionsRequired"] = ["KHR_mesh_quantization"]
         assert len(blade_uv[key]) == count*4
         data = bytearray()
         for i,(p,n,col) in enumerate(verts):
@@ -232,6 +261,8 @@ for key, verts in sorted(vertices.items()):
     node = dict(name=name, mesh=len(doc["meshes"]))
     if layer in leaves:
         node["extras"] = leaves[layer]
+    if layer in instances:
+        node["extensions"] = {"EXT_mesh_gpu_instancing":{"attributes":instance_attributes(instances[layer])}}
     doc["nodes"].append(node)
     doc["meshes"].append(dict(name=name, primitives=[primitive]))
 

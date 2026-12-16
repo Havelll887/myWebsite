@@ -1,0 +1,12 @@
+{
+    "bay-cabin": "models/bay-cabin.glb",
+    "bay-studio": "models/bay-studio.glb",
+    "ray": "models/ray.glb",
+    "cabin-desk": "models/cabin-desk.glb",
+    "cabin-capture": "models/cabin-capture.glb",
+    "cabin-decor": "models/cabin-decor.glb",
+    "cabin-east": "models/cabin-east.glb",
+    "paint": "models/ray-paint.png",
+    "normal": "models/ray-normal.png",
+    "light": "models/ray-light.png"
+}

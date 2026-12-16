@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useLoader, useThree, useFrame } from '@react-three/fiber';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BayModel, rayMaps } from '../models';
 import { PerspectiveCamera, TextureLoader, Vector3 } from 'three';
 import { roomCamera } from './roomCamera';
 import { buildRay } from './model';
@@ -10,7 +9,7 @@ import { Companion } from './motion';
 import { promptAnchors, type Fixture } from '../world/fixtures';
 import { pick, type Selection } from './picking';
 import type { BaySound } from '../sound';
-import { clamp, studio, surface, onPier, onBoards } from '../world/land';
+import { clamp, studio, onPier, onBoards } from '../world/land';
 import { CabinDoors } from '../world/doorMotion';
 import { BayTime, cabinDaylight, daylightAt } from '../world/bayTime';
 import { ClockView } from './clockView';
@@ -21,11 +20,8 @@ const openingPitch = 0.31;
 const openingDistance = 5.6;
 
 // The bay route is lazy. Start the three maps alongside the model, not after GLB decoding.
-const url = process.env.PUBLIC_URL + '/models/ray';
-const rayMaps = ['-paint.png', '-normal.png', '-light.png'].map(suffix => url + suffix);
-const decodeRay = (loader: GLTFLoader) => loader.setMeshoptDecoder(MeshoptDecoder);
 useLoader.preload(TextureLoader, rayMaps);
-useLoader.preload(GLTFLoader, url + '.glb', decodeRay);
+useLoader.preload(BayModel, 'ray');
 
 export class DriveSession {
     portrait = false;
@@ -41,6 +37,9 @@ export class DriveSession {
     visitOnArrival: Fixture | null = null;
     cameraHeight: number | null = null;
     cameraRadius: number | null = null;
+    jump() {
+        if (!this.paused && this.ray.jump()) this.visitOnArrival = null;
+    }
     reset() {
         this.visitOnArrival = null;
         this.ray.reset();
@@ -104,7 +103,7 @@ export function Driver({
     onBoundary,
 }: DriveProps) {
     const { gl, camera, size, scene } = useThree();
-    const hero = useLoader(GLTFLoader, url + '.glb', decodeRay);
+    const hero = useLoader(BayModel, 'ray');
     const [paint, normals, light] = useLoader(TextureLoader, rayMaps);
     const model = useMemo(() => buildRay(hero.scene, paint, normals, light), [hero, paint, normals, light]);
     const anchor = useMemo(() => new Vector3(), []);
@@ -194,11 +193,17 @@ export function Driver({
             const code = directions[e.code] || e.code;
             if (
                 code === 'Space' &&
+                !ray.keys.size && !ray.goal &&
                 e.target instanceof HTMLButtonElement &&
                 e.target.matches(':focus-visible')
             )
                 return;
-            if (['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space'].includes(code)) {
+            if (code === 'Space') {
+                e.preventDefault();
+                if (e.type === 'keydown' && !e.repeat) s.jump();
+                return;
+            }
+            if (['KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(code)) {
                 e.preventDefault();
                 if (e.type === 'keydown') {
                     s.visitOnArrival = null;
@@ -264,9 +269,13 @@ export function Driver({
         const goal = ray.goal;
         const hits = ray.boundaryHits;
         const step = model.footfall(ray.distance);
+        const landing = ray.landing;
         for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
         s.doors.step(ray.x - studio.x, ray.z - studio.z, dt);
-        if (step !== model.footfall(ray.distance)) sound.step(onPier(ray.x, ray.z) || onBoards(ray.x, ray.z));
+        const boards = onBoards(ray.x, ray.z);
+        const landed = ray.landing > landing;
+        if (!ray.airborne && (landed || step !== model.footfall(ray.distance)))
+            sound.step(onPier(ray.x, ray.z) || boards);
         if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
         if (ray.boundaryHits !== hits) onBoundary();
         if (goal && !ray.goal && s.visitOnArrival) {
@@ -280,11 +289,15 @@ export function Driver({
             previous.current = near;
             onNear(near);
         }
-        const y = surface(ray.x, ray.z);
+        const floor = ray.floor;
+        const y = ray.airborne ? ray.y : floor;
         model.rig.position.set(ray.x, y + 0.013, ray.z);
         model.rig.rotation.y = ray.yaw + Math.PI;
-        model.animate(dt, ray.distance, ray.speed);
-        model.rig.visible = follow(camera as PerspectiveCamera, s, y, dt);
+        model.animate(dt, ray, y - floor);
+        // Follow the landing surface. Keep the indoor camera below the beams.
+        const close = clamp((4.5 - s.zoom) / 2.15, 0, 1);
+        const cameraY = boards ? floor : floor + (y - floor) * (0.32 + 0.53 * close);
+        model.rig.visible = follow(camera as PerspectiveCamera, s, cameraY, dt);
         const button = prompt.current;
         if (near && button) {
             anchor.set(...promptAnchors[near]).project(camera);

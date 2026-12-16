@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createSilhouette } from '../world/occlusion';
+import type { Companion } from './motion';
+import { articulateLegs, hipHeight, legLength, poseLeg } from './legs';
 import { streamer } from './streamers';
 
 // The light atlas stores baked visibility, roughness and a broken shadow edge.
@@ -116,6 +118,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
     const silhouette = createSilhouette();
     const mesh = skin(hero, 'Ray'),
         dome = skin(hero, 'Bell');
+    articulateLegs(mesh);
     const material = pigments(paint, normals, light);
     mesh.material = material;
     mesh.castShadow = true;
@@ -138,12 +141,15 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         if (!joint) throw Error('Missing Ray bone ' + name);
         return joint;
     }
-    const head = bone('Head'),
+    const spine = bone('Spine'),
+        head = bone('Head'),
         cape = bone('Cape');
+    const restPitch = spine.rotation.x;
     const limbs = ['R', 'L'].map((key, i) => ({
         side: i * 2 - 1,
         shoulder: bone('Arm' + key),
         hip: bone('Hip' + key),
+        knee: bone('Knee' + key),
         boot: bone('Boot' + key),
         eye: bone('Eye' + key),
     }));
@@ -215,15 +221,16 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         cloth.userData.bayHit = 'halt';
         silhouette.outline(cloth);
         body.add(cloth);
-        return ribbon;
+        return { ...ribbon, cloth };
     });
     const shadowMaterial = new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
+        uniforms: { strength: { value: 1 } },
         vertexShader:
             'varying vec2 p; void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:
-            'varying vec2 p;void main(){gl_FragColor=vec4(.08,.04,.09,.51*(1.-smoothstep(.03,.49,length(p))));}',
+            'uniform float strength; varying vec2 p;void main(){gl_FragColor=vec4(.08,.04,.09,.51*strength*(1.-smoothstep(.03,.49,length(p))));}',
     });
     const shadow = new T.Mesh(new T.PlaneGeometry(1.25, 0.94), shadowMaterial);
     shadow.rotation.x = -Math.PI / 2;
@@ -231,37 +238,67 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
     const strideRate = 4.65;
     const footfall = (distance: number) => Math.floor((distance * strideRate) / Math.PI + 0.5);
     let time = 0,
+        pull = 0,
         pace = 0;
-    function animate(dt: number, distance: number, speed: number) {
+    function animate(dt: number, ray: Companion, clearance: number) {
         time += dt;
-        pace += (Math.min(1, speed / 3.5) - pace) * (1 - Math.exp(-dt * 15));
-        const phase = distance * strideRate,
-            stride = Math.sin(phase) * pace,
+        shadow.position.y = -clearance;
+        shadowMaterial.uniforms.strength.value = 1 / (1 + 3 * clearance);
+        const air = ray.airborne ? T.MathUtils.smoothstep(clearance, 0, 0.21) : 0;
+        const dip = ray.compression;
+        const crouch = Math.min(1, dip / 0.115);
+        const groundPace = ray.airborne ? 0 : Math.min(1, ray.speed / 3.5);
+        pace += (groundPace - pace) * (1 - Math.exp(-dt * 18));
+        const gait = pace * (1 - air) * (1 - 0.75 * crouch);
+        const phase = ray.distance * strideRate,
+            stride = Math.sin(phase) * gait,
             breath = Math.sin(time * 2.5);
-        body.position.y = 0.006 * (1 + breath) * (1 - pace) + 0.026 * pace * Math.cos(phase) ** 2;
+        const t = ray.flightPhase;
+        const grab = ray.climbing === null ? 0 : 1 - T.MathUtils.smoothstep(ray.climbing, 0.25, 0.94);
+        pull += (grab - pull) * (1 - Math.exp(-dt * 28));
+        const tuck = air * Math.sin(Math.PI * t);
+        const sweep = air * (1 - T.MathUtils.smoothstep(t, 0.26, 0.86));
+        const lead = Math.sin(phase) < 0 ? -1 : 1;
+        const run = Math.min(1, ray.speed / 4.4);
+        // Rotate the trunk about the hips. Hips move back under load while
+        // the planted boots stay put; the chest and arms balance the weight.
+        const lean = 0.21 * crouch + 0.1 * run * tuck + 0.13 * pull;
+        const back = 0.48 * dip;
+        const c = Math.cos(lean), s = Math.sin(lean);
+        spine.rotation.x = restPitch + lean;
+        spine.position.y = hipHeight * (1 - c);
+        spine.position.z = -hipHeight * s - back;
+        const breathLift = ray.preparing || ray.airborne || ray.landing ? 0 : 0.006 * (1 + breath) * (1 - gait);
+        body.position.y = breathLift + 0.026 * gait * Math.cos(phase) ** 2 - dip;
         body.rotation.y = 0.101 * stride;
 
         // Blender's local Y is -Z in the bay. Drive the rest rig by actual
         // ground distance, so footfalls and stride stay in sync on a slow frame.
         head.rotation.set(
-            0.017 * breath + 0.062 * pace,
+            0.017 * breath + 0.062 * gait - 0.48 * lean - 0.08 * tuck - 0.12 * pull,
             0.044 * stride - 0.029 * Math.sin(time * 1.72),
             -0.083 * stride + 0.115 * Math.sin(time * 0.93) * (1 - pace)
         );
-        cape.rotation.x = 0.078 * pace - 0.017 * breath * (1 - pace);
+        cape.rotation.x = 0.078 * gait - 0.017 * breath * (1 - gait) + 0.13 * air - 0.52 * lean;
+        const yaw = rig.rotation.y + body.rotation.y;
+        // The two pins sit 0.762 m up, 0.439 m behind Ray's origin.
+        const pinY = (0.762 - hipHeight) * (c - 1) + 0.439 * s;
+        const pinZ = (0.762 - hipHeight) * s + 0.439 * (1 - c) - back;
         for (const ribbon of ribbons) {
             const { x, y, z } = rig.position;
-            ribbon.update(dt, rig.rotation.y + body.rotation.y, x, y + body.position.y, z);
+            ribbon.cloth.position.set(0, pinY, pinZ);
+            ribbon.update(dt, yaw, x + pinZ * Math.sin(yaw), y + body.position.y + pinY, z + pinZ * Math.cos(yaw));
         }
-        for (const { side, shoulder, hip, boot, eye } of limbs) {
+        for (const { side, shoulder, hip, knee, boot, eye } of limbs) {
             eye.scale.z = 1 - 0.94 * Math.max(0, 1 - Math.abs((time % 4.6) - 3.6) * 8);
-            const lift = pace * Math.max(0, side * Math.cos(phase));
-            shoulder.rotation.x = side * (0.767 * stride + 0.021 * breath * (1 - pace));
-            const reach = 0.213 * side * stride,
-                drop = 0.318 + body.position.y - 0.105 * lift;
-            hip.rotation.x = -Math.atan2(reach, drop);
-            boot.position.z = -Math.hypot(reach, drop);
-            boot.rotation.x = -hip.rotation.x + 0.34 * lift;
+            const lift = gait * Math.max(0, side * Math.cos(phase));
+            const split = side * lead * run;
+            shoulder.rotation.x = side * (0.767 * stride + 0.021 * breath * (1 - pace))
+                + (ray.preparing ? 0.46 : -0.36) * crouch - 0.69 * sweep + 0.34 * split * tuck - 0.8 * pull;
+            shoulder.rotation.y = -side * (0.12 * crouch + air * (0.42 - 0.31 * pull));
+            const reach = back + 0.213 * side * stride + tuck * (0.028 + split * 0.112);
+            const drop = legLength + body.position.y - 0.105 * lift - (0.095 + split * 0.018) * tuck;
+            poseLeg(hip, knee, boot, reach, drop, 0.34 * lift + (0.24 - 0.18 * split) * tuck, lean);
         }
     }
     function dispose() {
@@ -273,6 +310,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
             shadowMaterial,
             silhouette,
             silk,
+            mesh.geometry,
             mesh.skeleton,
             ...ribbons.map((r) => r.geometry),
         ])

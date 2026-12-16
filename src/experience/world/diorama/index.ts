@@ -70,6 +70,13 @@ function halos(kit: Kit) {
 // All resources are local to this instance. The host supplies its own clock and
 // daylight fraction. No DOM, global renderer state, lights or render loop here.
 export function createDiorama() {
+    const steps = dioramaSteps();
+    let result = steps.next();
+    while (!result.done) result = steps.next();
+    return result.value;
+}
+
+export function* dioramaSteps() {
     const root = new Group(), map = new Group();
     root.name = 'CabinDiorama';
     root.position.set(...dioramaPlan.center);
@@ -162,16 +169,24 @@ export function createDiorama() {
                 #include <opaque_fragment>`);
     };
     cabinet(kit);
-    const hills = [land(kit, false), land(kit, true)];
+    yield;
+    const hills = [land(kit, false)];
+    yield;
+    hills.push(land(kit, true));
+    yield;
     const enamel = finish('town');
     const railway = transport(kit, finish('traffic'));
+    yield;
     town(kit);
+    yield;
     plant(kit);
+    yield;
     const mask = occlusion(kit), terrain = finish('hill');
     terrain.map = mask;
     const windows = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const glow = halos(kit);
     const base = new Mesh(kit.shell.geometry(), finish('timber'));
+    yield;
     const city = new Mesh(kit.model.geometry(), enamel);
     const outlines = new BufferGeometry();
     outlines.setAttribute('position', new Float32BufferAttribute(kit.outlines, 3));

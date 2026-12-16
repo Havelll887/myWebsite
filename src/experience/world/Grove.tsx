@@ -21,6 +21,7 @@ import {
     cover,
     grassEdge,
     ground,
+    ledges,
     pier,
     randomSource,
     roadDistance,
@@ -34,7 +35,7 @@ import {
 import { stoneShader, pavingShader, barkShader } from './Ground';
 import { layPaths } from './paving';
 
-function outcrop() {
+function outcrop(flatTop = false) {
     const shape = new IcosahedronGeometry(1, 3);
     const v = shape.attributes.position;
     for (let i = 0; i < v.count; i++) {
@@ -46,7 +47,11 @@ function outcrop() {
             0.106 * Math.sin(3 * x + 4 * z + y) +
             0.033 * Math.cos(11 * x - 5 * y) +
             0.032 * Math.sin(11 * z + y);
-        v.setXYZ(i, f * (x + 0.32 * y), Math.min(0.73 + 0.15 * x, y * f), z * f);
+        if (flatTop) {
+            // Keep the upper rim level and soften the irregular sides below it.
+            const width = 1.11 + (f - 1) * 0.42;
+            v.setXYZ(i, x * width, Math.min(1, y * 2.5), z * width);
+        } else v.setXYZ(i, f * (x + 0.32 * y), Math.min(0.73 + 0.15 * x, y * f), z * f);
     }
     shape.deleteAttribute('uv');
     shape.deleteAttribute('normal');
@@ -243,21 +248,32 @@ function grove() {
             [0.12, a, 0.21]
         );
     }
-    for (const [x, z] of stones) {
+    const crown = outcrop(true);
+    for (const stone of stones) {
+        const [x, z] = stone;
+        const ledge = ledges.find((item) => item.center === stone);
         const h = 0.31 + r() * 0.44;
         for (let i = 0; i < 8; i++) {
             const dx = i === 0 ? 0 : r() * 1.65 - 0.82,
                 dz = i === 0 ? 0 : r() * 1.4 - 0.7;
             const radius = i === 0 ? h : 0.14 + h * r() * 0.48;
+            // Consume the same random values so the rest of the grove stays put.
+            const rotation: XYZ = [r() * 0.44, r() * 6, r() * 0.5];
+            if (i === 0 && ledge) {
+                minerals.add(crown, '#827a74', [x, ledge.top - ledge.rise, z],
+                    [ledge.radius, ledge.rise, ledge.radius], [0, rotation[1], 0]);
+                continue;
+            }
             minerals.add(
                 rock,
                 ['#7a7271', '#766968', '#999281'][i % 3],
                 [x + dx, ground(x + dx, z + dz) + radius * 0.11, z + dz],
                 [radius * 1.27, radius * 0.82, radius],
-                [r() * 0.44, r() * 6, r() * 0.5]
+                rotation
             );
         }
     }
+    crown.dispose();
     for (let j = 0; j < 820; j++) {
         const x = r() * 50 - 9,
             z = 6 - r() * 66;

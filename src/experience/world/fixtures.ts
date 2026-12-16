@@ -1,14 +1,20 @@
 import { displays, layout, reading, type Exhibit } from './studioPlan';
 import { studio } from './land';
 import { clockFace } from './clockPlan';
+import { articleShelf } from './mapwall/articles';
 import type { XYZ } from './batch';
 export { displays, exhibits, type Exhibit } from './studioPlan';
-export type Fixture = 'mail' | 'studio' | 'clock' | 'book' | Exhibit;
+export type Fixture = 'mail' | 'studio' | 'clock' | 'book' | 'articles' | Exhibit;
 function anchor(id: Exhibit): XYZ {
     const { x, z, height } = displays[id];
     return [studio.x + x, studio.floor + height, studio.z + z];
 }
 export const promptAnchors: Record<Fixture, XYZ> = {
+    articles: [
+        studio.x + articleShelf.x,
+        studio.floor + articleShelf.y + articleShelf.hitSize[1] / 2,
+        studio.z + articleShelf.z,
+    ],
     book: [studio.x + reading.table.x, studio.floor + 1.57, studio.z + reading.table.z],
     clock: [studio.x + clockFace.x, studio.floor + clockFace.y + 0.54, studio.z + clockFace.z],
     studio: [studio.x + layout.door, studio.floor + 2.82, studio.z + layout.front],

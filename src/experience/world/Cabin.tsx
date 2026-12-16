@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, type Group, type Mesh, type Material } from 'three';
+import { DoubleSide, MeshDepthMaterial, RGBADepthPacking, type Group, type InstancedMesh, type Mesh, type Material } from 'three';
 import type { DriveSession } from '../player/Driver';
 import { studio } from './land';
+import { distanceToCabin, flowerShadowCoverage } from '../performance';
 import { bayProjection, useBayPanorama } from './Sky';
 import { beamShader, floorShader } from './Workshop';
 import { ceramicShader, fanlightShader, leafShader, liningShader, metalShader, shadeLamps } from './cabinLight';
@@ -77,16 +78,42 @@ function Finish({ kind, base }: { kind: string; base: boolean }) {
         return <meshPhongMaterial vertexColors specular="#587487" shininess={18} onBeforeCompile={metalShader} />;
     return <meshLambertMaterial vertexColors onBeforeCompile={liningShader} />;
 }
-export function Cabin({ scene, session }: { scene: Group; session: DriveSession }) {
+
+function flowerDepth() {
+    const coverage = { value: 0 };
+    const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    // Stable coverage in the light's texels, so overlapping petals fade together.
+    // This pass never changes the leaves or blossoms visible to the camera.
+    material.onBeforeCompile = shader => {
+        shader.uniforms.flowerCoverage = coverage;
+        shader.fragmentShader = 'uniform float flowerCoverage;\n' + shader.fragmentShader.replace(
+            '#include <alphatest_fragment>',
+            `#include <alphatest_fragment>
+            float threshold = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+            if (threshold >= flowerCoverage) discard;`
+        );
+    };
+    return { material, coverage };
+}
+
+export function Cabin({ scene, session, tier }: { scene: Group; session: DriveSession; tier: number }) {
     const shell = useRef<Group>(null);
+    const depth = useMemo(flowerDepth, []);
+    useEffect(() => () => depth.material.dispose(), [depth]);
     // Driver steps Ray at priority -1. Only transform the displayed meshes,
     // leaving the cached GLB and its local vertex data in the closed pose.
-    useFrame(() => {
-        if (!shell.current || session.paused) return;
+    useFrame(({ camera }, dt) => {
+        if (!shell.current) return;
+        const distance = distanceToCabin(camera.position.x - studio.x, camera.position.z - studio.z);
+        depth.coverage.value = flowerShadowCoverage(depth.coverage.value, distance, tier, dt);
         const { entry, terrace, garden } = session.doors;
         for (const part of shell.current.children) {
+            if ('isInstancedMesh' in part) {
+                part.castShadow = depth.coverage.value > 0.002;
+                continue;
+            }
             const { leaf, pivot, slide, swing } = part.userData;
-            if (!leaf) continue;
+            if (!leaf || session.paused) continue;
             if (slide) {
                 part.position.x = slide * entry.fraction;
             } else {
@@ -106,6 +133,23 @@ export function Cabin({ scene, session }: { scene: Group; session: DriveSession 
                 const mesh = node as Mesh;
                 if (!mesh.isMesh) return null;
                 const kind = (mesh.material as Material).name;
+                // Blossoms and foliage are separate sprays. Keep every original
+                // placement together at every distance and vary only their shadows.
+                const flowers = mesh as InstancedMesh;
+                if (flowers.isInstancedMesh) {
+                    return (
+                        <instancedMesh
+                            key={mesh.name}
+                            name={mesh.name}
+                            args={[mesh.geometry, undefined, flowers.count]}
+                            instanceMatrix={flowers.instanceMatrix}
+                            customDepthMaterial={depth.material}
+                            receiveShadow
+                        >
+                            <Finish kind={kind} base={false} />
+                        </instancedMesh>
+                    );
+                }
                 const base = mesh.name === 'CabinBaseWood';
                 const platform = base || mesh.name === 'CabinBaseMetal';
                 const glass = kind === 'Glass';

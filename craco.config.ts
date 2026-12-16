@@ -10,6 +10,10 @@ module.exports = {
             "@": path.join(__dirname, "src"),
         },
         configure: (webpackConfig: any) => {
+            webpackConfig.module.rules.unshift({
+                test: /bay-assets\.json$/,
+                use: [path.resolve(__dirname, 'assets/blender/web-assets.cjs')],
+            });
             // 移除所有的 source-map-loader 规则
             webpackConfig.module.rules = webpackConfig.module.rules.filter((rule: any) => {
                 // 过滤掉使用 source-map-loader 的规则

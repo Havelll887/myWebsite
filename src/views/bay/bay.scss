@@ -234,6 +234,7 @@
     }
 }
 .bay-stick,
+.bay-jump,
 .bay-touch {
     display: none;
 }
@@ -340,6 +341,39 @@
         line-height: 1.85;
         margin: 9px 0 18px;
     }
+    .bay-articles {
+        padding: 0;
+        margin: 0 0 16px;
+        list-style: none;
+        counter-reset: volume;
+        li {
+            counter-increment: volume;
+            border-bottom: 1px solid #fff3;
+        }
+        a {
+            display: grid;
+            grid-template-columns: 2em 1fr auto;
+            gap: 10px;
+            align-items: baseline;
+            padding: 15px 0;
+            font-size: 16px;
+            line-height: 1.65;
+            color: inherit;
+            letter-spacing: normal;
+            overflow-wrap: anywhere;
+            text-wrap: balance;
+            scroll-margin-top: 84px;
+            &::before {
+                content: counter(volume, upper-roman);
+                font: 15px var(--serif);
+            }
+            &::before,
+            span:last-child,
+            &:hover {
+                color: var(--gold);
+            }
+        }
+    }
     .bay-links button {
         display: flex;
         align-items: center;
@@ -406,6 +440,30 @@
             background: #fff9;
             box-shadow: 0 2px 8px #0c273e4d;
             transform: translate(var(--dx, 0), var(--dy, 0));
+        }
+    }
+    .bay .bay-jump {
+        position: absolute;
+        z-index: 2;
+        right: max(var(--edge), env(safe-area-inset-right));
+        bottom: calc(max(var(--gap), env(safe-area-inset-bottom)) + 10px);
+        display: grid;
+        place-items: center;
+        width: 66px;
+        height: 66px;
+        border-radius: 50%;
+        border: 1px solid #fffa;
+        background: #12273a55;
+        box-shadow: 0 2px 8px #0c273e33;
+        touch-action: none;
+        user-select: none;
+        svg {
+            width: 32px;
+        }
+        &:active {
+            background: #12273a91;
+            color: var(--gold);
+            transform: scale(0.94);
         }
     }
     .bay-header {

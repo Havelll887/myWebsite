@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { Mesh } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { BayModel } from '../../models';
 import type { DriveSession } from '../../player/Driver';
 import { studio } from '../land';
 import { useFurnishedModel } from '../furnitureFinish';
@@ -10,7 +10,7 @@ import { followBookLanguage } from './bookLanguage';
 import { bookLight } from './bookLight';
 
 export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'paused' | 'bookView'> }) {
-    const { scene, animations } = useLoader(GLTFLoader, process.env.PUBLIC_URL + '/models/cabin-east.glb');
+    const { scene, animations } = useLoader(BayModel, 'cabin-east');
     const root = useFurnishedModel(scene);
     const { book, spine } = useMemo(() => {
         const clip = animations.find((animation) => animation.name === 'EastPortfolio');
