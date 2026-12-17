@@ -28,11 +28,15 @@ function Stick({ s }: { s: DriveSession }) {
         const x = e.clientX - bounds.left - bounds.width * 0.5,
             y = e.clientY - bounds.top - bounds.height * 0.5;
         const radius = bounds.width * 0.34;
-        const len = Math.max(radius, Math.hypot(x, y));
-        const axis = (value: number) => Math.sign(value) * Math.max(0, (Math.abs(value / len) - 0.12) / 0.88);
-        s.ray.stick = { x: axis(x), y: axis(-y) };
-        el.style.setProperty('--dx', (radius * x) / len + 'px');
-        el.style.setProperty('--dy', (radius * y) / len + 'px');
+        const len = Math.hypot(x, y);
+        const travel = len / radius;
+        const speed = Math.max(0, (Math.min(1, travel) - 0.12) / 0.88);
+        const sprint = Math.min(1, Math.max(0, (travel - 1) / 0.42));
+        const scale = speed / (len || 1);
+        s.ray.stick = { x: x * scale, y: -y * scale, sprint };
+        const offset = 1 / Math.max(1.42, travel);
+        el.style.setProperty('--dx', x * offset + 'px');
+        el.style.setProperty('--dy', y * offset + 'px');
     }
     function release(e: PointerEvent<HTMLDivElement>) {
         if (active.current !== e.pointerId) return;

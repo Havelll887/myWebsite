@@ -22,6 +22,7 @@ import { displays, exhibits, type Fixture } from '../world/fixtures';
 import { layout, reading } from '../world/studioPlan';
 import { clockFace } from '../world/clockPlan';
 import { articleShelf } from '../world/mapwall/articles';
+import { brakingRate, Gait, gravity, runSpeed, sprintSpeed } from './gait';
 function approachPoint(id: (typeof exhibits)[number]) {
     const [x, z] = displays[id].approach;
     return { x: studio.x + x, z: studio.z + z };
@@ -222,7 +223,6 @@ const approach = (current: number, target: number, rate: number, dt: number) =>
     current + clamp(target - current, -rate * dt, rate * dt);
 
 const jumpHeight = 0.78;
-const gravity = 9.81;
 const launchSpeed = Math.sqrt(2 * gravity * jumpHeight);
 const ascent = launchSpeed / gravity;
 const jumpBuffer = 0.12;
@@ -250,6 +250,7 @@ function jumpAim(x: number, y: number, z: number, heading: number, speed: number
 }
 
 export class Companion {
+    readonly gait = new Gait();
     x = 0;
     z = 0;
     yaw = Math.PI + 0.28;
@@ -262,11 +263,14 @@ export class Companion {
     goal: Goal | null = null;
     path: XZ[] = [];
     keys = new Set<string>();
-    stick = { x: 0, y: 0 };
+    stick: { x: number; y: number; sprint?: number } = { x: 0, y: 0 };
     // Only flight has an independent world height. Slopes, stairs and decks
     // keep their existing contact surface while walking.
     private flightY: number | null = null;
     private launchY = 0;
+    private launchPace = 0;
+    private inJump = false;
+    flightTime = 0;
     private windup = 0;
     private windupTime = 0;
     private impactSpeed = 0;
@@ -306,8 +310,20 @@ export class Companion {
     get preparing() {
         return this.windup > 0;
     }
+    get preparation() {
+        return this.windup ? 1 - this.windup / this.windupTime : 0;
+    }
+    get timeToGround() {
+        if (this.flightY === null) return 0;
+        const floor = this.aim?.rock.top ?? this.floor;
+        const speed = this.verticalSpeed;
+        return (speed + Math.sqrt(Math.max(0, speed * speed + 2 * gravity * (this.flightY - floor)))) / gravity;
+    }
     get flightPhase() {
         return clamp(0.5 - this.verticalSpeed / (2 * launchSpeed), 0, 1);
+    }
+    get jumping() {
+        return this.inJump;
     }
     private get forward() {
         return clamp(Number(this.keys.has('KeyW')) - Number(this.keys.has('KeyS')) + this.stick.y, -1, 1);
@@ -327,15 +343,19 @@ export class Companion {
     }
     private prepare() {
         this.buffered = 0;
-        this.windupTime = 0.145 - 0.06 * smooth(this.speed, 0, 4.4);
+        this.gait.pushOff();
+        this.windupTime = 0.145 - 0.075 * smooth(this.speed, 0, runSpeed);
         // A second press during recovery can use the flexion already present.
         const depth = launchSpeed * this.windupTime * 0.18;
         this.windup = this.windupTime * (1 - 0.64 * Math.min(1, this.compression / depth));
         this.landing = 0;
     }
     private takeOff() {
+        if (this.grace) this.gait.pushOff();
         this.windup = this.buffered = this.grace = this.landing = 0;
         this.launchY = this.flightY = this.y;
+        this.inJump = true;
+        this.flightTime = 0;
         this.verticalSpeed = launchSpeed;
         const input = Math.min(1, Math.hypot(this.forward, this.left));
         const heading = input ? this.viewYaw + Math.atan2(this.left, this.forward)
@@ -348,8 +368,19 @@ export class Companion {
             this.direction = heading;
             this.speed = push;
         }
+        this.launchPace = Math.max(runSpeed, this.speed);
+        // Shorten a close sprint jump at push-off. Keep the extra range
+        // when the far ledge actually needs it.
+        if (this.aim) {
+            const [x, z] = this.aim.rock.center;
+            const toCrown = Math.hypot(x - this.x, z - this.z) / this.aim.remaining;
+            this.launchPace = clamp(toCrown, runSpeed, this.launchPace);
+            this.speed = Math.min(this.speed, this.launchPace);
+        }
     }
     private land() {
+        this.inJump = false;
+        this.flightTime = 0;
         this.impactSpeed = this.climb ? 1.4 : Math.min(4.35, Math.max(0, -this.verticalSpeed));
         // Plant the lead foot on a small crown before accelerating again.
         if (this.aim && ledgeAt(this.x, this.z) === this.aim.rock) this.speed = Math.min(1.85, this.speed);
@@ -357,6 +388,7 @@ export class Companion {
         this.flightY = this.climb = null;
         this.verticalSpeed = this.grace = 0;
         this.landing = recovery;
+        this.gait.touchDown(this.speed);
         if (this.buffered > 0) this.prepare();
     }
     private catchEdge(rock: Ledge) {
@@ -402,7 +434,11 @@ export class Companion {
 
     private get pace() {
         if (onBoards(this.x, this.z)) return 3.12;
-        return onPier(this.x, this.z) ? 3.15 : 4.4;
+        if (onPier(this.x, this.z)) return 3.15;
+        if (this.airborne) return this.launchPace;
+        if (this.goal || ledgeAt(this.x, this.z)) return runSpeed;
+        const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1 : this.stick.sprint ?? 0;
+        return runSpeed + (sprintSpeed - runSpeed) * sprint;
     }
     get near() {
         return this.airborne || this.preparing ? null : nearby(this.x, this.z);
@@ -421,6 +457,7 @@ export class Companion {
     reset() {
         this.brake();
         this.land();
+        this.gait.reset();
         this.landing = 0;
         this.edgeAxis = null;
         this.x = this.z = this.distance = this.viewYaw = 0;
@@ -443,6 +480,7 @@ export class Companion {
         if (!input && this.speed === 0) return;
         const desired = this.viewYaw + Math.atan2(left, forward);
         const pace = this.pace;
+        let reversing = false;
         if (this.airborne) {
             if (this.aim && input && Math.cos(desired - this.aim.heading) < 0.54) this.aim = null;
             // Limit the change in velocity, including reversals. Releasing the
@@ -457,7 +495,20 @@ export class Companion {
             vz += factor * az;
             this.speed = Math.hypot(vx, vz);
             if (this.speed > 0.001) this.direction = Math.atan2(-vx, -vz);
-        } else if (input) this.direction = desired;
+        } else if (input) {
+            // Carve a short arc on a normal turn. For a reversal, plant the
+            // foot and bleed speed before pushing off in the other direction.
+            const turn = wrap(desired - this.direction);
+            if (this.speed < 0.25) this.direction = desired;
+            else if (Math.abs(turn) > 2.18) {
+                reversing = true;
+                this.speed = Math.max(0, this.speed - 38 * dt);
+                if (!this.speed) this.direction = desired;
+            } else {
+                const rate = 19 - 7 * smooth(this.speed, 1, sprintSpeed);
+                this.direction += clamp(turn, -rate * dt, rate * dt);
+            }
+        }
         const dx = -Math.sin(this.direction),
             dz = -Math.cos(this.direction);
         const gap = clearance(this.x, this.z);
@@ -468,9 +519,15 @@ export class Companion {
         }
         const limit = towardsEdge ? Math.sqrt(26 * Math.max(0, gap - 0.045)) : pace;
         if (this.airborne) this.speed = Math.min(this.speed, limit);
-        else if (input || !this.preparing)
-            this.speed = approach(this.speed, Math.min(input * pace, limit), input ? 18 : 24, dt);
-        this.yaw += clamp(wrap(this.direction - this.yaw), -12 * dt, 12 * dt);
+        else if (!input && !this.preparing && !this.landing && !ledgeAt(this.x, this.z))
+            this.speed = Math.min(towardsEdge ? limit : this.speed, this.gait.brakeSpeed(this.speed, dt));
+        else if (!reversing && (input || !this.preparing)) {
+            const acceleration = this.speed >= runSpeed && input ? 9 : 18;
+            this.speed = approach(this.speed, Math.min(input * pace, limit), input ? acceleration : brakingRate, dt);
+        }
+        const facing = input && !this.airborne ? desired : this.direction;
+        const yawStep = (this.airborne ? 8 : 16) * dt;
+        this.yaw += clamp(wrap(facing - this.yaw), -yawStep, yawStep);
         const length = this.speed * dt;
         let a = this.x + dx * length, b = this.z + dz * length;
         if (this.aim) {
@@ -527,6 +584,13 @@ export class Companion {
         this.speed = 0;
     }
     step(dt: number) {
+        const distance = this.distance, yaw = this.yaw, flying = this.airborne;
+        const released = !this.goal && !this.preparing && !this.landing && !this.forward && !this.left;
+        this.integrate(dt);
+        if (flying && !this.airborne) return;
+        this.gait.advance(dt, this.distance - distance, wrap(this.yaw - yaw), this.airborne, released);
+    }
+    private integrate(dt: number) {
         this.landing = Math.max(0, this.landing - dt);
         this.buffered = Math.max(0, this.buffered - dt);
         if (this.climb) {
@@ -543,10 +607,15 @@ export class Companion {
         if (support && !ledgeAt(this.x, this.z)) {
             this.landing = 0;
             this.flightY = support.top;
+            this.launchPace = runSpeed;
             if (this.preparing) this.takeOff();
-            else this.grace = 0.1;
+            else {
+                this.gait.pushOff();
+                this.grace = 0.1;
+            }
         }
         if (this.flightY === null) return;
+        this.flightTime += dt;
         this.grace = Math.max(0, this.grace - dt);
         this.flightY += this.verticalSpeed * dt - 0.5 * gravity * dt * dt;
         this.verticalSpeed -= gravity * dt;

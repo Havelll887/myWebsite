@@ -4,6 +4,7 @@ import { articleBooks, articleShelf } from '../world/mapwall/articles';
 import { displays, exhibits, gardenEntry, layout, reading } from '../world/studioPlan';
 import { CabinDoors } from '../world/doorMotion';
 import { TapPair } from './taps';
+import { runSpeed, sprintSpeed } from './gait';
 import { nearby, clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { roomCamera } from './roomCamera';
 import { pick } from './picking';
@@ -142,6 +143,155 @@ test('movement follows the selected view, diagonal speed stays bounded and braki
     run(ray, 0.4);
     expect(ray.speed).toBe(0);
 });
+test('a sprint jump keeps launch speed in flight and resumes the stride on the lead foot', () => {
+    const ray = new Companion();
+    ray.keys.add('KeyW');
+    ray.keys.add('ShiftLeft');
+    run(ray, 0.6);
+    expect(ray.speed).toBeCloseTo(sprintSpeed);
+    ray.jump();
+    run(ray, 0.09);
+    expect(ray.airborne).toBe(true);
+    const { steps, lead } = ray.gait;
+    ray.keys.delete('ShiftLeft');
+    run(ray, 0.4);
+    expect(ray.speed).toBeCloseTo(sprintSpeed);
+    expect(ray.gait.steps).toBe(steps);
+    for (let i = 0; i < 60 && ray.airborne; i++) ray.step(1 / 90);
+    expect(ray.airborne).toBe(false);
+    expect(ray.gait.support).toBe(lead);
+    run(ray, 0.3);
+    expect(ray.speed).toBeCloseTo(runSpeed);
+});
+
+test('the outer stick range ramps into sprint but retains the pier speed limit', () => {
+    const ray = new Companion();
+    ray.stick = { x: 0, y: 1, sprint: 0.5 };
+    run(ray, 0.6);
+    expect(ray.speed).toBeCloseTo((sprintSpeed + runSpeed) / 2);
+    ray.reset();
+    ray.x = pier.x;
+    ray.z = pier.z;
+    ray.stick = { x: 1, y: 0, sprint: 1 };
+    run(ray, 0.6);
+    expect(ray.speed).toBeCloseTo(3.15);
+});
+
+test('reversing at a sprint brakes before the change of direction', () => {
+    const ray = new Companion();
+    ray.keys.add('KeyW');
+    ray.keys.add('ShiftRight');
+    run(ray, 0.6);
+    const z = ray.z;
+    ray.keys.delete('KeyW');
+    ray.keys.add('KeyS');
+    run(ray, 0.1);
+    expect(ray.z).toBeLessThan(z);
+    expect(ray.gait.drive).toBeLessThan(0);
+    run(ray, 0.55);
+    expect(ray.z).toBeGreaterThan(z);
+    expect(ray.speed).toBeCloseTo(sprintSpeed);
+});
+
+test.each([30, 60, 90])('a sprint stop carries through two steps and settles at %i Hz', (hz) => {
+    const ray = new Companion();
+    ray.keys.add('KeyW');
+    ray.keys.add('ShiftLeft');
+    run(ray, 0.6);
+    ray.keys.clear();
+    const releaseZ = ray.z;
+    const contacts = [];
+    let afterBrace, maxFront = 0, maxRear = 0;
+    let planted, stopped;
+    const peaks = { brace: 0, tip: 0, nod: 0, settle: 0 };
+    const frames = {};
+    for (let i = 0; i < hz; i++) {
+        ray.step(1 / hz);
+        const pose = ray.gait.stopping;
+        if (!ray.speed) {
+            if (!stopped) stopped = [ray.x, ray.z];
+            expect([ray.x, ray.z]).toEqual(stopped);
+        }
+        if (!pose) continue;
+        if (!planted) planted = pose.side;
+        expect(pose.side).toBe(planted);
+        if (pose.plant === 1 && contacts[contacts.length - 1] !== ray.gait.support)
+            contacts.push(ray.gait.support);
+        if (i === Math.floor(hz * 0.26)) afterBrace = ray.z;
+        maxFront = Math.max(maxFront, pose.frontLift);
+        maxRear = Math.max(maxRear, pose.rearLift);
+        expect(Math.min(pose.frontLift, pose.rearLift)).toBeLessThan(0.001);
+        for (const key of Object.keys(peaks)) {
+            if (pose[key] > peaks[key]) {
+                peaks[key] = pose[key];
+                frames[key] = i;
+            }
+        }
+    }
+    expect(Math.min(...Object.values(peaks))).toBeGreaterThan(0.9);
+    expect(frames.brace).toBeLessThan(frames.tip);
+    expect(frames.tip).toBeLessThan(frames.nod);
+    expect(frames.nod).toBeLessThan(frames.settle);
+    expect(contacts).toEqual([planted, -planted, planted]);
+    expect(maxRear).toBeGreaterThan(maxFront);
+    expect(maxFront).toBeGreaterThan(0.07);
+    expect(afterBrace - ray.z).toBeGreaterThan(0.2);
+    expect(releaseZ - ray.z).toBeLessThan(1.2);
+    expect(ray.speed).toBe(0);
+    expect(ray.gait.stopping).toBeUndefined();
+});
+
+test('a sprint stop respects the rock rim and can be interrupted before the second step', () => {
+    const rock = ledges[0];
+    const ray = new Companion();
+    ray.x = rock.center[0];
+    ray.z = rock.center[1] + rock.radius + 3.35;
+    ray.keys.add('KeyW');
+    ray.keys.add('ShiftLeft');
+    run(ray, 0.55);
+    expect(ray.speed).toBeCloseTo(sprintSpeed);
+    ray.keys.clear();
+    run(ray, 0.55);
+    expect(passable(ray.x, ray.z)).toBe(true);
+    expect(ray.speed).toBe(0);
+    ray.reset();
+    ray.keys.add('KeyW');
+    ray.keys.add('ShiftLeft');
+    run(ray, 0.6);
+    ray.keys.clear();
+    run(ray, 0.42);
+    expect(ray.gait.stopping).toBeDefined();
+    expect(ray.speed).toBeGreaterThan(0);
+    ray.keys.add('KeyD');
+    run(ray, 0.1);
+    expect(ray.x).toBeGreaterThan(0);
+    expect(ray.gait.stopping).toBeUndefined();
+});
+
+test('releasing sprint alone keeps running, and a new command interrupts recovery', () => {
+    const ray = new Companion();
+    ray.keys.add('KeyW');
+    ray.keys.add('ShiftLeft');
+    run(ray, 0.6);
+    ray.keys.delete('ShiftLeft');
+    run(ray, 0.15);
+    expect(ray.gait.stopping).toBeUndefined();
+    ray.keys.clear();
+    run(ray, 0.25);
+    expect(ray.gait.stopping).toBeDefined();
+    ray.keys.add('KeyD');
+    ray.step(1 / 90);
+    expect(ray.speed).toBeGreaterThan(0);
+    run(ray, 0.1);
+    expect(ray.gait.stopping).toBeUndefined();
+    run(ray, 0.4);
+    ray.keys.clear();
+    run(ray, 0.15);
+    expect(ray.gait.stopping).toBeDefined();
+    ray.jump();
+    expect(ray.gait.stopping).toBeUndefined();
+});
+
 test.each([30, 60, 90])('jump at %i Hz has one apex, no double jump and a grounded recovery', (hz) => {
     const ray = new Companion();
     const y = ray.y;
@@ -252,6 +402,23 @@ test.each(ledges)('an angled run lands inside the $rise m rim and braking keeps 
             ray.step(1 / 90);
             if (ray.landing > 0) ray.keys.clear();
         }
+        expect(ray.y).toBe(rock.top);
+        expect(ray.airborne).toBe(false);
+    }
+});
+test.each(ledges)('an off-centre sprint jump reaches the $rise m crown', (rock) => {
+    for (const offset of [-0.35, 0, 0.35]) {
+        const ray = new Companion();
+        ray.x = rock.center[0] + offset;
+        ray.z = rock.center[1] + rock.radius + 4.5;
+        ray.keys.add('KeyW');
+        ray.keys.add('ShiftLeft');
+        run(ray, 48 / 90);
+        expect(ray.speed).toBeCloseTo(sprintSpeed);
+        ray.jump();
+        for (let i = 0; i < 120 && !ray.landing; i++) ray.step(1 / 90);
+        ray.keys.clear();
+        run(ray, 0.3);
         expect(ray.y).toBe(rock.top);
         expect(ray.airborne).toBe(false);
     }

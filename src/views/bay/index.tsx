@@ -77,6 +77,7 @@ function Guide({ t }: { t: Copy }) {
                 {[
                     [t.drive, 'W / S'],
                     [t.turn, 'A / D'],
+                    [t.sprint, 'Shift'],
                     [t.jump, 'Space'],
                     [t.stop, 'Esc'],
                     [t.use, 'E'],

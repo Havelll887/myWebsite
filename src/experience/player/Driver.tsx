@@ -191,9 +191,14 @@ export function Driver({
             if (s.paused || e.ctrlKey || e.altKey || e.metaKey) return;
             taps.clear();
             const code = directions[e.code] || e.code;
+            if (code === 'ShiftLeft' || code === 'ShiftRight') {
+                if (e.type === 'keydown') ray.keys.add(code);
+                else ray.keys.delete(code);
+                return;
+            }
             if (
                 code === 'Space' &&
-                !ray.keys.size && !ray.goal &&
+                !ray.goal && !['KeyA', 'KeyD', 'KeyW', 'KeyS'].some((key) => ray.keys.has(key)) &&
                 e.target instanceof HTMLButtonElement &&
                 e.target.matches(':focus-visible')
             )
@@ -268,13 +273,13 @@ export function Driver({
         ray.viewYaw = s.cameraYaw;
         const goal = ray.goal;
         const hits = ray.boundaryHits;
-        const step = model.footfall(ray.distance);
+        const step = Math.floor(ray.gait.steps);
         const landing = ray.landing;
         for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
         s.doors.step(ray.x - studio.x, ray.z - studio.z, dt);
         const boards = onBoards(ray.x, ray.z);
         const landed = ray.landing > landing;
-        if (!ray.airborne && (landed || step !== model.footfall(ray.distance)))
+        if (!ray.airborne && (landed || step !== Math.floor(ray.gait.steps)))
             sound.step(onPier(ray.x, ray.z) || boards);
         if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
         if (ray.boundaryHits !== hits) onBoundary();

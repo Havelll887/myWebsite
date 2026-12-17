@@ -2,7 +2,9 @@ import * as T from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { createSilhouette } from '../world/occlusion';
 import type { Companion } from './motion';
-import { articulateLegs, hipHeight, legLength, poseLeg } from './legs';
+import { articulateLimbs, bootLift, hipHeight, legLength, minimumAnkleDrop, poseLeg, sleeveAngle } from './legs';
+import { pelvisHeight, runSpeed, sprintSpeed, stride } from './gait';
+import { ledgeAt, surface } from '../world/land';
 import { streamer } from './streamers';
 
 // The light atlas stores baked visibility, roughness and a broken shadow edge.
@@ -118,7 +120,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
     const silhouette = createSilhouette();
     const mesh = skin(hero, 'Ray'),
         dome = skin(hero, 'Bell');
-    articulateLegs(mesh);
+    const panels = articulateLimbs(mesh);
     const material = pigments(paint, normals, light);
     mesh.material = material;
     mesh.castShadow = true;
@@ -145,14 +147,22 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         head = bone('Head'),
         cape = bone('Cape');
     const restPitch = spine.rotation.x;
-    const limbs = ['R', 'L'].map((key, i) => ({
-        side: i * 2 - 1,
-        shoulder: bone('Arm' + key),
-        hip: bone('Hip' + key),
-        knee: bone('Knee' + key),
-        boot: bone('Boot' + key),
-        eye: bone('Eye' + key),
-    }));
+    const capeHeight = cape.position.z - hipHeight;
+    cape.rotation.order = 'YXZ';
+    const limbs = ['R', 'L'].map((key, i) => {
+        const side = i * 2 - 1;
+        const hip = bone('Hip' + key);
+        hip.rotation.order = 'YZX';
+        return {
+            side, hip, panel: panels[i],
+            shoulder: bone('Arm' + key),
+            elbow: bone('Elbow' + key),
+            elbowAxis: new T.Vector3(Math.cos(sleeveAngle), 0, side * Math.sin(sleeveAngle)),
+            knee: bone('Knee' + key),
+            boot: bone('Boot' + key),
+            eye: bone('Eye' + key),
+        };
+    });
     const silk = new T.MeshPhongMaterial({
         side: T.DoubleSide,
         shininess: 16,
@@ -235,70 +245,155 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
     const shadow = new T.Mesh(new T.PlaneGeometry(1.25, 0.94), shadowMaterial);
     shadow.rotation.x = -Math.PI / 2;
     rig.add(shadow);
-    const strideRate = 4.65;
-    const footfall = (distance: number) => Math.floor((distance * strideRate) / Math.PI + 0.5);
-    let time = 0,
-        pull = 0,
-        pace = 0;
+    const { clamp, smoothstep } = T.MathUtils;
+    let time = 0, pull = 0;
     function animate(dt: number, ray: Companion, clearance: number) {
         time += dt;
         shadow.position.y = -clearance;
         shadowMaterial.uniforms.strength.value = 1 / (1 + 3 * clearance);
-        const air = ray.airborne ? T.MathUtils.smoothstep(clearance, 0, 0.21) : 0;
-        const dip = ray.compression;
+        const { gait } = ray;
+        const stop = gait.stopping;
+        const brace = stop?.brace ?? 0, tip = stop?.tip ?? 0, settle = stop?.settle ?? 0;
+        const shift = stop?.shift ?? 0;
+        const absorb = stop?.absorb ?? 0;
+        const dip = ray.compression + 0.022 * brace + 0.028 * tip + 0.051 * absorb;
         const crouch = Math.min(1, dip / 0.115);
-        const groundPace = ray.airborne ? 0 : Math.min(1, ray.speed / 3.5);
-        pace += (groundPace - pace) * (1 - Math.exp(-dt * 18));
-        const gait = pace * (1 - air) * (1 - 0.75 * crouch);
-        const phase = ray.distance * strideRate,
-            stride = Math.sin(phase) * gait,
-            breath = Math.sin(time * 2.5);
-        const t = ray.flightPhase;
-        const grab = ray.climbing === null ? 0 : 1 - T.MathUtils.smoothstep(ray.climbing, 0.25, 0.94);
-        pull += (grab - pull) * (1 - Math.exp(-dt * 28));
-        const tuck = air * Math.sin(Math.PI * t);
-        const sweep = air * (1 - T.MathUtils.smoothstep(t, 0.26, 0.86));
-        const lead = Math.sin(phase) < 0 ? -1 : 1;
-        const run = Math.min(1, ray.speed / 4.4);
-        // Rotate the trunk about the hips. Hips move back under load while
-        // the planted boots stay put; the chest and arms balance the weight.
-        const lean = 0.21 * crouch + 0.1 * run * tuck + 0.13 * pull;
-        const back = 0.48 * dip;
-        const c = Math.cos(lean), s = Math.sin(lean);
-        spine.rotation.x = restPitch + lean;
-        spine.position.y = hipHeight * (1 - c);
-        spine.position.z = -hipHeight * s - back;
-        const breathLift = ray.preparing || ray.airborne || ray.landing ? 0 : 0.006 * (1 + breath) * (1 - gait);
-        body.position.y = breathLift + 0.026 * gait * Math.cos(phase) ** 2 - dip;
-        body.rotation.y = 0.101 * stride;
+        const speed = ray.airborne ? ray.speed : gait.speed;
+        const moving = smoothstep(speed, 0.02, 1.25);
+        const run = smoothstep(speed, 1.5, runSpeed);
+        const sprint = smoothstep(speed, runSpeed, sprintSpeed);
+        const breath = Math.sin(time * 2.5);
 
-        // Blender's local Y is -Z in the bay. Drive the rest rig by actual
-        // ground distance, so footfalls and stride stay in sync on a slow frame.
+        // Carry the support foot through take-off. Start reaching for the next
+        // surface before impact, even if it is higher than the take-off point.
+        const prep = smoothstep(ray.preparation, 0.12, 0.95);
+        const climb = ray.climbing;
+        const grab = climb === null ? 0 : 1 - smoothstep(climb, 0.3, 0.96);
+        pull += (grab - pull) * (1 - Math.exp(-dt * 30));
+        const release = smoothstep(ray.flightTime, 0, 0.12);
+        const air = !ray.airborne ? 0 : climb !== null ? 1 - smoothstep(climb, 0.7, 1)
+            : smoothstep(ray.timeToGround, 0, 0.18) * (ray.jumping ? 1 : release);
+        const flight = air * release;
+        const jump = Math.max(prep, air);
+        const tuck = ray.jumping ? air * Math.sin(Math.PI * ray.flightPhase) : 0;
+        const rise = ray.jumping ? flight * (1 - smoothstep(ray.flightPhase, 0.18, 0.82)) : 0;
+        const reaching = ray.airborne && (ray.jumping || release === 1);
+        const free = run * tuck * (1 - pull);
+        const spread = smoothstep(free, 0, 0.85);
+        // Short strides keep the ankle underneath the chassis even at the apex.
+        const beside = free * free * smoothstep(run, 0.72, 0.99);
+        const step = reaching ? (gait.lead === 1 ? 0 : 1) : gait.steps % 2;
+        const contact = moving * (1 - jump) * (1 - 0.62 * crouch) * (1 - (stop?.plant ?? 0));
+        const swing = Math.cos(step * Math.PI + 0.33) * contact;
+        const drive = gait.drive * (1 - jump);
+
+        // Keep the hips centred over the supporting boot. The torso pitches
+        // into acceleration and banks on turns, independently of the camera.
+        const lean = 0.066 * moving + 0.105 * run + 0.115 * sprint + 0.11 * drive
+            + 0.21 * crouch + 0.085 * run * tuck + 0.18 * pull
+            - 0.10 * brace + 0.36 * tip - 0.105 * settle;
+        const bank = -gait.turn * (0.04 + 0.135 * run) * moving + 0.034 * swing
+            - (stop?.side ?? 0) * 0.025 * tip - 0.125 * shift;
+        const back = 0.48 * dip - 0.019 * drive + 0.041 * brace - 0.075 * tip;
+        const c = Math.cos(lean), s = Math.sin(lean), cb = Math.cos(bank), sb = Math.sin(bank);
+        spine.rotation.set(restPitch + lean, -bank, 0);
+        spine.position.set(hipHeight * sb, hipHeight * (1 - cb * c), -hipHeight * cb * s - back);
+        const idle = ray.preparing || ray.airborne || ray.landing ? 0 : (1 - moving) * Math.max(0, 1 - tip);
+        body.position.y = 0.006 * (1 + breath) * idle + pelvisHeight(step % 1, speed) * contact - dip;
+        body.rotation.y = (0.07 + 0.07 * run) * swing + 0.105 * gait.lead * run * tuck + 0.11 * shift;
+
         head.rotation.set(
-            0.017 * breath + 0.062 * gait - 0.48 * lean - 0.08 * tuck - 0.12 * pull,
-            0.044 * stride - 0.029 * Math.sin(time * 1.72),
-            -0.083 * stride + 0.115 * Math.sin(time * 0.93) * (1 - pace)
+            0.017 * breath - 0.54 * lean - 0.08 * tuck - 0.08 * pull + 0.14 * (stop?.nod ?? 0) - 0.04 * settle,
+            0.44 * bank - 0.029 * Math.sin(time * 1.72) * idle,
+            -0.65 * body.rotation.y + 0.115 * Math.sin(time * 0.93) * idle + 0.13 * gait.turn
         );
-        cape.rotation.x = 0.078 * gait - 0.017 * breath * (1 - gait) + 0.13 * air - 0.52 * lean;
+        // The collar follows the shoulders through the existing skin weights.
+        // Keep the lower panels over the hips as the chest pitches and banks.
+        const flex = Math.max(crouch, moving, tuck, pull, tip);
+        const drape = capeHeight + 0.033 * flex;
+        cape.rotation.set(-lean, bank, 0);
+        cape.position.set(drape * sb, drape * cb * s, hipHeight + drape * cb * c);
+        cape.scale.x = 1 + 0.035 * flex;
         const yaw = rig.rotation.y + body.rotation.y;
-        // The two pins sit 0.762 m up, 0.439 m behind Ray's origin.
-        const pinY = (0.762 - hipHeight) * (c - 1) + 0.439 * s;
-        const pinZ = (0.762 - hipHeight) * s + 0.439 * (1 - c) - back;
-        for (const ribbon of ribbons) {
-            const { x, y, z } = rig.position;
-            ribbon.cloth.position.set(0, pinY, pinZ);
-            ribbon.update(dt, yaw, x + pinZ * Math.sin(yaw), y + body.position.y + pinY, z + pinZ * Math.cos(yaw));
+        const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+        // Sample the slope under the boots, keeping the pose local to this
+        // surface so a neighbouring ledge cannot pull a foot through the air.
+        const terrain = clearance < 0.2 && !ledgeAt(ray.x, ray.z);
+        const ground = terrain ? surface(ray.x, ray.z) : 0;
+        const slope = (x: number, z: number) => terrain
+            ? clamp((surface(ray.x + x * 0.22, ray.z + z * 0.22) - ground) / 0.22, -0.4, 0.4)
+                * (1 - smoothstep(clearance, 0, 0.2)) : 0;
+        const grade = slope(forwardX, forwardZ);
+        const cross = slope(forwardZ, -forwardX);
+        const pitch = Math.atan(grade);
+        const roll = -Math.atan(cross * Math.cos(pitch));
+        // On a cross slope the uphill sole edge is higher than the ankle's
+        // centreline. Rotate around the sole, not the boot joint 16 cm up.
+        const ankleRise = (hipHeight - legLength) * (Math.hypot(1, grade, cross) - 1);
+        const minDrop = minimumAnkleDrop(lean);
+        const highFoot = Math.abs(cross - sb * c) * Math.abs(limbs[0].hip.position.x)
+            + Math.abs(grade) * 0.22 + ankleRise;
+        body.position.y = Math.max(body.position.y, minDrop + highFoot - legLength);
+
+        // Tilt both ribbon pins about the same hip pivot as the pack.
+        for (let i = 0; i < ribbons.length; i++) {
+            const ribbon = ribbons[i];
+            const lateral = limbs[i].side * 0.258, height = 0.762 - hipHeight;
+            const up = lateral * sb + height * cb;
+            const pinX = lateral * (cb - 1) - height * sb;
+            const pinY = up * c + 0.439 * s - height;
+            const pinZ = up * s + 0.439 * (1 - c) - back;
+            ribbon.cloth.position.set(pinX, pinY, pinZ);
+            ribbon.update(dt, yaw, rig.position.x + pinZ * forwardX + pinX * forwardZ,
+                rig.position.y + body.position.y + pinY, rig.position.z + pinZ * forwardZ - pinX * forwardX);
         }
-        for (const { side, shoulder, hip, knee, boot, eye } of limbs) {
+        for (const { side, shoulder, elbow, elbowAxis, hip, knee, boot, eye, panel } of limbs) {
             eye.scale.z = 1 - 0.94 * Math.max(0, 1 - Math.abs((time % 4.6) - 3.6) * 8);
-            const lift = gait * Math.max(0, side * Math.cos(phase));
-            const split = side * lead * run;
-            shoulder.rotation.x = side * (0.767 * stride + 0.021 * breath * (1 - pace))
-                + (ray.preparing ? 0.46 : -0.36) * crouch - 0.69 * sweep + 0.34 * split * tuck - 0.8 * pull;
-            shoulder.rotation.y = -side * (0.12 * crouch + air * (0.42 - 0.31 * pull));
-            const reach = back + 0.213 * side * stride + tuck * (0.028 + split * 0.112);
-            const drop = legLength + body.position.y - 0.105 * lift - (0.095 + split * 0.018) * tuck;
-            poseLeg(hip, knee, boot, reach, drop, 0.34 * lift + (0.24 - 0.18 * split) * tuck, lean);
+            const leading = side === gait.lead;
+            const counter = side * swing;
+            const bend = (0.19 * moving + 0.51 * run + 0.22 * sprint) * (1 - 0.56 * jump)
+                + 0.27 * crouch + 0.32 * pull;
+            elbow.quaternion.setFromAxisAngle(elbowAxis, -bend);
+            shoulder.rotation.x = (0.43 + 0.24 * run + 0.09 * sprint) * counter + 0.31 * bend
+                + (ray.preparing ? 0.54 : -0.38) * crouch - 0.60 * rise - 0.98 * pull
+                + (leading ? 0.52 : -0.52) * run * jump + side * 0.021 * breath * idle
+                - 0.42 * brace + 0.58 * tip + 0.58 * side * shift - 0.26 * settle;
+            shoulder.rotation.y = -side * (0.065 * moving + 0.12 * crouch + 0.34 * flight - 0.23 * pull
+                + 0.24 * brace + 0.46 * tip + 0.12 * settle) - 0.4 * bank;
+
+            const foot = stride((step + (side < 0 ? 1 : 0)) % 2, speed);
+            // The driving knee peaks first. The trailing heel folds later
+            // as the front leg opens for impact.
+            const kneeLift = leading ? 0.077 * jump + 0.048 * rise : 0.064 * flight - 0.047 * rise;
+            let reach = back + contact * foot.reach + 0.032 * tuck
+                + (leading ? 0.154 * jump + 0.025 * tuck : -0.184 * jump - 0.045 * flight - 0.045 * rise) * run
+                + (leading ? 0.13 : -0.045) * pull;
+            let stepLift = contact * foot.lift;
+            if (stop) {
+                const front = side === stop.side;
+                reach += stop.plant * (front ? stop.frontReach : stop.rearReach);
+                stepLift += stop.plant * (front ? stop.frontLift : stop.rearLift);
+            }
+            const lift = stepLift + (0.1 - 0.026 * run) * tuck
+                + kneeLift * run + (leading ? 0.067 : 0) * pull;
+            const tilt = contact * foot.tilt + 0.21 * tuck + (leading ? -0.17 : 0.24) * run * flight;
+            const floor = grade * (reach - back) + cross * hip.position.x + ankleRise;
+            const standing = legLength + body.position.y + hip.position.x * sb * c - floor;
+            // Swing the knee out before tucking. Once the cuff is beside the
+            // chassis it can rise above the clearance for a planted boot.
+            hip.rotation.z = side * (leading ? 0.39 : 0.15) * spread;
+            const room = standing - minDrop + (leading ? 0.091 : 0.058) * beside;
+            const raised = bootLift(lift, room, tilt - pitch, roll);
+            const planted = 1 - smoothstep(raised, 0, 0.08);
+            // When the knee is already folded, limit toe-down rotation to
+            // the clearance left under the 25 cm toe of the boot.
+            const toe = Math.min(tilt, raised / 0.25);
+            hip.rotation.y = bank;
+            boot.rotation.y = roll * planted;
+            poseLeg(hip, knee, boot, reach, standing - raised, toe - pitch * planted, lean);
+            const kneeDrive = smoothstep(-hip.rotation.x - lean, 0.8, 1.9);
+            const pressure = 0.2 * kneeDrive + (leading ? 0.8 * spread : 0);
+            panel.update(dt, pressure, speed, ray.verticalSpeed, gait.turn, drive, stepLift, tip);
         }
     }
     function dispose() {
@@ -317,5 +412,5 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
             resource.dispose();
         if (dome.skeleton !== mesh.skeleton) dome.skeleton.dispose();
     }
-    return { rig, animate, footfall, dispose };
+    return { rig, animate, dispose };
 }
