@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { DriveSession } from '@/experience/player/Driver';
 import type { Copy } from './copy';
-import './clock.scss';
 
 const presets = [380, 720, 1080, 1320];
 const two = (n: number) => String(n).padStart(2, '0');

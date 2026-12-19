@@ -5,10 +5,10 @@
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <link rel="icon" type="image/svg+xml" sizes="any" href="%PUBLIC_URL%/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0b1c2a" />
     <meta
       name="description"
-      content="Web site created using create-react-app"
+      content="Port 3000 · AO YUE"
     />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
     <!--
@@ -25,11 +25,58 @@
       work correctly both with client-side routing and a non-root public URL.
       Learn how to configure a non-root public URL by running `npm run build`.
     -->
-    <title>React App</title>
+    <title>Port 3000 · AO YUE</title>
+    <style>
+      #port-boot {
+        position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        background:radial-gradient(ellipse 70% 68% at 50% 40%,#31576a,#142e43 52%,#0b1c2a 92%);
+        color:#fffaf2; font:500 clamp(27px,4vw,42px)/1.4 'Songti SC',SimSun,serif; letter-spacing:.18em;
+      }
+      #port-boot svg { width:84px; height:108px; margin-bottom:18px; stroke:#ffda9a; fill:none; stroke-width:2.6; stroke-linecap:round }
+      #port-boot span, #port-boot button { font:13px/1.5 sans-serif; color:#dce8f0; margin-top:12px; letter-spacing:.13em }
+      #port-boot button { background:#102535; border:1px solid #ffda9a; border-radius:20px; padding:8px 18px; cursor:pointer }
+      #root:not(:empty) + #port-boot { display:none }
+    </style>
+    <script>
+      // The entry script can fail before React has mounted any error boundary.
+      window.addEventListener('error', function entryError(event) {
+        var script = event.target;
+        if (!(script instanceof HTMLScriptElement) || !script.defer || !script.src) return;
+        window.removeEventListener('error', entryError, true);
+        function retryEntry() {
+          var replacement = document.createElement('script');
+          replacement.src = script.src;
+          replacement.onerror = function () {
+            document.getElementById('port-retry').hidden = false;
+          };
+          setTimeout(function () { document.head.appendChild(replacement); }, 700);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', retryEntry);
+        else retryEntry();
+      }, true);
+    </script>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript><style>#port-boot { display:none }</style>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
+    <div id="port-boot" role="status">
+      <svg viewBox="0 0 120 68" aria-hidden="true">
+        <path d="M15 43h90M36 43a24 24 0 0 1 48 0M39 52h42M51 61h18M60 4v6M29 13l5 5M91 13l-5 5"/>
+      </svg>
+      Port 3000
+      <span id="port-status">正在靠岸…</span>
+      <button hidden id="port-retry" onclick="location.reload()">重新加载</button>
+    </div>
+    <script>
+      (function () {
+        var lang;
+        try { lang = localStorage.getItem('dawn-bay.language'); } catch (e) {}
+        if (lang === 'en' || (!lang && /^en/i.test(navigator.language))) {
+          document.getElementById('port-status').textContent = 'Docking…';
+          document.getElementById('port-retry').textContent = 'Reload';
+        }
+      })();
+    </script>
     <!--
       This HTML file is a template.
       If you open it directly in the browser, you will see an empty page.

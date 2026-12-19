@@ -1,7 +1,6 @@
 import { useLayoutEffect, useReducer, useRef } from 'react';
 import type { BookView } from '@/experience/player/bookView';
 import type { Copy } from './copy';
-import './book.scss';
 
 export function BookReader({ view, english, t, close }: {
     view: BookView;

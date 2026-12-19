@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, useRoutes } from 'react-router-dom';
 import { RouteObject } from "./interface";
+import Bay from '@/views/bay';
 
 // BackCanvas preloads the moon at module evaluation. Keep that code out of the bay.
 const Classic = lazy(() => import('@/views/indexPage').then(({IndexPage}) => ({default: IndexPage})));
-const Bay = lazy(() => import('@/views/bay'));
 
 export const routerArray: RouteObject[] = [];
 

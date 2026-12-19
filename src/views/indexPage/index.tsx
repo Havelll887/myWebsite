@@ -1,3 +1,7 @@
+import 'bootstrap/dist/css/bootstrap.css';
+import 'bootstrap/dist/js/bootstrap.js';
+import 'bootstrap-icons/font/bootstrap-icons.css';
+import '@/i18n';
 import "./index.scss"
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { debounce, throttle } from "lodash";

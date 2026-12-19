@@ -1,11 +1,17 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { copy, initialLanguage, languageKey, type Language, type Panel, type Copy } from './copy';
 import { BaySound } from '@/experience/sound';
+import { retry } from '@/experience/retry';
+import arrival from './arrival.webp';
 import { articleBooks } from '@/experience/world/mapwall/articles';
 import type { DriveActions } from './BayWorld';
 import './bay.scss';
+// Keep all bay styles in the HTML shell. A panel stylesheet shouldn't be
+// another request that can prevent the 3D world from starting.
+import './clock.scss';
+import './book.scss';
 
-const BayWorld = lazy(() => import('./BayWorld'));
+const BayWorld = lazy(() => retry(() => import('./BayWorld')));
 // Creating a throwaway context here starts the GPU before the loading screen
 // can paint. SceneBoundary handles drivers that fail on real context creation.
 const webgl = typeof WebGL2RenderingContext !== 'undefined';
@@ -44,7 +50,8 @@ function Arrival({ t }: { t: Copy }) {
                 {t.loading}
                 <b aria-hidden="true">…</b>
             </span>
-            <small>{t.tap}</small>
+            <small className="bay-keys">{t.keyboard}</small>
+            <small className="bay-touch">{t.tap}</small>
         </div>
     );
 }
@@ -314,13 +321,17 @@ export default function Bay() {
                     </div>
                 </>
             ) : (
-                <div className="bay-notice">
-                    <p>{phase === 'failed' ? t.failed : t.fallback}</p>
-                    <button onClick={() => visit('work')}>{t.work} ↗</button>
-                    {phase === 'failed' && (
-                        <button onClick={() => window.location.reload()}>{t.retry}</button>
-                    )}
-                </div>
+                <>
+                    <img className="bay-postcard" alt="" src={arrival}
+                        onLoad={e => e.currentTarget.classList.add('loaded')} />
+                    <div className="bay-notice">
+                        <p>{phase === 'failed' ? t.failed : t.fallback}</p>
+                        <button onClick={() => visit('work')}>{t.work} ↗</button>
+                        {phase === 'failed' && (
+                            <button onClick={() => window.location.reload()}>{t.retry}</button>
+                        )}
+                    </div>
+                </>
             )}
             <header className="bay-header">
                 <button className="bay-brand" onClick={() => visit('studio')} aria-label={t.identity}>
