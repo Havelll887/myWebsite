@@ -5,7 +5,7 @@ import { displays, exhibits, gardenEntry, layout, reading } from '../world/studi
 import { CabinDoors } from '../world/doorMotion';
 import { TapPair } from './taps';
 import { runSpeed, sprintSpeed } from './gait';
-import { nearby, clearance, passable, Companion, walkingTarget, dockLimits } from './motion';
+import { nearby, passable, Companion, walkingTarget, dockLimits } from './motion';
 import { roomCamera } from './roomCamera';
 import { pick } from './picking';
 import {
@@ -479,36 +479,27 @@ test.each(ledges)('stopping just off the $rise m rim leaves both boots on passab
     }
     expect(ray.goal).toBeNull();
 });
-test('northern road stops once per encounter and reversing lets Ray leave', () => {
+test('manual walking continues through the old northern gate and navigation can return', () => {
     const ray = new Companion();
     ray.x = 35.6;
     ray.z = -37;
     ray.keys.add('KeyW');
     run(ray, 5);
-    expect(ray.boundaryHits).toBe(1);
-    expect(clearance(ray.x, ray.z)).toBeGreaterThanOrEqual(0);
-    expect(ray.z).toBeLessThan(-47.6);
-    expect(ray.speed).toBe(0);
-    ray.keys.clear();
-    ray.keys.add('KeyS');
-    run(ray, 1);
-    expect(ray.z).toBeGreaterThan(-45);
-    ray.keys.clear();
-    ray.keys.add('KeyW');
-    run(ray, 3);
-    expect(ray.boundaryHits).toBe(2);
+    expect(ray.z).toBeLessThan(-50);
+    expect(ray.speed).toBeGreaterThan(2);
     expect(ray.go('studio')).toBe(true);
-    expect(ray.path.every(([x, z]) => clearance(x, z) >= 0)).toBe(true);
+    expect(ray.path.every(([x, z]) => passable(x, z))).toBe(true);
 });
-test('unfinished areas are sealed, ordinary contacts do not raise an exploration reminder', () => {
+test('open terrain around the lighthouse and beyond the old bounds, retain solid contact', () => {
     for (const [x, z] of [
-        [workshop.x, workshop.z],
-        [8, -50],
+        [8, -59],
         [-26, -60],
         [38, -8],
         [0, 11],
     ])
-        expect(passable(x, z)).toBe(false);
+        expect(walkingTarget(x, z)).toEqual([x, z]);
+    expect(passable(workshop.x, workshop.z)).toBe(false);
+    expect(passable(70, 0)).toBe(false);
     const ray = new Companion();
     ray.x = 15.9;
     ray.z = -12;
@@ -516,12 +507,10 @@ test('unfinished areas are sealed, ordinary contacts do not raise an exploration
     run(ray, 6);
     expect(ray.z).toBeLessThan(-20);
     expect(ray.speed).toBe(0);
-    expect(ray.boundaryHits).toBe(0);
     ray.reset();
     ray.keys.add('KeyS');
     run(ray, 5);
-    expect(ray.boundaryHits).toBe(1);
-    expect(ray.z).toBeLessThanOrEqual(10);
+    expect(ray.z).toBeGreaterThan(10);
 });
 
 test('rotating near a rail or the end of the dock keeps the entire footprint on the planks', () => {
@@ -576,7 +565,8 @@ test('custom navigation reaches a clicked point, changes route, and can exit a t
     expect(ray.z).toBeCloseTo(3, 1);
     expect(ray.go([-15, -7])).toBe(false);
     expect(walkingTarget(1, -40)).toEqual([1, -40]);
-    expect(walkingTarget(1, -48)).toBeNull();
+    expect(walkingTarget(1, -48)).toEqual([1, -48]);
+    expect(walkingTarget(1, -64)).toEqual([1, -64]);
 });
 test('navigation needs two close taps of the same kind and consumes the pair', () => {
     const taps = new TapPair();

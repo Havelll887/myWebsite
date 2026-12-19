@@ -4,6 +4,22 @@ import { beachWidth, grassEdge, ground, pier, shore, surface, terrain, yardHeigh
 
 const { coast, dock, proposal } = require('../../../docs/dawn-bay/terrain/site.js');
 
+test('the tower face uses continuous bedrock down to the water, with a level apron above', () => {
+    const grid = terrain();
+    const { position, bedrock } = grid.attributes;
+    let samples = 0;
+    for (let i = 0; i < position.count; i++) {
+        const z = position.getZ(i), x = position.getX(i), y = position.getY(i);
+        if (x < -35 || x > -30 || z < -68 || z > -61 || y < .15 || y > 4.8) continue;
+        if (bedrock.getX(i) < .58 || Math.abs(ground(x, z) - y) > .025)
+            throw Error('exposed soil or detached rock at ' + [x, y, z]);
+        samples++;
+    }
+    expect(samples).toBeGreaterThan(900);
+    expect(ground(-26, -65)).toBeCloseTo(5.8, 4);
+    grid.dispose();
+});
+
 test('main and north beach widen inland only, retaining the terrace and pier entrance', () => {
     expect([pier.entry, pier.z, pier.deck]).toEqual([dock.entry, dock.z, dock.deck]);
     const [edge, back, , front] = proposal.terrace;

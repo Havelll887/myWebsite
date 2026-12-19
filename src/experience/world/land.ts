@@ -1,5 +1,6 @@
 import { onPier, pier, pierHeight } from './pier';
-import { cityTable, displays, divider, exhibits, gardenEntry, lounge, layout as plan, reading } from './studioPlan';
+import { cliffHeight, rockCover } from './cliff';
+import { archivePlan, cityTable, displays, divider, exhibits, gardenEntry, lounge, layout as plan, reading } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
 export type XZ = [number, number];
@@ -18,9 +19,18 @@ export { onPier, pier };
 export const studio = { x: 11.9, z: -21.7, floor: 2.78 };
 export const workshop = { x: 23, z: -54.7, floor: 4.1 };
 export const tower = { x: -26, z: -65 };
+// Contact, picking and the water bed follow the actual terrain mesh.
+export const terrainBounds = { west: -51, east: 69, north: -103, south: 41 };
+export function onTerrain(x: number, z: number) {
+    const { west, east, north, south } = terrainBounds;
+    return x >= west && x <= east && z >= north && z <= south;
+}
+export function seabed(x: number, z: number) {
+    return onTerrain(x, z) ? Math.max(-3, ground(x, z)) : -3;
+}
 export const fork: XZ = [0, -5];
 export const garden = { left: 3.5, right: 30.7, back: -46.6, front: studio.z + plan.back };
-// Keep the east road closed. Only the western trail leads to the lighthouse.
+// The cape trail connects the village, garden and beach.
 export const paths: XZ[][] = [
     [[-1, 19], [0, 3], [0, 0], fork],
     [fork, [-1.98, -7.47], [-4.45, -10.5], [-5.7, -13.1], [-5.82, -15.4], [pier.entry, pier.z]],
@@ -68,7 +78,12 @@ export const paths: XZ[][] = [
         [12.6, -59.1],
         [9.6, -53.9],
         [4.8, -52.43],
+        [3.3, -51.7],
+        [1, -51.28],
+        [-1.5, -52.02],
         [-4, -52.6],
+        [-12, -53.38],
+        [-15, -53.52],
         [-17, -54],
         [-23, -59],
         [-26, -65],
@@ -77,6 +92,7 @@ export const paths: XZ[][] = [
         [12.6, -59.1],
         [8, -69.6],
     ],
+    [[4.8, -52.43], [8.85, -51.8], [11.2, -50.1], [12.5, garden.back]],
 ];
 
 export function shore(z: number) {
@@ -92,7 +108,8 @@ export function beachWidth(z: number) {
 }
 
 export function grassEdge(z: number) {
-    return shore(z) + beachWidth(z);
+    const turf = smooth(-z, 55, 61) * (1 - smooth(-z, 70, 74));
+    return shore(z) + beachWidth(z) - turf * 2.44;
 }
 
 function terrace(x: number, z: number, cx: number, cz: number, w: number, d: number) {
@@ -106,7 +123,8 @@ export function yardHeight(x: number, z: number) {
     // The east trail can start climbing before it passes the garden. Keep the
     // full garden level and give the far bend a saddle behind the workshop.
     const east = smooth(x, garden.right, 35);
-    const north = smooth(garden.back - z, -2.6 * east, 4.5 + 1.1 * east);
+    const gardenRamp = smooth(x, 5, 8) * (1 - smooth(x, 14, 18));
+    const north = smooth(garden.back - z, -2.6 * east, 4.5 + 1.1 * east + gardenRamp * (2.54 + .9 * (x - 11)));
     const rise = smooth(x, 0, 7) * (0.29 * smooth(-z, 58.7, 62.4) + 2.4 * smooth(-z, 62.5, 74));
     const shoulder = east * smooth(-z, 10, 17) * (1 - smooth(-z, 36, 44));
     const landing =
@@ -151,7 +169,18 @@ export function ground(x: number, z: number) {
     y = MathUtils.lerp(y, MathUtils.lerp(sand, yardHeight(x, z), west), envelope);
     y = MathUtils.lerp(y, workshop.floor, terrace(x, z, workshop.x, workshop.z, 5.1, 4));
     y = MathUtils.lerp(y, 5.8, terrace(x, z, tower.x, tower.z, 3.8, 3.8));
-    if (z < -41) return gradeNorthernTrails(x, z, y);
+    if (z < -41) {
+        y = gradeNorthernTrails(x, z, y);
+        if (z < -52 && coast < 17) {
+            const cliff = cliffHeight(x, z, coast, y, meadow);
+            if (cliff !== y) {
+                const verge = smooth(roadEdge(x, z), .25, 1.65);
+                const pad = smooth(hypot(x - tower.x, z - tower.z), 3.5, 4);
+                y = MathUtils.lerp(y, cliff, verge * pad);
+            }
+        }
+        return y;
+    }
     const jetty = (1 - smooth(Math.abs(x + 6.1), 0.7, 2.1)) * (1 - smooth(Math.abs(z - pier.z), 1.62, 2.7));
     y = MathUtils.lerp(y, pier.deck - 0.04, jetty);
     y = MathUtils.lerp(1.58, y, smooth(hypot(x, z), 1.4, 4.6));
@@ -200,19 +229,8 @@ const approach = segments(paths.slice(0, 3));
 const workshopPath = segments([paths[4]]);
 const capePath = segments([paths[5]]);
 const beachTrail = segments([[[-13, -47], [-17, -54]]]);
-const towerTrail = capePath.slice(-2);
-export function capeClearance(x: number, z: number) {
-    // Join the sand to the last two bends. Only the apron around the
-    // tower opens out. The paths heading east remain scenery.
-    return Math.max(
-        Math.min(shore(z) + 14 - x, z + 51.5),
-        2.15 - pathDistance(x, z, beachTrail),
-        1.68 - pathDistance(x, z, towerTrail),
-        3.45 - hypot(x - tower.x, z - tower.z)
-    );
-}
 const villagePath = segments([paths[6]]);
-const hillside = [...beachTrail, ...segments([paths[3]]), ...workshopPath, ...capePath, ...villagePath];
+const hillside = [...beachTrail, ...segments([paths[3], paths[7]]), ...workshopPath, ...capePath, ...villagePath];
 export const halfWidth = { approach: 1.31, hillside: 1.03 };
 function pathDistance(x: number, z: number, lines: typeof approach) {
     let best = Infinity;
@@ -298,14 +316,58 @@ export function cover(x: number, z: number) {
     );
     return shade;
 }
+// Refine only the cape. Share the coarse edge vertices, collapsing the
+// intervening samples to avoid cracks without subdividing the entire bay.
+function refineCape(grid: PlaneGeometry) {
+    const old = grid.attributes.position;
+    const src = grid.index!.array;
+    const { widthSegments: cols, heightSegments: rows } = grid.parameters;
+    const stride = cols + 1, scale = 3;
+    const west = 33, east = 85, north = 50, south = 130;
+    const indices: number[] = [];
+    for (let j = 0; j < rows; j++) {
+        const start = 6 * cols * j;
+        for (let k = 0; k < 6 * cols; k++) {
+            if (j >= north && j < south && k === west * 6) k = east * 6;
+            indices.push(src[start + k]);
+        }
+    }
+    const width = (east - west) * scale, height = (south - north) * scale;
+    const vertices = new Float32Array((old.count + (width - 1) * (height - 1)) * 3);
+    vertices.set(old.array);
+    const corner = north * stride + west;
+    const x = old.getX(corner), z = old.getZ(corner);
+    const dx = (old.getX(corner + east - west) - x) / width;
+    const dz = (old.getZ(south * stride + west) - z) / height;
+    const index = (i: number, j: number) => i && j && i !== width && j !== height
+        ? old.count + (j - 1) * (width - 1) + i - 1
+        : corner + Math.round(j / scale) * stride + Math.round(i / scale);
+    for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+        const a = index(i, j), b = index(i, j + 1), c = index(i + 1, j + 1), d = index(i + 1, j);
+        if (i && j) {
+            vertices[a * 3] = x + dx * i;
+            vertices[a * 3 + 2] = z + dz * j;
+        }
+        if (a !== b && a !== d && b !== d) indices.push(a, b, d);
+        if (b !== c && d !== c && b !== d) indices.push(b, c, d);
+    }
+    grid.setAttribute('position', new BufferAttribute(vertices, 3));
+    grid.setAttribute('normal', new BufferAttribute(new Float32Array(vertices.length), 3));
+    grid.deleteAttribute('uv');
+    grid.setIndex(indices);
+}
+
 // Both the synchronous survey tests and the incremental scene loader use this mesh.
 export function* terrainChunks() {
-    const grid = new PlaneGeometry(120, 144, 304, 360);
+    const { east, west, north, south } = terrainBounds;
+    const grid = new PlaneGeometry(east - west, south - north, 304, 360);
     grid.rotateX(-Math.PI / 2);
-    grid.translate(9, 0, -31);
+    grid.translate((east + west) / 2, 0, (south + north) / 2);
+    refineCape(grid);
     const position = grid.attributes.position;
     const colors = new Float32Array(position.count * 3);
     const sandMask = new Uint8Array(position.count);
+    const bedrock = new Uint8Array(position.count);
     const verge = new Uint8Array(position.count);
     const lawn = new Color('#517539'),
         sun = new Color('#aac745'),
@@ -320,7 +382,12 @@ export function* terrainChunks() {
         const x = position.getX(i),
             z = position.getZ(i),
             y = ground(x, z);
-        const edge = roadEdge(x, z);
+        const apron = hypot(x - tower.x, z - tower.z);
+        const edge = Math.min(roadEdge(x, z), apron - 3.24);
+        if (z < -52) {
+            bedrock[i] = Math.round(255 * rockCover(x - shore(z), z) *
+                smooth(edge, .18, .75) * smooth(apron, 3.33, 3.82));
+        }
         // Encode 3 m around the edge, independent of the sun and canopy colour.
         verge[i] = Math.round(255 * clamp(0.5 + edge / 3, 0, 1));
         const f =
@@ -336,6 +403,7 @@ export function* terrainChunks() {
         color.copy(lawn).lerp(sun, clamp(0.43 + f * 0.13 + 0.15 * sin(x * 0.16 - z * 0.37), 0, 1));
         color.lerp(dirt, 1 - paint).lerp(track, (1 - paint) * (0.55 + 0.09 * f));
         color.lerp(sand, 1 - grass).lerp(shallows, 1 - smooth(y, -0.88, 0.04));
+        if (apron < 2.75) color.multiplyScalar(.54 + .46 * smooth(apron, 1.92, 2.75));
         color.multiplyScalar(0.94 + rng() * 0.095);
         const shade = cover(x, z);
         color.r *= 1 - 0.75 * shade;
@@ -344,10 +412,11 @@ export function* terrainChunks() {
         color.toArray(colors, i * 3);
         // Keep the physical pad and visible mesh coincident at steps, piers and foundations.
         const rough = smooth(Math.max(Math.abs(x - 17.1) - 13.9, Math.abs(z + 29.5) - 17.35), 0, 1.9);
-        position.setY(i, y + 0.024 * f * paint * grass * rough);
+        position.setY(i, y + 0.024 * f * paint * grass * rough * (1 - bedrock[i] / 255));
     }
     grid.setAttribute('color', new BufferAttribute(colors, 3));
     grid.setAttribute('sandMask', new BufferAttribute(sandMask, 1, true));
+    grid.setAttribute('bedrock', new BufferAttribute(bedrock, 1, true));
     grid.setAttribute('verge', new BufferAttribute(verge, 1, true));
     grid.computeVertexNormals();
     return grid;
@@ -467,7 +536,7 @@ export const furniture = [
     ...Object.values(reading).map(({ x, z, rx, rz }) => obstacle(x, z, rx, rz)),
     obstacle(15.79, 1.066, 1.652, 1.212),
     obstacle(15.81, -2.589, 2.466, 0.306),
-    obstacle(18.11, 3.5, 0.38, 1.25),
+    obstacle(archivePlan.x, archivePlan.z, archivePlan.rx, archivePlan.rz),
     obstacle(9.4, 4.855, 1.15, 0.235),
     obstacle(...lounge.first, 0.793, 0.532),
     obstacle(...lounge.second, 0.80, 0.533),

@@ -1,6 +1,6 @@
 import {
     barriers,
-    capeClearance,
+    onTerrain,
     tower,
     clamp,
     ground,
@@ -76,17 +76,6 @@ export function nearby(x: number, z: number): Fixture | null {
     return best;
 }
 
-// Extend the visit only along the western cape.
-// A* and player input share the same clearance.
-const bayBounds = { west: -30, east: 37.1, north: -47.75, south: 10 };
-function northernLimit(x: number, z: number) {
-    return z < -44 && x < 1 ? Math.max(z - bayBounds.north, capeClearance(x, z)) : z - bayBounds.north;
-}
-export function clearance(x: number, z: number) {
-    const north = northernLimit(x, z);
-    return Math.min(x - bayBounds.west, bayBounds.east - x, north, bayBounds.south - z);
-}
-
 export { dockLimits };
 const cell = (x: number, z: number) => Math.floor(x / 3) * 256 + Math.floor(z / 3);
 const cells = new Map<number, Barrier[]>();
@@ -102,7 +91,7 @@ for (const obstacle of barriers) {
 }
 const bootClearance = 0.36;
 export function passable(x: number, z: number, margin = 0, over?: Ledge) {
-    if (clearance(x, z) < 0) return false;
+    if (!onTerrain(x, z)) return false;
     if (!pierAccess(x, z)) return false;
     if (onPier(x, z)) return true;
     if (x < -3 && ground(x, z) < -0.19) return false;
@@ -114,7 +103,7 @@ export function passable(x: number, z: number, margin = 0, over?: Ledge) {
 
 // Snap exposed edges inward while preserving both axes on the three decks.
 export function walkingTarget(x: number, z: number): XZ | null {
-    if (clearance(x, z) < 0) return null;
+    if (!onTerrain(x, z)) return null;
     if (onPier(x, z)) return pierTarget(x, z);
     if (passable(x, z)) return [x, z];
     for (let radius = 0.18; radius <= 1.45; radius += 0.18) {
@@ -279,8 +268,6 @@ export class Companion {
     speed = 0;
     distance = 0;
     private direction = 0;
-    private edgeAxis: 'x' | 'z' | null = null;
-    boundaryHits = 0;
     goal: Goal | null = null;
     path: XZ[] = [];
     keys = new Set<string>();
@@ -488,7 +475,6 @@ export class Companion {
         this.land();
         this.gait.reset();
         this.landing = 0;
-        this.edgeAxis = null;
         this.x = this.z = this.distance = this.viewYaw = 0;
         this.yaw = Math.PI + 0.28;
         this.cancel();
@@ -593,19 +579,12 @@ export class Companion {
         }
         const dx = -Math.sin(this.direction),
             dz = -Math.cos(this.direction);
-        const gap = clearance(this.x, this.z);
-        const towardsEdge = clearance(this.x + dx, this.z + dz) < gap - 0.01;
-        if (towardsEdge && gap < 0.6 && !this.edgeAxis) {
-            this.boundaryHits++;
-            this.edgeAxis = Math.min(this.x - bayBounds.west, bayBounds.east - this.x) === gap ? 'x' : 'z';
-        }
-        const limit = towardsEdge ? Math.sqrt(26 * Math.max(0, gap - 0.045)) : pace;
-        if (this.airborne) this.speed = Math.min(this.speed, limit);
+        if (this.airborne) this.speed = Math.min(this.speed, pace);
         else if (!input && !this.preparing && !this.landing && !ledgeAt(this.x, this.z))
-            this.speed = Math.min(towardsEdge ? limit : this.speed, this.gait.brakeSpeed(this.speed, dt));
+            this.speed = this.gait.brakeSpeed(this.speed, dt);
         else if (!reversing && (input || !this.preparing)) {
             const acceleration = this.speed >= runSpeed && input ? 9 : 18;
-            this.speed = approach(this.speed, Math.min(input * pace, limit), input ? acceleration : brakingRate, dt);
+            this.speed = approach(this.speed, input * pace, input ? acceleration : brakingRate, dt);
         }
         const facing = input && !this.airborne ? desired : this.direction;
         const yawStep = (this.airborne ? 8 : 16) * dt;
@@ -645,7 +624,6 @@ export class Companion {
                 if (!input || this.airborne || this.preparing || ground(x, z) >= -.19 ||
                     !inBay(this.x, this.z) || !inBay(x, z)) return false;
                 this.swim.active = true;
-                this.edgeAxis = null;
             }
             if (!this.airborne) this.distance += Math.hypot(x - this.x, z - this.z);
             this.x = x;
@@ -726,15 +704,6 @@ export class Companion {
     private advance(dt: number) {
         const forward = this.forward, left = this.left;
         if (this.goal && (forward || left)) this.cancel();
-        // On the northeast bend the road runs close to the east edge. Moving
-        // back south should re-arm the north edge independently of that road.
-        if (this.edgeAxis) {
-            const gap =
-                this.edgeAxis === 'x'
-                    ? Math.min(this.x - bayBounds.west, bayBounds.east - this.x)
-                    : Math.min(northernLimit(this.x, this.z), bayBounds.south - this.z);
-            if (gap > 1.65) this.edgeAxis = null;
-        }
         let move = 0;
         if (this.goal) {
             const [x, z] = this.path[0];

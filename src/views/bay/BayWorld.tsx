@@ -156,7 +156,7 @@ export default function BayWorld({
     const [ready, loaded] = useState(false);
     const [clockOpen, setClockOpen] = useState(false);
     const [reading, setReading] = useState(false);
-    const [notice, setNotice] = useState<'edge' | 'blocked' | null>(null);
+    const [notice, setNotice] = useState<'blocked' | null>(null);
     useEffect(() => {
         session.paused = paused || clockOpen || reading;
         if (session.paused) session.release();
@@ -181,10 +181,6 @@ export default function BayWorld({
         const timer = window.setTimeout(() => setNotice(null), 3000);
         return () => window.clearTimeout(timer);
     }, [notice]);
-    const onBoundary = useCallback(() => {
-        sound.cue('edge');
-        setNotice('edge');
-    }, [sound]);
     const travel = useCallback<DriveActions>(
         (action) => {
             session.visitOnArrival = null;
@@ -216,7 +212,7 @@ export default function BayWorld({
             }
             if (!confirmed && hit !== 'halt' && (ray.goal || !ray.near || hit !== ray.near)) return;
             setNotice(null);
-            if (hit === 'halt' || hit === 'edge' || hit === 'blocked') {
+            if (hit === 'halt' || hit === 'blocked') {
                 session.visitOnArrival = null;
                 ray.cancel();
                 session.release();
@@ -264,7 +260,6 @@ export default function BayWorld({
                     onReady();
                 }}
                 onVisit={visit}
-                onBoundary={onBoundary}
                 onPick={select}
             />
             {ready && !paused && !clockOpen && !reading && (

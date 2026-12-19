@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
-import { BufferAttribute, PlaneGeometry, Vector2, Vector4 } from 'three';
+import { BufferAttribute, PlaneGeometry, Vector2, Vector3, Vector4 } from 'three';
 import type { Companion } from '../player/motion';
 import { rippleCount } from '../player/swim';
 import { piles, lowPiles, pier } from './pier';
-import { wavesGLSL } from './tide';
-import { ground } from './land';
+import { ocean, swellExposure, wavesGLSL } from './tide';
+import { seabed } from './land';
 import { staticRaycast } from '../player/picking';
 import { bayLightGLSL, skyUniforms } from './daylight';
 
@@ -21,21 +21,35 @@ float grain(vec2 p) {
     return mix(mix(hash21(a),hash21(a+vec2(1,0)),b.x),mix(hash21(a+vec2(0,1)),hash21(a+1.),b.x),b.y);
 }`;
 
-// Concentrate the vertices around the accessible part of the bay. Sampling the
-// same seabed as the terrain also follows the ramp where it meets the pier.
+// Keep short steps along the beach and sample the offshore swells several
+// times per wavelength, even outside the bay viewed from the lighthouse.
+function gridAxis(start: number, ...bands: [end: number, spacing: number][]) {
+    const axis = [start];
+    for (const [end, spacing] of bands) {
+        const count = Math.ceil((end - start) / spacing);
+        for (let i = 1; i <= count; i++) axis.push(start + (end - start) * i / count);
+        start = end;
+    }
+    return axis;
+}
+
 function oceanGrid() {
-    const grid = new PlaneGeometry(2, 2, 192, 224);
+    const reach = ocean.span * ocean.stretch;
+    const xs = gridAxis(ocean.x - ocean.span, [-96, 4], [-36, 1.5], [-4, .34], [ocean.x + ocean.span, 4]);
+    const zs = gridAxis(ocean.z - reach, [-112, 5], [-74, 1.5], [8, .45], [64, 1.5], [ocean.z + reach, 5]);
+    const grid = new PlaneGeometry(2, 2, xs.length - 1, zs.length - 1);
     const positions = grid.attributes.position;
     const bottom = new Float32Array(positions.count);
-    const expand = (v: number) => v * 32 + Math.sign(v) * 234 * Math.pow(Math.abs(v), 12);
+    const exposure = new Float32Array(positions.count);
     for (let i = 0; i < positions.count; i++) {
-        const x = expand(positions.getX(i)) - 9;
-        const z = -expand(positions.getY(i)) * 1.36 - 27;
+        const x = xs[i % xs.length], z = zs[Math.floor(i / xs.length)];
         positions.setXYZ(i, x, 0, z);
-        bottom[i] = Math.abs(x) < 46 && Math.abs(z) < 94 ? Math.max(-3, ground(x, z)) : -3;
+        bottom[i] = seabed(x, z);
+        exposure[i] = swellExposure(x, z);
     }
     grid.computeBoundingSphere();
     grid.setAttribute('bottom', new BufferAttribute(bottom, 1));
+    grid.setAttribute('exposure', new BufferAttribute(exposure, 1));
     return grid;
 }
 
@@ -46,12 +60,13 @@ const decks = [
     new Vector4(pier.join, pier.south, pier.join + pier.landing, pier.south + pier.landing),
 ];
 
+const rippleLifetime = 1.84;
 const surfaceShader = `
-varying vec3 pos;
+varying vec3 pos, longWave;
 varying float waterDepth;
 uniform float t;
 uniform vec2 posts[${posts.length}];
-uniform vec4 decks[3], boat, swimmer, strokes;
+uniform vec4 decks[3], boat, swimmer, strokes, palms;
 uniform vec4 ripples[${rippleCount}];
 uniform vec2 axes[${rippleCount}];
 uniform vec2 motion;
@@ -87,8 +102,9 @@ void main(){
     // Slope of the displaced surface, with smaller crossing wind waves.
     float swell=.07424*cos(1.28*p.x-1.44*t+.73*sin(p.y*1.15));
     float chop=.019*cos(2.9*p.x+1.5*p.y-2.3*t);
+    float windDetail=1.-smoothstep(15.,80.,distanceToEye);
     vec2 slope=vec2(swell+2.9*chop,swell*.656*cos(1.15*p.y)+1.5*chop-.0512*sin(3.2*p.y+1.07*t));
-    slope+=vec2(.19*(wide-.5),.23*(fine-.5))*(1.-smoothstep(15.,80.,distanceToEye));
+    slope=longWave.yz+slope*mix(.48,1.,windDetail)+vec2(.19*(wide-.5),.23*(fine-.5))*windDetail;
     vec3 N=normalize(vec3(-slope.x,1.,-slope.y));
     vec3 reflected=reflect(view,N);
     float fresnel=pow(1.-clamp(dot(N,-view),0.,1.),3.);
@@ -97,6 +113,9 @@ void main(){
     vec3 lagoon=mix(vec3(.29,.79,.636),vec3(.022,.51,.51),smoothstep(.025,.86,depth));
     vec3 water=mix(lagoon,deep,d);
     water*=.74+.27*waves+.21*wide+.54*dot(N.xz,vec2(.72,.69));
+    // Light passes through high crests, while troughs stay a deeper blue.
+    water*=1.+.77*longWave.x;
+    water+=vec3(.012,.19,.16)*max(0.,longWave.x);
     float foam=0.;
     float opacity=1.;
     if(distanceToEye<43. && depth<2.4){
@@ -141,6 +160,19 @@ void main(){
             float wake=sqrt(closest)+.055*(streak-.5);
             foam+=.61*(1.-smoothstep(.11,.25,wake))+.38*(1.-smoothstep(.0,.047,abs(wake-.31-.058*sin(2.*t+p.y))))*shards;
         }
+        if(p.x < -25. && p.y < -52. && p.y > -74.){
+            float reef=min(length((p-vec2(-35.05,-63.37))*vec2(.76,1.38))-.62,
+                           length((p-vec2(-34.28,-59.61))*vec2(.86,1.5))-.41);
+            float washLine=abs(reef-.13*sin(t*1.74+1.8*swirl)-.24*streak);
+            foam+= (1.-smoothstep(.04,.33,washLine))*(.36+.65*shards);
+            float surge=sin(t*1.55+.7*p.y)*.5+.5;
+            float face=1.-smoothstep(.12,.95,depth+.16*spray-.26*surge);
+            float belt=smoothstep(-74.,-71.,p.y)*(1.-smoothstep(-56.,-52.,p.y));
+            float pulse=pow(max(0.,cos(8.1*depth-1.7*t+2.6*swirl+.5*streak)),3.);
+            float breakwater=face*(.22+.7*shards+.47*pulse)*(.54+.69*surge);
+            foam+=belt*breakwater;
+            water=mix(water,water*vec3(.57,.71,.77),face*belt);
+        }
         foam*=detail;
     }
     float sun=bayReflection(view);
@@ -159,7 +191,10 @@ void main(){
     water=mix(water,bayHorizon,horizon);
     float arc=exp(-3.*abs(view.y+baySunDir.y));
     water+=bayGlint*sun*(.014+highlights*(.56+.48*arc)*smoothstep(.018,.65,depth)+.42*horizon);
-    water+=tint*vec3(1.,.78,.54)*.29*smoothstep(.86,.94,fine)*smoothstep(.61,.77,wide);
+    water+=tint*vec3(1.,.78,.54)*.29*smoothstep(.86,.94,fine)*smoothstep(.61,.77,wide)*(1.-horizon);
+    // Broken whitecaps only where several swells meet.
+    float cap=smoothstep(.36,.58,longWave.x+.14*(waves-.5));
+    foam+=cap*smoothstep(.47,.78,ripple)*.66*(1.-horizon);
     float shade=0.;
     for(int i=0;i<3;i++){
         vec4 deck=decks[i];
@@ -191,34 +226,42 @@ void main(){
         float noise=grain(p*11.+vec2(.61*t,-.34*t));
         float offset=.058*(noise-.5)+.041*(wide-.5);
         float radius=length(vec2(q.x,(q.y+.032+.092*strokes.y)*.83))+offset;
-        float contact=strokes.z*(1.-smoothstep(.31,.61,radius));
-        float rim=strokes.z*(1.-smoothstep(.0,.07,abs(radius-.345)))*(.55+.57*wide);
+        // The moving waterline follows the coat and palms. Only detached
+        // crests below stay in world space when Ray turns or stops.
+        float contact=strokes.z*(1.-smoothstep(.32,.66,radius));
+        float broken=smoothstep(.32,.8,.49*wide+.58*noise+.19*fine);
+        float rim=strokes.z*(1.-smoothstep(.0,.09,abs(radius-.375)))*broken;
+        float palmDist=min(distance(q,palms.xy),distance(q,palms.zw))+offset;
+        float scull=strokes.w*(1.-smoothstep(.055,.28,palmDist));
         float crest=0., trough=0., churn=0.;
         for(int i=0;i<${rippleCount};i++){
             vec4 hit=ripples[i];
             float age=t-hit.z;
-            if(age<0. || age>1.84 || hit.w<.001) continue;
+            if(age<0. || age>${rippleLifetime} || hit.w<.001) continue;
             vec2 u=p-hit.xy-.12*age*axes[i];
             float outward=dot(axes[i],u);
             float side=dot(vec2(-axes[i].y,axes[i].x),u);
-            float span=.18+.39*age;
+            float span=.24+.43*age;
             float sprayMask=1.-smoothstep(span*.28,span,abs(side));
             // A short, outward travelling bow. Only the breaking parts
             // catch light, leaving a softer shadow on their leeward side.
             float front=outward+.82*side*side/span+1.58*offset-.055-age*(.42-.076*age);
-            float fade=hit.w*(1.-smoothstep(.03,1.49,age));
-            float broken=smoothstep(.32,.8,.49*wide+.58*noise+.19*fine);
-            float band=.058+.034*age;
+            float fade=hit.w*(1.-smoothstep(.18,${rippleLifetime},age));
+            float band=.07+.036*age;
             float lip=1.-smoothstep(.0,band,abs(front));
             crest+=fade*broken*sprayMask*lip;
             trough+=fade*sprayMask*(.34+.66*broken)*(1.-smoothstep(.0,band*1.8,abs(front+.095)));
             float r=length(u-.26*outward*axes[i])+offset;
             churn+=fade*(1.-smoothstep(.0,.217+.25*age,r))*(1.-smoothstep(.0,.89,age));
         }
-        vec3 spray=mix(vec3(.24,.57,.73),vec3(.81,1.,.965),day);
+        vec3 spray=mix(vec3(.22,.53,.68),vec3(.91,1.,.985),day);
         float flecks=fineWake ? smoothstep(.4,.76,grain(p*34.+t*.74)+.3*(noise-.5)) : noise;
-        float froth=clamp(.52*crest+(.23+.45*flecks)*rim+churn*(.19+.81*flecks),0.,.87);
-        water*=1.-.27*contact-.34*min(1.,trough);
+        // Darken the lee of each crest in bright water so it remains legible
+        // against sky reflections without turning the night wake luminous.
+        float froth=mix(.53,.91,day)*crest+(.24+.49*flecks)*rim
+            +(churn+.67*scull)*(.19+.81*flecks);
+        froth=clamp(froth,0.,.87);
+        water*=1.-min(.74,.29*contact+mix(.34,.62,day)*min(1.,trough+.42*scull));
         water+=vec3(.003,.056,.062)*(contact+churn*.62);
         water=mix(water,spray,froth*strokes.x);
         opacity*=1.-contact*(.37-.24*froth);
@@ -229,12 +272,13 @@ void main(){
 
 export function Ocean({ ray, tier }: { ray: Companion; tier: number }) {
     const geometry = useMemo(oceanGrid, []);
+    const palm = useMemo(() => new Vector3(), []);
     const uniforms = useMemo(() => ({
         t: { value: 0 }, fineWake: { value: true }, posts: { value: posts }, decks: { value: decks },
         boat: { value: new Vector4() }, motion: { value: new Vector2(0, 1) }, ...skyUniforms,
-        swimmer: { value: new Vector4() }, strokes: { value: new Vector4() },
+        swimmer: { value: new Vector4() }, strokes: { value: new Vector4() }, palms: { value: new Vector4() },
         ripples: { value: ray.swim.ripples }, axes: { value: ray.swim.axes },
-    }), []);
+    }), [ray.swim]);
     useFrame(() => {
         uniforms.t.value = ray.swim.time;
         uniforms.fineWake.value = tier > 0;
@@ -247,8 +291,18 @@ export function Ocean({ ray, tier }: { ray: Companion; tier: number }) {
         uniforms.ripples.value = w.ripples;
         uniforms.axes.value = w.axes;
         const contact = w.active ? Math.min(1, Math.max(0, (w.level - w.height - .12) * 2.35)) : 0;
-        uniforms.strokes.value.set(w.active || w.wet > 3 || w.ripples.some(h => w.time - h.z < 1.84) ? 1 : 0,
-            w.effort, contact, 0);
+        const scull = w.active && !w.climbing ? w.blend * (w.reduced ? .38 : 1) : 0;
+        if (scull > 0) {
+            // The water shader projects onto the opposite axes to the rig.
+            const hands = uniforms.palms.value;
+            w.handStroke(-1, palm);
+            hands.set(-palm.x, -palm.z, 0, 0);
+            w.handStroke(1, palm);
+            hands.z = -palm.x;
+            hands.w = -palm.z;
+        }
+        uniforms.strokes.value.set(w.active || w.wet > 3 || w.ripples.some(h => w.time - h.z < rippleLifetime) ? 1 : 0,
+            w.effort, contact, scull);
     });
     return (
         <mesh geometry={geometry} raycast={staticRaycast(geometry)} userData={{ bayHit: 'water' }} renderOrder={-1}>
@@ -256,9 +310,9 @@ export function Ocean({ ray, tier }: { ray: Companion; tier: number }) {
                 transparent
                 uniforms={uniforms}
                 vertexShader={`
-            varying vec3 pos;
+            varying vec3 pos, longWave;
             varying float waterDepth;
-            attribute float bottom;
+            attribute float bottom, exposure;
             uniform float t;
             void main(){
                 pos=(modelMatrix*vec4(position,1.)).xyz;

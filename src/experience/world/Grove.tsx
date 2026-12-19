@@ -35,6 +35,8 @@ import {
 } from './land';
 import { stoneShader, pavingShader, barkShader } from './Ground';
 import { layPaths } from './paving';
+import { headland } from './headland';
+import { rockCover } from './cliff';
 
 function outcrop(flatTop = false) {
     const shape = new IcosahedronGeometry(1, 3);
@@ -161,7 +163,7 @@ function grove() {
     for (let i = 0; i < trees.length; i++) {
         const [x, z] = trees[i];
         const y = ground(x, z),
-            pine = i === 0 || i % 3 === 0;
+            pine = i === 0 || i % 3 === 0 || (x === -15 && z === -59);
         const h = i === 0 ? 7.55 : 3.9 + r() * 3.5,
             k = i % 2 ? -1 : 1;
         const lean = i === 0 ? 1.48 : 0;
@@ -231,6 +233,11 @@ function grove() {
         const y = ground(x, z),
             h = 0.26 + r() ** 2 * 1.35;
         if (y > 0.16 || z > -55) continue;
+        if (z > -72.6) {
+            // Keep the random phase of the older trees and beach decoration.
+            r(); r(); r(); r();
+            continue;
+        }
         minerals.add(
             rock,
             r() > 0.5 ? '#857873' : '#636277',
@@ -239,29 +246,7 @@ function grove() {
             [0.31 * r(), r() * 6.28, r() * 0.25]
         );
     }
-    // Overlapping strata follow the steep side of the lighthouse terrace.
-    const stoneRng = randomSource(346);
-    for (let i = 0; i < 36; i++) {
-        const a = i * 2.4;
-        const x = -26 + (4.2 + stoneRng() * 2) * Math.cos(a);
-        const z = -65 + (4.4 + stoneRng() * 2.4) * Math.sin(a);
-        if (x > -24 || z < -70 || roadDistance(x, z) < 1.95) continue;
-        const h = ground(x, z);
-        minerals.add(
-            rock,
-            ['#8b8395', '#776580', '#615f76'][i % 3],
-            [x, h - 2.24, z],
-            [1.9, 3.24, 1.56],
-            [0.12, stoneRng() * 3, 0.23]
-        );
-        minerals.add(
-            rock,
-            '#807980',
-            [x - 1.2, 0.035, z + 1.24],
-            [2.25, 0.56 + stoneRng(), 1.12],
-            [0.12, a, 0.21]
-        );
-    }
+    headland(minerals, pebble);
     const crown = outcrop(true);
     for (const stone of stones) {
         const [x, z] = stone;
@@ -311,6 +296,7 @@ function grove() {
             roadDistance(x, z) < 1.8
         )
             continue;
+        if ((x > -30 && x < 18 && z > -67) || rockCover(x - shore(z), z) > .12) continue;
         const h = 1.3 + 3.8 * r() ** 2;
         frond(r() > 0.5 ? 1 : 0, x, ground(x, z) - 0.55, z, h * 1.3, h, 0.72 + 0.36 * r());
     }
@@ -353,6 +339,7 @@ function grove() {
     // A low border frames the garden without blocking the rear windows.
     for (let i = 0; i < 330; i++) {
         const x = 4 + 26.2 * r();
+        if (Math.abs(x - 12.5) < 1.65) continue;
         const z =
             garden.back +
             0.6 +
@@ -379,6 +366,14 @@ function grove() {
             h * s,
             0.86 + r() * 0.36
         );
+    }
+    const bloom = randomSource(2026);
+    for (let i = 0; i < 880; i++) {
+        const x = -30 + 41 * bloom(), z = -69 + 21 * bloom();
+        if (x < grassEdge(z) || rockCover(x - shore(z), z) > .12 ||
+            roadEdge(x, z) < .27 || Math.hypot(x + 26, z + 65) < 3.62) continue;
+        const w = .22 + .38 * bloom();
+        frond(bloom() < .88 ? 2 : 3, x, ground(x, z) - .07, z, w, w * .74, 1.03);
     }
     quads.setIndex([0, 1, 2, 2, 1, 3]);
     quads.setAttribute(

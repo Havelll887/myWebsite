@@ -103,7 +103,6 @@ const zh = {
     failed: '场景加载失败，你仍然可以查看我的作品。',
     retry: '再试一次',
     help: '双击地面移动，双击工作室进屋。朝起点右侧的两块平顶岩石移动并跳跃，Ray 会自动翻上高处。电脑、扫描仪和机器人模型都可以互动。点击地图左侧书架上的白色书脊可查看文章。近处单击或按 E，远处双击让 Ray 走过去。点 Ray 或按 Esc 停下。',
-    edge: '前面还在施工，下次再来吧。',
     blocked: '好像走不通了，换条路吧。',
     fallback: '当前浏览器无法运行 3D 场景，你仍然可以查看作品和个人介绍。',
 };
@@ -201,7 +200,6 @@ const en: typeof zh = {
     failed: 'The scene couldn’t load. You can still view my work.',
     retry: 'Try again',
     help: 'Double-click or double-tap the ground to walk, or the studio to go inside. Jump toward the two flat rocks on the right as you start. Ray will pull himself onto the taller one. Explore the computer, scanner and robot model. The white books left of the map open the article list. Tap nearby objects or press E. Double-tap distant ones to approach. Tap Ray or press Esc to stop.',
-    edge: 'Still under construction up ahead. Let’s come back another time.',
     blocked: 'Looks like a dead end. Let’s try another way.',
     fallback: 'This browser can’t run the 3D scene. You can still view my work and profile.',
 };

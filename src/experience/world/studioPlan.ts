@@ -32,6 +32,8 @@ export const gardenEntry = {
     toe: -12.74,
 } as const;
 export const divider = { end: 12.95, study: -3.29, cinema: -3.08 } as const;
+export const archivePlan = { x: 15.81, z: 4.89, rx: 1.23, rz: .38 } as const;
+export const screen = { x: 15.81, y: 2, z: -2.979, width: 3.2, height: 1.8 } as const;
 export const reading = {
     north: { x: 16.15, z: -9.65, rx: 2.2, rz: 0.5 },
     east: { x: 17.85, z: -7.35, rx: 0.5, rz: 1.8 },

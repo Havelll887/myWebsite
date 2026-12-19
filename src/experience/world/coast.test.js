@@ -48,11 +48,12 @@ test.each([false, true])('keyboard / stick (%s) can walk from the beach to the l
     expect(footing(ray.x, ray.z)).toBe('wood');
 });
 
-test('Ray can walk around the pier root and reach the tower exterior without opening inland shortcuts', () => {
+test('Ray can reach the tower via the beach and return through the open meadow to the garden', () => {
     const ray = new Companion();
     expect(roomCamera(tower.x, tower.z - 3, 0, 0.31, 5.6).radius).toBeLessThan(1.4);
     for (const point of [[-5, -12], [-5, -22], [-8.16, -39.52], [-13, -47], [-24.5, -62.45],
-        [-28.9, -65], [-26, -68], [-23, -65], lowTarget]) {
+        [-28.9, -65], [-26, -68], [-23, -65], [-15.5, -57], [-4, -52.6],
+        [1, -51.28], [12.5, -46.6], [24.65, -34.44], [-24.5, -62.45], lowTarget]) {
         expect(ray.go(point)).toBe(true);
         for (let i = 0; i < 3200 && ray.goal; i++) {
             const y = ray.y;
@@ -63,8 +64,19 @@ test('Ray can walk around the pier root and reach the tower exterior without ope
         expect(ray.goal).toBeNull();
         expect(Math.hypot(ray.x - point[0], ray.z - point[1])).toBeLessThan(0.02);
     }
-    for (const p of [[tower.x, tower.z], [workshop.x, workshop.z], [8, -68], [2, -53], [-4, -52.6]]) {
+    for (const p of [[tower.x, tower.z], [workshop.x, workshop.z], [1, -53], [-15, -54.9]]) {
         expect(ray.go(p)).toBe(false);
+    }
+});
+
+test('the entire headland, village road and workshop approaches accept clicks and routes', () => {
+    const ray = new Companion();
+    Object.assign(ray, { x: -24.5, z: -62.45 });
+    for (const p of [[-26,-60], [-29,-61], [-26,-71], [8,-68], [8,-59], [16,-54], [35,-57], [41,-60]]) {
+        expect(ray.go(p)).toBe(true);
+        for (let i = 0; i < 3200 && ray.goal; i++) ray.step(dt);
+        expect(ray.goal).toBeNull();
+        expect(Math.hypot(ray.x - p[0], ray.z - p[1])).toBeLessThan(.02);
     }
 });
 
@@ -109,6 +121,15 @@ test('dry sand, wet sand and shallow splashes share a bounded trail and respect 
     ray.trial.use(ray);
     expect(trail.contact(ray, 7)).toBeNull();
 });
+test('swells lift the open bay while the mooring and lighthouse rocks stay sheltered', () => {
+    const levels = (x, z) => Array.from({ length: 240 }, (_, i) => waterLevel(x, z, i / 10));
+    const offshore = levels(-48, -13);
+    expect(Math.max(...offshore) - Math.min(...offshore)).toBeGreaterThan(.8);
+    for (const [x, z] of [[pier.end, pier.south], [pier.x, pier.south + 1.4], [-35, -63]]) {
+        expect(Math.max(...levels(x, z).map(Math.abs))).toBeLessThan(.1);
+    }
+});
+
 test('a rising wave erases a wet print permanently', () => {
     const ray = new Companion(), trail = new Footfalls();
     ray.yaw = 0;

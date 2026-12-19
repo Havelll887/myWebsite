@@ -1,14 +1,13 @@
 import { MathUtils } from 'three';
-import { ground, shore } from '../world/land';
+import { ground, shore, terrainBounds } from '../world/land';
 import { pier } from '../world/pier';
-import { waterLevel } from '../world/tide';
+import { overWaterMesh, waterLevel } from '../world/tide';
 
 const { clamp, damp, smoothstep } = MathUtils;
 export const berth = { x: pier.join - 2.8 - .16, z: pier.south + 1.25 + .14 };
 const start = { ...berth, yaw: 0 };
 export const approach = { x: berth.x - 7.8, z: berth.z };
 const clear = berth.x - 6.6;
-const west = -85, north = -86, south = 21;
 const maxSpeed = 8.6;
 const length = 2.8, beam = 1.25;
 type Point = { x: number; z: number };
@@ -20,6 +19,7 @@ export const bearingDelta = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 // apron around the lighthouse and the projecting blocks of its terrace.
 const shelf = new Map<number, number>();
 function coast(z: number) {
+    if (z < terrainBounds.north || z > terrainBounds.south) return Infinity;
     const index = Math.floor(z * 4);
     return MathUtils.lerp(survey(index), survey(index + 1), z * 4 - index);
 }
@@ -46,7 +46,7 @@ const obstacles = [
 export function navigable({ x, z, yaw }: Pose) {
     const c = Math.cos(yaw), s = Math.sin(yaw), u = Math.abs(c), v = Math.abs(s);
     const rx = length * u + beam * v, rz = length * v + beam * u;
-    if (x - rx < west || z - rz < north || z + rz > south) return false;
+    if (!overWaterMesh(x, z, rx, rz)) return false;
     if (x + rx > pier.end - .04 && z + rz > pier.north - .38 && z - rz < pier.south + pier.landing + .04) {
         for (const [l, r, n, b] of obstacles) {
             const dx = x - (l + r) / 2, dz = z - (n + b) / 2;
@@ -75,7 +75,7 @@ export function navigable({ x, z, yaw }: Pose) {
 // At a turning point the entire swept disk must be clear. West of the
 // charted edge every latitude has an unobstructed route out to the fairway.
 function roomToTurn({ x, z }: Point) {
-    if (x < west + 3.3 || z < north + 3.3 || z > south - 3.3) return false;
+    if (!overWaterMesh(x, z, 3.3, 3.3)) return false;
     if (x > pier.end - 3.4 && z > pier.north - 3.75 && z < pier.south + pier.landing + 3.4) return false;
     if (x < -47) return true;
     for (let i = -14; i <= 14; i++) if (x > coast(z + i / 4) - 4) return false;
@@ -245,8 +245,7 @@ export class Vessel {
     protected sail(dt: number, forward: number, left: number, brake: boolean) {
         const a = this.boat;
         this.limited = this.straight || a.x > coast(a.z) - 11 ||
-            (a.x > pier.end - 9 && a.z > pier.north - 9 && a.z < pier.south + 8) ||
-            a.x < west + 10 || a.z < north + 10 || a.z > south - 10;
+            (a.x > pier.end - 9 && a.z > pier.north - 9 && a.z < pier.south + 8);
         if (this.assist && !this.braking) {
             this.contact = false;
             this.pilot(dt);

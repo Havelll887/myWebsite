@@ -167,7 +167,8 @@ export function plotter() {
             c.fillRect(1018 + i * 17, 190, 12, 39);
         }
         c.save();
-        c.translate(x(a),y(b));
+        // Keep the marker inside the chart after passing its printed extent.
+        c.translate(MathUtils.clamp(x(a), 36, 501), MathUtils.clamp(y(b), 36, 324));
         c.rotate(heading * Math.PI / 180);
         c.setLineDash([7,6]);
         line(0,-19,0,-Math.min(80, 33 + state.knots*3),white,3);

@@ -3,12 +3,12 @@ import { useMemo, useRef } from 'react';
 import { Group, InstancedMesh, Mesh, Object3D, Vector3 } from 'three';
 import { Companion, goalPoint } from './motion';
 import { waterLevel } from '../world/tide';
-import { onBoards, onPier, roadDistance, grassEdge, surface } from '../world/land';
+import { onBoards, onPier, onTerrain, roadDistance, grassEdge, surface } from '../world/land';
 
 const capacity = 150;
 const up = new Vector3(0, 0, 1);
 function markerHeight(x: number, z: number, t: number) {
-    if (!onPier(x, z) && surface(x, z) < 0) return waterLevel(x, z, t) + .065;
+    if (!onTerrain(x, z) || (!onPier(x, z) && surface(x, z) < 0)) return waterLevel(x, z, t) + .065;
     const grass = !onBoards(x, z) && !onPier(x, z) && x > grassEdge(z) && roadDistance(x, z) > 1.18;
     return Math.max(0.04, surface(x, z)) + (grass ? 0.29 : 0.084);
 }
@@ -36,7 +36,7 @@ export function Waypoint({ ray }: { ray: Companion }) {
                 surface(x, z - 0.12) - surface(x, z + 0.12)
             )
             .normalize();
-        if (surface(x, z) < 0) normal.set(0, 1, 0);
+        if (!onTerrain(x, z) || surface(x, z) < 0) normal.set(0, 1, 0);
         ring.quaternion.setFromUnitVectors(up, normal);
         const phase = clock.elapsedTime * 1.8;
         wave.current.scale.setScalar(1.17 + 0.17 * Math.sin(phase));

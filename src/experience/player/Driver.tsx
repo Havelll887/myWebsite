@@ -98,7 +98,6 @@ export type DriveProps = {
     onNear: (id: Fixture | null) => void;
     onVisit: (id: Fixture) => void;
     onPick: (selection: Selection, confirmed: boolean) => void;
-    onBoundary: () => void;
 };
 const directions: Record<string, string> = {
     ArrowUp: 'KeyW',
@@ -160,7 +159,6 @@ export function Driver({
     onWater,
     onNear,
     onPick,
-    onBoundary,
 }: DriveProps) {
     const { gl, camera, size, scene } = useThree();
     const hero = useLoader(BayModel, 'ray');
@@ -391,7 +389,6 @@ export function Driver({
         const ray = s.ray;
         ray.viewYaw = s.cameraYaw;
         const goal = ray.goal;
-        const hits = ray.boundaryHits;
         const step = Math.floor(ray.gait.steps);
         const landing = ray.landing;
         const water = ray.swim;
@@ -432,7 +429,6 @@ export function Driver({
             if (material) sound.step(material);
         }
         if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
-        if (ray.boundaryHits !== hits) onBoundary();
         if (goal && !ray.goal && s.visitOnArrival) {
             const at = s.visitOnArrival;
             s.visitOnArrival = null;

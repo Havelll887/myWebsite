@@ -2,7 +2,8 @@ import { useMemo, useEffect, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { foliageUniforms } from './daylight';
 import { Box3, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, ShaderMaterial, Sphere, Vector3 } from 'three';
-import { isLawn, ground, onBoards, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth } from './land';
+import { isLawn, ground, onBoards, roadEdge, randomSource, grassEdge, walls, intersects, cover, smooth, shore } from './land';
+import { rockCover } from './cliff';
 
 // One instanced fan of tapered, bent blades. Only the tips flutter.
 function meadow() {
@@ -38,10 +39,12 @@ function meadow() {
         );
         indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3, j + 2, j + 3, j + 4);
     }
-    for (let i = 0; i < 24100; i++) {
+    for (let i = 0; i < 29700; i++) {
         const near = i < 14000;
-        const x = near ? r() * 16 - 6 : r() * 50 - 11;
-        const z = near ? r() * 15 - 11 : r() * 57 - 50;
+        const cape = i >= 24100;
+        const x = cape ? r() * 43 - 30 : near ? r() * 16 - 6 : r() * 50 - 11;
+        const z = cape ? r() * 21 - 70 : near ? r() * 15 - 11 : r() * 57 - 50;
+        if (cape && (Math.hypot(x + 26, z + 65) < 3.64 || rockCover(x - shore(z), z) > .18)) continue;
         const edge = roadEdge(x, z);
         const inland = x - grassEdge(z);
         if (

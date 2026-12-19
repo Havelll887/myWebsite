@@ -186,19 +186,17 @@ test('shallow shelf, rocks, piers, ladder and fenders block bow or beam', () => 
     expect(navigable({ ...approach, yaw: 1.2 })).toBe(true);
 });
 
-test('a held throttle cannot tunnel through the boundary, reverse frees the boat at 10 fps', () => {
+test('the former sailing box is open and the boat can return from deep water', () => {
     const ray = captain(), t = ray.trial;
     ray.keys.add('KeyW');
     for (let i = 0; i < 180; i++) ray.step(.1);
-    expect(t.contact).toBe(true);
-    expect(t.speed).toBe(0);
+    expect(t.contact).toBe(false);
+    expect(t.boat.x).toBeLessThan(-100);
+    expect(t.speed).toBeGreaterThan(5);
+    for (const z of [-107, -90, 30, 60]) expect(navigable({x:-98,z,yaw:1})).toBe(true);
     expect(navigable(t.boat)).toBe(true);
-    const x = t.boat.x;
     ray.brake();
-    ray.keys.add('KeyS');
-    advance(ray, .6);
-    expect(t.boat.x).toBeGreaterThan(x);
-    home(ray);
+    home(ray, 70);
 });
 
 test('return from a short departure stops before opening the transom', () => {

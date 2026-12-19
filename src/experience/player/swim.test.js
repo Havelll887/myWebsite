@@ -223,16 +223,29 @@ test('cross-mode destinations, interruption, reset and boat priority', () => {
     expect(ray.swim.grab(ray)).toBe(false);
     expect(ray.keys.size).toBe(0);
 });
-test('exclude rock belt, underpass, piles, hull and side of landing from both input paths', () => {
-    for (const point of [[-38,-60], [-12,pier.z], [pier.x,pier.north], [berth.x,berth.z],
-        [ladder.x,ladder.z], [-41,0], [0,0]]) expect(inBay(...point)).toBe(false);
+test('open water beyond the old limits keeps piles, hull and shore out of swim routes', () => {
+    for (const point of [[-12,pier.z], [pier.x,pier.north], [berth.x,berth.z],
+        [ladder.x,ladder.z], [0,0]]) expect(inBay(...point)).toBe(false);
+    for (const point of [[-38,-60], [-41,0], [-43,19], [-58,-108]]) expect(inBay(...point)).toBe(true);
     expect(waterCrossing(-12,-21,-12,-11)).toBe(false);
     expect(waterCrossing(-22,-23.5,-23.5,-23)).toBe(false);
     expect(inBay(...shallows)).toBe(true);
-    for (let z = -45; z <= 9; z += .5) {
+    for (let z = -102; z <= 40; z += .5) {
         const point = beachEntry(-35, z);
         expect(passable(...point) && inBay(...point)).toBe(true);
     }
+});
+test('a tap beyond the lighthouse follows a beach entry and can return to the tower', () => {
+    const ray = new Companion();
+    const water = [-39, -64];
+    expect(ray.selectWater(water)).toBe(true);
+    arrive(ray);
+    expect(ray.swim.active).toBe(true);
+    expect(Math.hypot(ray.x - water[0], ray.z - water[1])).toBeLessThan(.02);
+    expect(ray.go('lighthouse')).toBe(true);
+    arrive(ray);
+    expect(ray.swim.active).toBe(false);
+    expect(ray.beacon.action(ray)).toBe('enter');
 });
 test('reduced motion follows the same waterline, then rail tops clear the hat through ascent', () => {
     const ray = swim();

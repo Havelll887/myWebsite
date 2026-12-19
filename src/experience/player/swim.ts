@@ -1,12 +1,12 @@
 import { MathUtils, Vector2, Vector3, Vector4 } from 'three';
-import { ground, shore, type XZ } from '../world/land';
+import { seabed, shore, terrainBounds, type XZ } from '../world/land';
 import { ladder, lowTarget, onPier, pier } from '../world/pier';
-import { waterLevel } from '../world/tide';
+import { overWaterMesh, waterLevel } from '../world/tide';
+import { rockCover } from '../world/cliff';
 import { berth, bearingDelta } from './navigation';
 import type { Companion } from './motion';
 
 const { clamp, damp, lerp, smoothstep } = MathUtils;
-const north = -45, south = 9, west = -40;
 // 65 cm brim plus forward head travel during a stroke.
 const gap = 1.08;
 const upper = pier.z - pier.halfWidth - gap, lower = pier.south + gap;
@@ -26,7 +26,7 @@ const exclusion = [
     [outer, berth.x + 2.8 + gap, upper, berth.z + 1.25 + gap],
 ];
 export function inBay(x: number, z: number) {
-    if (x < west || z < north || z > south || x > shore(z) + .25) return false;
+    if (!overWaterMesh(x, z) || seabed(x, z) > .09) return false;
     return !exclusion.some(([l, r, n, s]) => x > l && x < r && z > n && z < s);
 }
 
@@ -42,8 +42,10 @@ export function waterCrossing(x: number, z: number, a: number, b: number) {
         const exit = Math.min(((dx > 0 ? r : l) - x) / dx, ((dz > 0 ? s : n) - z) / dz);
         if (enter < exit) return false;
     }
-    const count = Math.ceil(Math.abs(b - z) / .1);
-    for (let i = 1; i < count; i++) if (lerp(x, a, i / count) > shore(lerp(z, b, i / count)) + .25) return false;
+    if (Math.max(x, a) < terrainBounds.west || Math.max(z, b) < terrainBounds.north ||
+        Math.min(z, b) > terrainBounds.south) return true;
+    const count = Math.ceil(Math.hypot(a - x, b - z) / .1);
+    for (let i = 1; i < count; i++) if (seabed(lerp(x, a, i / count), lerp(z, b, i / count)) > .09) return false;
     return true;
 }
 
@@ -51,10 +53,15 @@ export function waterCrossing(x: number, z: number, a: number, b: number) {
 // returning from the inner bay stay on the same side of the bridge.
 export function beachEntry(x: number, z: number, returning = false): XZ {
     let best = Infinity, point = shallows;
-    for (let b = north + .5; b < south; b += .25) {
+    for (let b = terrainBounds.north + .5; b < terrainBounds.south; b += .25) {
         if (b > upper - .25 && b < lower + .25) continue;
         if (returning && x > outer && (b - pier.z) * (z - pier.z) < 0) continue;
         const a = shore(b) - .6;
+        // Choose a beach for an automatic land/water transfer. A point at
+        // the bottom of a cliff fissure may be wet but inaccessible on foot.
+        if (rockCover(-.6, b) > .05) continue;
+        const bed = seabed(a, b);
+        if (bed < -.19 || bed > .03 || !inBay(a, b)) continue;
         const distance = (x - a) ** 2 + (z - b) ** 2;
         if (distance < best) {
             best = distance;
@@ -168,7 +175,7 @@ export class Swim {
         if (!this.active) return;
         const { x, z, speed } = ray;
         this.level = waterLevel(x, z, this.time);
-        const bed = ground(x, z);
+        const bed = seabed(x, z);
         const depth = this.level - bed;
         this.depth = damp(this.depth, depth, 8, dt);
         this.wet = 5;
@@ -280,7 +287,7 @@ export class Swim {
         ray.brake();
         ray.gait.reset();
         if (from.down) {
-            this.depth = this.level - ground(ray.x, ray.z);
+            this.depth = this.level - seabed(ray.x, ray.z);
             this.afloat = true;
             this.held = 0;
             this.splash(ray, 0, 0, 1);

@@ -1,12 +1,12 @@
 import { Box3, BufferGeometry, Camera, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3 } from 'three';
 import type { Fixture } from '../world/fixtures';
-import { onBoards, surface, tower, type XZ } from '../world/land';
-import { clearance, walkingTarget } from './motion';
+import { onBoards, seabed, surface, tower, type XZ } from '../world/land';
+import { walkingTarget } from './motion';
 import { waterLevel } from '../world/tide';
 import { inBay } from './swim';
 import { ladder } from '../world/pier';
 
-export type Selection = Fixture | 'dock' | 'ladder' | XZ | { water: XZ } | 'edge' | 'blocked' | 'halt';
+export type Selection = Fixture | 'dock' | 'ladder' | XZ | { water: XZ } | 'blocked' | 'halt';
 
 // The gaps between the two thin rails count as a tap while within reach.
 const grips = new Box3(
@@ -101,9 +101,8 @@ export function pick(
     if (kind === 'edge' && Math.hypot(x - tower.x, z - tower.z) < 2.2)
         return [tower.x + 1.5, tower.z + 2.55];
     if (kind === 'water') {
-        if (inBay(x, z) && surface(x, z) < -.19) return { water: [x, z] };
-        if (clearance(x, z) < 0) return 'edge';
-        if (surface(x, z) >= -0.19) return walkingTarget(x, z) ?? 'blocked';
+        if (inBay(x, z) && seabed(x, z) < -.19) return { water: [x, z] };
+        if (seabed(x, z) >= -0.19) return walkingTarget(x, z) ?? 'blocked';
         return 'blocked';
     }
     if (kind === 'solid') return null;
@@ -120,7 +119,6 @@ export function pick(
         return walkingTarget(x, z) ?? 'blocked';
     }
     if (kind === 'land' || kind === 'pier') {
-        if (clearance(x, z) < 0) return 'edge';
         return walkingTarget(x, z) ?? 'blocked';
     }
     return kind;
