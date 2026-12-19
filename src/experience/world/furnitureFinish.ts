@@ -69,6 +69,7 @@ const finish: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
         outgoingLight+=metal*(1.-roughnessFactor)*(.22+1.06*windowBand+.44*rim*rim)*(.6+.4*cabinDay);
         outgoingLight+=diffuseColor.rgb*rim*rim*(.08+.15*cabinDay);
         outgoingLight*=.65+.35*smoothstep(.33,.52,q.y);
+        if(q.x>11.6 && q.z> -3.09 && q.z<5.41) outgoingLight*=1.-.74*cinemaDim;
         #include <opaque_fragment>
         `
     );

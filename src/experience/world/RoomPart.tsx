@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { OptionalPart } from '../OptionalPart';
 import { useThree } from '@react-three/fiber';
 import { type Group, type Material, Texture } from 'three';
 
@@ -73,5 +74,5 @@ function Prepared({ children }: { children: ReactNode }) {
 
 // Each boundary waits for its own GLB or maps. One slow room cannot block the rest.
 export function RoomPart({ children }: { children: ReactNode }) {
-    return <Suspense fallback={null}><Prepared>{children}</Prepared></Suspense>;
+    return <OptionalPart><Prepared>{children}</Prepared></OptionalPart>;
 }

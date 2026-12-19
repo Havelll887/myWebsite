@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { BufferGeometry, Float32BufferAttribute, MathUtils } from 'three';
+import { BufferGeometry, Float32BufferAttribute, MathUtils, Mesh, MeshStandardMaterial, RingGeometry } from 'three';
+import type { BaySound } from '../sound';
 import { BayModel } from '../models';
 import type { DriveSession } from '../player/Driver';
 import { studio } from './land';
-import { layout, reading } from './studioPlan';
+import { archivePlan, layout, reading } from './studioPlan';
 import { cabinDaylight } from './bayTime';
 import { dioramaSteps, type createDiorama } from './diorama';
 import { dioramaPlan } from './diorama/plan';
@@ -38,6 +39,7 @@ function furnitureContacts() {
     for (const { x, z, rx, rz } of Object.values(reading)) patch(x, z, rx - .12, rz - .1, .35, .5);
     patch(15.79, 1.06, 1.43, .96, .52, .67);
     patch(15.81, -2.61, 2.34, .22, .28, .57);
+    patch(archivePlan.x, archivePlan.z, 1.14, .25, .25, .62);
     patch(9.4, 4.855, 1.07, .18, .35, .57);
     patch(-5.98, -6.90, .42, .33, .48, .45);
     patch(-6.13, -9.01, .42, .33, .48, .45);
@@ -51,11 +53,41 @@ function furnitureContacts() {
 
 // The wall gets the second interval, between decor and capture.
 const pieces = ['desk', 'decor', null, 'capture'];
-type Props = { session: Pick<DriveSession, 'ray' | 'paused'>; english: boolean };
+type Props = { session: Pick<DriveSession, 'ray' | 'paused' | 'reduced'>; english: boolean };
 
-function Furniture({ name }: { name: string }) {
+function Furniture({ name, sound, session }: { name: string; sound: BaySound; session: Props['session'] }) {
     const { scene } = useLoader(BayModel, 'cabin-' + name);
-    return <primitive object={useFurnishedModel(scene)} dispose={null} />;
+    const root = useFurnishedModel(scene);
+    const disk = useMemo(() => root.getObjectByName('FrontWindowVinyl'), [root]);
+    const label = useMemo(() => disk && new Mesh(new RingGeometry(.006, .034, 32),
+        new MeshStandardMaterial({ roughness: .67 })), [disk]);
+    const previous = useRef(sound.music.record);
+    const swap = useRef(1);
+    useFrame((_, dt) => {
+        if (!disk || !label) return;
+        const { record, playing } = sound.music;
+        if (record !== previous.current) {
+            swap.current = 0;
+            previous.current = record;
+        }
+        swap.current = session.reduced ? 1 : Math.min(1, swap.current + dt*1.65);
+        const t = swap.current;
+        disk.position.y = .87 + .136*Math.sin(Math.PI*t);
+        if (t >= .5) label.material.color.set({ bay: '#c76038', prelude: '#38897e', joy: '#edb64c' }[record]);
+        if (!session.reduced && playing && !sound.muted && !sound.screening) disk.rotation.y -= dt*3.49;
+    });
+    useLayoutEffect(() => {
+        if (!disk || !label) return;
+        label.rotation.x = -Math.PI/2;
+        label.position.y = .01;
+        disk.add(label);
+        return () => {
+            disk.remove(label);
+            label.material.dispose();
+            label.geometry.dispose();
+        };
+    }, [disk, label]);
+    return <primitive object={root} dispose={null} />;
 }
 
 function City({ session, english, city }: Props & { city: ReturnType<typeof createDiorama> }) {
@@ -86,7 +118,7 @@ function City({ session, english, city }: Props & { city: ReturnType<typeof crea
     return <primitive object={city.root} dispose={null} />;
 }
 
-export function CabinFittings({ stage, ...props }: Props & { stage: number }) {
+export function CabinFittings({ stage, sound, ...props }: Props & { stage: number; sound: BaySound }) {
     const contacts = useMemo(furnitureContacts, []);
     useEffect(() => () => contacts.dispose(), [contacts]);
     const [approaching, setApproaching] = useState(false);
@@ -101,7 +133,7 @@ export function CabinFittings({ stage, ...props }: Props & { stage: number }) {
         <>
             {pieces.slice(0, stage + 1).map(name => name && (
                 <RoomPart key={name}>
-                    <Furniture name={name} />
+                    <Furniture name={name} sound={sound} session={props.session} />
                 </RoomPart>
             ))}
             {city && <RoomPart><City {...props} city={city} /></RoomPart>}

@@ -6,7 +6,7 @@ import { noiseGLSL } from './Ocean';
 import { lanterns } from './furnish';
 import { bindDaylight, cabinLight, lampCycle, windowLight } from './cabinLight';
 import { baySun } from './daylight';
-import { cabinDaylight } from './bayTime';
+import { cabinDaylight, cinemaDim } from './bayTime';
 import { reading } from './studioPlan';
 
 const finish = surfaceMap();
@@ -126,6 +126,7 @@ export const timberShader: MeshLambertMaterial['onBeforeCompile'] = (shader) => 
         if(q.x>11.6 && q.z>=-3.09 && q.z<5.41 && q.x<18.72)
             outgoingLight+=sconce(q)*vec3(.44,.17,.036);
         #endif
+        if(q.x>11.6 && q.z>=-3.09 && q.z<5.41 && q.x<18.72) outgoingLight*=1.-.81*cinemaDim;
         #ifdef BAY_FURNITURE
         if(q.z< -9.57 && q.x>.6 && (q.x<7.7 || (q.x>8.9 && q.x<10.07))){
             float shelfY=fract((q.y-.45)/.512);
@@ -214,7 +215,7 @@ function glowGeometry() {
 
 export function LampGlows() {
     const glows = useMemo(glowGeometry, []);
-    const uniforms = useMemo(() => ({ cabinDay: cabinDaylight }), []);
+    const uniforms = useMemo(() => ({ cabinDay: cabinDaylight, cinemaDim }), []);
     useEffect(() => () => glows.dispose(), [glows]);
     return (
         <mesh geometry={glows} renderOrder={3}>
@@ -225,8 +226,11 @@ export function LampGlows() {
                 blending={AdditiveBlending}
                 vertexShader={`
                     attribute vec4 offset;
+                    varying float theatre;
                     varying vec2 radial;
                     void main(){
+                        vec3 q=position-vec3(${studio.x},${studio.floor},${studio.z});
+                        theatre=float(q.x>11.6 && q.z> -3.09 && q.z<5.41);
                         radial=offset.xy;
                         vec4 center=modelViewMatrix*vec4(position,1.);
                         center.xy+=radial*offset.z;
@@ -236,11 +240,12 @@ export function LampGlows() {
                 `}
                 fragmentShader={`
                     ${lampCycle}
+                    varying float theatre;
                     varying vec2 radial;
                     void main(){
                         float r=dot(radial,radial);
                         float glow=.34*exp2(-21.*r)+.17*exp2(-6.6*r);
-                        gl_FragColor=vec4(1.,.52,.133,glow*lampPower());
+                        gl_FragColor=vec4(1.,.52,.133,glow*lampPower()*(1.-.96*cinemaDim*theatre));
                     }
                 `}
             />

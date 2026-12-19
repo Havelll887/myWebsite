@@ -57,7 +57,7 @@ function Sunlight({ time, resolution }: { time: BayTime; resolution: number }) {
 
 const Studio = lazy(() => retry(() => import('./world/Studio')));
 
-function Interior({ session, english }: Pick<DriveProps, 'session'> & { english: boolean }) {
+function Interior({ session, sound, english }: Pick<DriveProps, 'session' | 'sound'> & { english: boolean }) {
     const [requested, requestRoom] = useState(false);
     useFrame(() => {
         if (requested) return;
@@ -67,7 +67,7 @@ function Interior({ session, english }: Pick<DriveProps, 'session'> & { english:
     // The deck chairs and furniture behind the windows remain visible from the coast.
     return requested ? (
         <OptionalPart>
-            <Studio session={session} english={english} />
+            <Studio session={session} sound={sound} english={english} />
         </OptionalPart>
     ) : null;
 }
@@ -118,7 +118,7 @@ export default function Experience({ ready, paused, english, ...props }: DrivePr
                 <OptionalPart><Grove /></OptionalPart>
                 <Meadow density={detail.grass} />
                 <Driver {...props} />
-                {ready && <Interior session={props.session} english={english} />}
+                {ready && <Interior session={props.session} sound={props.sound} english={english} />}
             </Canvas>
         </div>
     );

@@ -50,6 +50,7 @@ export class BayTime {
 
 // One daylight weight for the exterior rig, the glazing and the cabin lights.
 export const cabinDaylight = { value: 1 };
+export const cinemaDim = { value: 0 };
 export function daylightAt(hours: number) {
     const t = Math.max(0, Math.min(1, (hours - 5) / 2, (19.5 - hours) / 3));
     return t * t * (3 - 2 * t);

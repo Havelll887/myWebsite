@@ -1,6 +1,6 @@
 import type { MeshLambertMaterial } from 'three';
 import { noiseGLSL } from './Ocean';
-import { cabinDaylight } from './bayTime';
+import { cabinDaylight, cinemaDim } from './bayTime';
 
 type Modify = MeshLambertMaterial['onBeforeCompile'];
 
@@ -8,6 +8,7 @@ type Modify = MeshLambertMaterial['onBeforeCompile'];
 // the lamps on through twilight and switch off the last glow in daylight.
 export const lampCycle = `
 uniform float cabinDay;
+uniform float cinemaDim;
 float lampPower() {
     return 1.-smoothstep(.39,.97,cabinDay);
 }
@@ -15,15 +16,19 @@ float lampPower() {
 
 export function bindDaylight(shader: Parameters<Modify>[0], extra = '') {
     shader.uniforms.cabinDay = cabinDaylight;
+    shader.uniforms.cinemaDim = cinemaDim;
     shader.fragmentShader = lampCycle + extra + shader.fragmentShader;
 }
 
 export const shadeLamps: Modify = (shader) => {
     bindDaylight(shader);
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.vertexShader = 'varying float theatre;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\ntheatre=float(position.x>11.6 && position.z> -3.09 && position.z<5.41);'
+    );
+    shader.fragmentShader = 'varying float theatre;\n' + shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-        outgoingLight*=mix(vec3(.37,.49,.68),vec3(1.),lampPower());
+        outgoingLight*=mix(vec3(.37,.49,.68),vec3(1.),lampPower())*(1.-.91*cinemaDim*theatre);
         #include <opaque_fragment>
         `
     );
@@ -192,6 +197,11 @@ export const liningShader: Modify = (shader) => {
             outgoingLight*=vec3(.72,.73,.88)+.083*fibre;
             outgoingLight+=amber*(pictureWash(q)*.85+lampPower()*(.063+.075*pool((q.xy-vec2(9.,2.3))*.74)));
             outgoingLight*=contact;
+        } else if(q.x>13.09 && q.z< -3.28 && q.z> -3.3 && N.z<-.9){
+            vec2 art=max(abs(q.xy-vec2(16.78,2.436))-vec2(.734,.55),0.);
+            vec2 low=max(abs(q.xy-vec2(16.822,1.35))-vec2(1.24,.051),0.);
+            vec2 high=max(abs(q.xy-vec2(14.592,2.00))-vec2(1.066,.051),0.);
+            outgoingLight*=1.-.34*pool(art*13.)-.41*(pool(low*8.)+pool(high*8.));
         } else if(q.x>12.1 && q.z>5.55 && q.z<6.4 && q.x<16.1){
             // Canvas seat and striped cushion below the two exterior lanterns.
             vec2 lamps=vec2(abs(q.x-14.11)-1.45,q.y-1.964);
@@ -200,6 +210,7 @@ export const liningShader: Modify = (shader) => {
         } else if(q.x>12.94 && q.z>=-3.09 && q.z<5.39 && q.x<18.73){
             outgoingLight*=vec3(.62,.75,.89)+fibre*.15;
             outgoingLight+=sconce(q)*vec3(.69,.315,.069);
+            outgoingLight*=1.-.86*cinemaDim;
         }
         #include <opaque_fragment>
         `
