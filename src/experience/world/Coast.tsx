@@ -7,7 +7,8 @@ import { staticRaycast } from '../player/picking';
 import { furnish, lanterns, plants } from './furnish';
 import { Cabin } from './Cabin';
 import type { DriveSession } from '../player/Driver';
-import { cottage, dock, ladderRails, landmarks } from './architecture';
+import { cottage, distantLight, dock, ladderRails, landmarks } from './architecture';
+import { Lighthouse } from './Lighthouse';
 import { ladder } from './pier';
 import { hamlet, terrainChunks } from './land';
 import { Dayboat } from './Dayboat';
@@ -140,6 +141,9 @@ export function Coast({ session, tier, ready }: { session: DriveSession; tier: n
     const interior = useGeometry(useCallback(() => furnish(shell), [shell]));
     const village = useGeometry(cottage),
         buildings = useGeometry(landmarks);
+    const proxy = useGeometry(distantLight);
+    const distant = useRef<Mesh>(null!);
+    useFrame(() => { distant.current.visible = !session.lighthouseReady; });
     return (
         <>
             <mesh geometry={ground} raycast={staticRaycast(ground)} userData={{ bayHit: 'land' }} receiveShadow>
@@ -156,13 +160,17 @@ export function Coast({ session, tier, ready }: { session: DriveSession; tier: n
             <mesh geometry={rails} ref={handles} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
                 <meshPhongMaterial vertexColors shininess={48} />
             </mesh>
-            <mesh geometry={buildings} userData={{ bayHit: 'edge' }} castShadow receiveShadow>
+            <mesh geometry={buildings} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors />
             </mesh>
+            <mesh ref={distant} geometry={proxy} userData={{ bayHit: 'lighthouse' }}>
+                <meshLambertMaterial vertexColors />
+            </mesh>
+            {ready && <OptionalPart><Lighthouse session={session} /></OptionalPart>}
             {hamlet.map((h, i) => (
                 <mesh
                     key={i}
-                    userData={{ bayHit: 'edge' }}
+                    userData={{ bayHit: 'land' }}
                     position={[h.x, h.y, h.z]}
                     scale={h.size}
                     rotation-y={h.angle}

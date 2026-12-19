@@ -21,6 +21,7 @@ import {
 import { crossesRail, dockLimits, lowTarget, pierAccess, pierTarget } from '../world/pier';
 import { footing } from './footfalls';
 import { SeaTrial } from './seaTrial';
+import { entrance, TowerVisit } from './towerVisit';
 import { beachEntry, canDescend, inBay, ladderApproach, shallows, Swim, waterCrossing } from './swim';
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
@@ -33,6 +34,7 @@ function approachPoint(id: (typeof exhibits)[number]) {
     return { x: studio.x + x, z: studio.z + z };
 }
 export const places = {
+    lighthouse: entrance,
     dock: { x: lowTarget[0], z: lowTarget[1] },
     shallows: { x: shallows[0], z: shallows[1] },
     studio: approachPoint('work'),
@@ -256,6 +258,7 @@ function jumpAim(x: number, y: number, z: number, heading: number, speed: number
 }
 
 export class Companion {
+    beacon = new TowerVisit();
     boatAsset: 'loading' | 'ready' | 'retry' = 'loading';
     trial = new SeaTrial();
     swim = new Swim();
@@ -290,6 +293,7 @@ export class Companion {
     landing = 0;
 
     get floor() {
+        if (this.beacon.active) return this.beacon.height;
         if (this.trial.active) return this.trial.height;
         if (this.swim.active) return this.swim.height;
         return ledgeAt(this.x, this.z)?.top ?? surface(this.x, this.z);
@@ -342,7 +346,7 @@ export class Companion {
         return clamp(Number(this.keys.has('KeyA')) - Number(this.keys.has('KeyD')) - this.stick.x, -1, 1);
     }
     jump() {
-        if (this.trial.active || this.swim.active || this.preparing) return false;
+        if (this.beacon.active || this.trial.active || this.swim.active || this.preparing) return false;
         if (this.airborne && !this.grace) {
             if (this.verticalSpeed >= 0 && !this.climb) return false;
             this.buffered = jumpBuffer;
@@ -469,6 +473,7 @@ export class Companion {
         this.stick = { x: 0, y: 0 };
     }
     reset() {
+        this.beacon = new TowerVisit();
         this.trial = new SeaTrial();
         this.swim = new Swim();
         this.brake();
@@ -480,7 +485,7 @@ export class Companion {
         this.cancel();
     }
     go(id: Goal) {
-        if (this.trial.active || this.swim.climbing) return false;
+        if (this.beacon.active || this.trial.active || this.swim.climbing) return false;
         if (this.swim.active) {
             const point = goalPoint(id);
             if (onPier(...point)) {
@@ -650,6 +655,7 @@ export class Companion {
         this.speed = 0;
     }
     step(dt: number) {
+        if (this.beacon.active) return this.beacon.step(this, dt, this.forward, this.left);
         if (this.trial.active) return this.trial.step(this, dt, this.forward, this.left);
         if (this.swim.climbing) return this.swim.climb(this, dt);
         const distance = this.distance, yaw = this.yaw, flying = this.airborne;

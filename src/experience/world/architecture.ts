@@ -1,6 +1,7 @@
 import { TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Batch, XYZ } from './batch';
+import beacon from './beacon.json';
 import { ground, randomSource, tower, workshop } from './land';
 import { ladder, lowPiles, pier, piles, rails } from './pier';
 
@@ -159,37 +160,36 @@ export function dock() {
     loop.dispose();
     return b.geometry();
 }
+export function distantLight() {
+    const b = new Batch();
+    const { x, z } = tower;
+    const y = ground(x, z);
+    const deck = y + beacon.steps * beacon.rise;
+    b.pole('#978776', [x, y + .23, z], 2.03, .46, 1, 24);
+    b.pole('#fff4d8', [x, (deck + y) / 2, z], 1.935, deck - y, .79, 32);
+    b.pole('#b13724', [x, y + 9.77, z], 1.634, .85, .983, 32);
+    b.pole('#923326', [x, deck - .32, z], 1.62, .41, 1.15, 32);
+    b.pole(iron, [x, deck - .07, z], 2.13, .14, 1, 32);
+    b.pole('#fff1a5', [x, deck + 1, z], 1.12, 2);
+    for (let j = 0; j < 24; j++) {
+        const a = j * Math.PI / 12, next = a + Math.PI / 12;
+        const dx = Math.sin(a), dz = Math.cos(a);
+        b.pole(iron, [x + 2.08 * dx, deck + .49, z + 2.08 * dz], .026, .98, 1, 6);
+        b.beam(iron, [x + 2.08 * dx, deck + .98, z + 2.08 * dz],
+            [x + 2.08 * Math.sin(next), deck + .98, z + 2.08 * Math.cos(next)], .055);
+        if (!(j % 2)) b.pole(iron, [x + 1.13 * dx, deck + 1, z + 1.13 * dz], .04, 2, 1, 6);
+    }
+    b.pole('#b43c26', [x, deck + 2.52, z], 1.35, 1, .13, 24);
+    b.pole(trim, [x, deck + 3.38, z], .045, .8);
+    b.ellipsoid(trim, [x, deck + 3.18, z], [.16, .16, .16]);
+    b.box('#195062', [x + .97, y + 1, z + 1.63], [1.37, 2.05, .17], [0, .53, 0]);
+    for (let j = 0; j < 3; j++)
+        b.box(iron, [x - .06, y + 3.51 + j * 2.37, z + 1.79 - j * .082], [.36, .77, .13]);
+    return b.geometry();
+}
+
 export function landmarks() {
     const b = new Batch();
-    const { x, z } = tower,
-        y = ground(x, z);
-    b.pole('#80746a', [x, y + 0.3, z], 1.93, 0.64);
-    b.pole('#fff4d8', [x, y + 4.4, z], 1.56, 8, 0.61, 24);
-    b.pole('#a33423', [x, y + 7.8, z], 1.06, 0.68, 0.96, 24);
-    b.pole('#b64629', [x, y + 6.79, z], 1.162, 1.09, 0.936, 24);
-    b.pole('#923326', [x, y + 8.09, z], 1.35, 0.53, 1.13, 24);
-    for (let j = 0; j < 20; j++) {
-        const a = (Math.PI * j) / 10;
-        const p: XYZ = [x + 1.425 * Math.sin(a), y + 8.92, z + 1.425 * Math.cos(a)];
-        b.pole(iron, p, 0.024, 0.74);
-        for (const top of [8.87, 9.284]) {
-            b.beam(
-                iron,
-                [p[0], y + top, p[2]],
-                [x + 1.425 * Math.sin(a + Math.PI / 10), y + top, z + 1.425 * Math.cos(a + Math.PI / 10)],
-                0.042
-            );
-        }
-    }
-    b.pole(iron, [x, y + 8.44, z], 1.51, 0.32);
-    b.pole('#fff1a5', [x, y + 9.24, z], 0.83, 1.53);
-    for (let i = 0; i < 10; i++)
-        b.pole(iron, [x + 0.86 * Math.sin(i * 0.628), y + 9.25, z + 0.86 * Math.cos(i * 0.628)], 0.055, 1.48);
-    b.pole('#b43c26', [x, y + 10.55, z], 1.3, 1.2, 0.12);
-    b.pole(iron, [x, y + 11.31, z], 0.06, 1.26);
-    b.ellipsoid(trim, [x, y + 11.98, z], [0.116, 0.116, 0.116]);
-    b.box(timber, [x, y + 1.42, z + 1.5], [1, 1.93, 0.23]);
-    for (let j = 0; j < 3; j++) b.box(iron, [x, y + 3.35 + j * 1.42, z + 1.34 - j * 0.1], [0.34, 0.63, 0.16]);
     const s = workshop;
     b.box('#527476', [s.x, s.floor + 1.74, s.z], [9.6, 3.8, 6.8]);
     for (let i = -4; i <= 4; i++) b.box('#2f5159', [s.x + i, s.floor + 1.85, s.z + 3.42], [0.08, 3.67, 0.1]);

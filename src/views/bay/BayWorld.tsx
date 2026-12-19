@@ -11,6 +11,7 @@ import type { BaySound } from '@/experience/sound';
 import Experience from '@/experience/Experience';
 import { DriveSession } from '@/experience/player/Driver';
 import type { TrialAction } from '@/experience/player/seaTrial';
+import type { TowerAction } from '@/experience/player/towerVisit';
 import { canDescend, ladderApproach, type WaterAction } from '@/experience/player/swim';
 import type { Destination } from '@/experience/player/motion';
 import { type Fixture } from '@/experience/world/fixtures';
@@ -151,6 +152,7 @@ export default function BayWorld({
     const [session] = useState(() => new DriveSession());
     const prompt = useRef<HTMLButtonElement>(null);
     const [trial, setTrial] = useState<TrialAction>(null);
+    const [tower, setTower] = useState<TowerAction>(null);
     const [water, setWater] = useState<WaterAction>(null);
     const [near, setNear] = useState<Fixture | null>(null);
     const [ready, loaded] = useState(false);
@@ -189,7 +191,8 @@ export default function BayWorld({
                 session.reset();
                 return;
             }
-            if (session.ray.trial.active || session.ray.swim.climbing) {
+            if (session.ray.trial.active || session.ray.swim.climbing || session.ray.beacon.active) {
+                if (session.ray.beacon.active) session.ray.beacon.leave();
                 session.onward = action;
                 return;
             }
@@ -254,6 +257,7 @@ export default function BayWorld({
                 prompt={prompt}
                 onTrial={setTrial}
                 onWater={setWater}
+                onTower={setTower}
                 onNear={setNear}
                 onReady={() => {
                     loaded(true);
@@ -267,6 +271,14 @@ export default function BayWorld({
                     {!session.ray.swim.climbing && (!trial || !['boarding', 'leaving', 'docking', 'returning'].includes(trial)) &&
                         <Stick key={session.ray.trial.active ? 'helm' : 'land'} s={session} />}
                     {trial && <BoatControls s={session} t={t.trial} action={trial} />}
+                    {tower && <div className="bay-trial">
+                        {tower !== 'enter' && <output aria-live="polite">
+                            {tower === 'gallery' ? t.tower.view : t.tower.stairs}
+                        </output>}
+                        <button className="bay-use" onClick={() => session.useTower()}>
+                            <kbd>E</kbd>{t.tower[tower]}
+                        </button>
+                    </div>}
                     {water && <div className="bay-trial" data-water={water}>
                         {water === 'climb' ?
                             <button className="bay-use" onClick={() => session.climbLadder()}>
@@ -276,7 +288,7 @@ export default function BayWorld({
                         {water === 'swim' && <button className="bay-use" onClick={() =>
                             select({ water: ladderApproach }, true)}>{t.swim.ladder}</button>}
                     </div>}
-                    {!session.ray.trial.active && !session.ray.swim.active && <button
+                    {!session.ray.beacon.active && !session.ray.trial.active && !session.ray.swim.active && <button
                         className="bay-jump"
                         aria-label={t.jump}
                         onPointerDown={(e) => {

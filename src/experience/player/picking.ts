@@ -1,10 +1,11 @@
 import { Box3, BufferGeometry, Camera, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3 } from 'three';
 import type { Fixture } from '../world/fixtures';
-import { onBoards, seabed, surface, tower, type XZ } from '../world/land';
+import { onBoards, seabed, surface, type XZ } from '../world/land';
 import { walkingTarget } from './motion';
 import { waterLevel } from '../world/tide';
 import { inBay } from './swim';
 import { ladder } from '../world/pier';
+import { entrance } from './towerVisit';
 
 export type Selection = Fixture | 'dock' | 'ladder' | XZ | { water: XZ } | 'blocked' | 'halt';
 
@@ -98,8 +99,8 @@ export function pick(
     if (!hit) return null;
     const { x, z } = hit.point;
     const kind = hit.object.userData.bayHit;
-    if (kind === 'edge' && Math.hypot(x - tower.x, z - tower.z) < 2.2)
-        return [tower.x + 1.5, tower.z + 2.55];
+    if (kind === 'lighthouse')
+        return [entrance.x, entrance.z];
     if (kind === 'water') {
         if (inBay(x, z) && seabed(x, z) < -.19) return { water: [x, z] };
         if (seabed(x, z) >= -0.19) return walkingTarget(x, z) ?? 'blocked';

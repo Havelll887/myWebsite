@@ -4,6 +4,7 @@ import { BayModel } from '../models';
 import { useBayMap } from '../textures';
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { roomCamera } from './roomCamera';
+import type { TowerAction } from './towerVisit';
 import { buildRay } from './model';
 import { Footfalls, footing } from './footfalls';
 import { Footprints } from './Footprints';
@@ -43,6 +44,7 @@ export class DriveSession {
     cameraHeight: number | null = null;
     cameraRadius: number | null = null;
     reduced = false;
+    lighthouseReady = false;
     background = false;
     resuming = false;
     orbit = 0;
@@ -73,6 +75,13 @@ export class DriveSession {
         this.releaseStick?.();
         this.ray.trial.use(this.ray);
     }
+    useTower() {
+        if (this.paused || !this.lighthouseReady) return;
+        this.visitOnArrival = this.onward = null;
+        this.releaseStick?.();
+        this.ray.beacon.use(this.ray);
+        this.cameraHeight = this.cameraRadius = null;
+    }
     jump() {
         if (!this.paused && this.ray.jump()) this.visitOnArrival = null;
     }
@@ -95,6 +104,7 @@ export type DriveProps = {
     prompt: RefObject<HTMLButtonElement>;
     onTrial: (action: TrialAction) => void;
     onWater: (action: WaterAction) => void;
+    onTower: (action: TowerAction) => void;
     onNear: (id: Fixture | null) => void;
     onVisit: (id: Fixture) => void;
     onPick: (selection: Selection, confirmed: boolean) => void;
@@ -108,6 +118,19 @@ const directions: Record<string, string> = {
 
 function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt: number) {
     const { x, z } = s.ray;
+    const beacon = s.ray.beacon;
+    const baseFov = 62 + 12 * clamp((1.59 - camera.aspect) / .48, 0, 1);
+    const targetFov = beacon.active ? Math.max(76, baseFov) : baseFov;
+    if (camera.fov !== targetFov) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+    }
+    if (beacon.active) {
+        camera.position.set(x, beacon.height + 1.29, z);
+        camera.rotation.set(clamp(beacon.pitch + beacon.tilt, -1.28, 1.23), beacon.yaw + beacon.look, 0, 'YXZ');
+        camera.updateMatrixWorld();
+        return false;
+    }
     const { trial } = s.ray;
     const detail = instrumentView(s.cameraYaw, s.pitch, s.zoom, trial.helmView);
     const heading = trial.boat.yaw;
@@ -157,6 +180,7 @@ export function Driver({
     prompt,
     onTrial,
     onWater,
+    onTower,
     onNear,
     onPick,
 }: DriveProps) {
@@ -170,6 +194,7 @@ export function Driver({
     const anchor = useMemo(() => new Vector3(), []);
     const lastTrial = useRef<TrialAction>(null);
     const lastWater = useRef<WaterAction>(null);
+    const lastTower = useRef<TowerAction>(null);
     const previous = useRef<Fixture | null>(null);
     const drawn = useRef(false);
     const loaded = useRef(false);
@@ -222,13 +247,16 @@ export function Driver({
             tap = null;
             taps.clear();
             const pinch = pointers.size === 2 ? separation() : 0;
-            if (pointers.size === 1) {
+            if (pointers.size === 1 && ray.beacon.active) {
+                ray.beacon.look -= (e.clientX - a.x) * .006;
+                ray.beacon.tilt = clamp(ray.beacon.tilt - (e.clientY - a.y) * .004, -1.15, 1.15);
+            } else if (pointers.size === 1) {
                 s.cameraYaw -= (e.clientX - a.x) * 0.006;
                 s.pitch = clamp(s.pitch + (e.clientY - a.y) * 0.004, 0.18, 1.36);
             }
             a.x = e.clientX;
             a.y = e.clientY;
-            if (pinch) s.zoom = clamp((s.zoom * pinch) / Math.max(1, separation()), 2.35, 11);
+            if (pinch && !ray.beacon.active) s.zoom = clamp((s.zoom * pinch) / Math.max(1, separation()), 2.35, 11);
         };
         const up = (e: PointerEvent) => {
             if (!pointers.has(e.pointerId)) return;
@@ -241,7 +269,7 @@ export function Driver({
             pointers.delete(e.pointerId);
             s.dragging = pointers.size > 0;
             s.orbit = 1.8;
-            if (!click || s.paused || ray.trial.active || ray.swim.climbing) {
+            if (!click || s.paused || ray.beacon.active || ray.trial.active || ray.swim.climbing) {
                 taps.clear();
                 return;
             }
@@ -256,6 +284,7 @@ export function Driver({
         const wheel = (e: WheelEvent) => {
             if (s.paused || e.ctrlKey) return;
             e.preventDefault();
+            if (ray.beacon.active) return;
             taps.clear();
             s.orbit = 2.5;
             s.zoom = clamp(s.zoom * Math.exp(e.deltaY * 0.001), 2.35, 11);
@@ -308,7 +337,8 @@ export function Driver({
                 if (code === 'KeyR') s.reset();
                 if (code === 'KeyF' && canDescend(ray)) s.climbLadder();
                 if (code === 'KeyE') {
-                    if (ray.trial.action(ray)) s.useBoat();
+                    if (ray.beacon.action(ray)) s.useTower();
+                    else if (ray.trial.action(ray)) s.useBoat();
                     else if (ray.swim.action(ray) === 'climb') s.climbLadder();
                 }
                 if (code === 'KeyE' && ray.near) {
@@ -317,6 +347,7 @@ export function Driver({
                     onPick(ray.near, true);
                 }
                 if (code === 'Escape') {
+                    if (ray.beacon.active && ray.beacon.action(ray) !== 'gallery') ray.beacon.stopped = true;
                     if (ray.trial.active) s.cancelBoat();
                     s.onward = null;
                     s.visitOnArrival = null;
@@ -396,6 +427,8 @@ export function Driver({
         water.reduced = s.reduced;
         const stroke = Math.floor(water.phase - .28);
         const mount = water.progress;
+        ray.beacon.reduced = s.reduced;
+        const tread = ray.beacon.tread;
         for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
         water.time = clock.elapsedTime;
         const boat = ray.trial;
@@ -408,7 +441,7 @@ export function Driver({
             }
         } else {
             sound.motor(0, 0);
-            if (s.onward && !water.climbing) {
+            if (s.onward && !water.climbing && !ray.beacon.active) {
                 if (ray.go(s.onward) && s.onward === 'clock') s.visitOnArrival = 'clock';
                 s.onward = null;
             }
@@ -417,6 +450,7 @@ export function Driver({
         s.doors.step(ray.x - studio.x, ray.z - studio.z, dt);
         const boards = onBoards(ray.x, ray.z);
         const landed = ray.landing > landing;
+        if (tread !== ray.beacon.tread) sound.step('wood');
         if (water.afloat && water.effort > .2 && stroke !== Math.floor(water.phase - .28)) sound.step('stroke');
         if (mount && !water.climbing) sound.step(water.active ? 'water' : 'wood');
         else if (water.climbing && ((mount < .16 && water.progress >= .16 && !water.descending) ||
@@ -435,6 +469,11 @@ export function Driver({
             if (at === goal) onVisit(at);
         }
         const trial = ray.trial.action(ray);
+        const tower = s.lighthouseReady ? ray.beacon.action(ray) : null;
+        if (tower !== lastTower.current) {
+            lastTower.current = tower;
+            onTower(tower);
+        }
         const action = water.action(ray);
         if (action !== lastWater.current) {
             lastWater.current = action;

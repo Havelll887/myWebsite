@@ -71,7 +71,11 @@ const zh = {
         },
     ],
     explore: '让 Ray 带路',
-    go: { studio: '去工作室', dock: '去码头', shallows: '回到浅滩', clock: '去落地钟旁' },
+    go: { studio: '去工作室', dock: '去码头', shallows: '回到浅滩', clock: '去落地钟旁', lighthouse: '去灯塔' },
+    tower: {
+        enter: '进入灯塔并登顶', return: '转身下塔', resume: '继续走', gallery: '下塔', ascend: '转身上楼',
+        view: '左右移动绕外廊 · 拖动环视', stairs: '塔内旋梯 · 拖动环视',
+    },
     swim: {
         wade: '涉水中', swim: '松开漂浮 · 双击水面游动', climb: '上岸', climbing: '正在攀梯', descending: '沿梯下水', ladder: '游向爬梯',
         help: '从沙滩向海里走，水深后会自动游泳。双击陆地或水面，Ray 会自动走到目标或游过去。低台按 F 或点爬梯下水，游到梯口按 E 上岸。低台按 E 登船，航行时按 E 返航，靠稳后再按 E 下船。',
@@ -167,7 +171,11 @@ const en: typeof zh = {
         },
     ],
     explore: 'Follow Ray',
-    go: { studio: 'Visit the studio', dock: 'Visit the pier', shallows: 'Back to shallows', clock: 'Walk to the clock' },
+    go: { studio: 'Visit the studio', dock: 'Visit the pier', shallows: 'Back to shallows', clock: 'Walk to the clock', lighthouse: 'Visit the lighthouse' },
+    tower: {
+        enter: 'Climb the lighthouse', return: 'Head back down', resume: 'Continue', gallery: 'Go down', ascend: 'Head back up',
+        view: 'Move sideways to walk around · Drag to look', stairs: 'Spiral stairs · Drag to look',
+    },
     swim: {
         wade: 'Wading', swim: 'Release to float · Double-tap to swim', climb: 'Climb out',
         climbing: 'Climbing', descending: 'Climbing down', ladder: 'Swim to ladder',
