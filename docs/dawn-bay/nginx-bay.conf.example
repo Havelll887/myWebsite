@@ -1,0 +1,21 @@
+# 海湾站点的可选配置，合并到现有 server 块中，保留原来的 root、端口和 TLS 设置。
+# 若已有对应 location，请合并规则，避免重复定义。先用 nginx -t 检查配置。
+# 发布时先上传资源，最后替换 index.html，保留旧版带哈希的文件供已打开的页面继续使用。
+
+gzip on;
+gzip_vary on;
+gzip_min_length 1024;
+gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+
+location = /index.html {
+    expires -1;
+}
+
+# 构建产物中 /static/ 下的文件名包含内容哈希。
+# 缺失的分块必须返回 404，避免把首页 HTML 当作 JS 或模型返回。
+location ^~ /static/ {
+    try_files $uri =404;
+    expires 365d;
+    # 若 Nginx 缺少 gzip_static 模块，可去掉下一行，使用上面的动态压缩。
+    gzip_static on;
+}

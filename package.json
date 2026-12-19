@@ -28,6 +28,7 @@
     "dev": "craco start",
     "serve": "craco start",
     "build": "craco build",
+    "postbuild": "node scripts/prepare-static.cjs",
     "test": "craco test",
     "eject": "react-scripts eject"
   },
