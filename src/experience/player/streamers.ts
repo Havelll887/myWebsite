@@ -1,5 +1,5 @@
 import { BufferAttribute, DynamicDrawUsage, PlaneGeometry, Sphere, Vector3 } from 'three';
-import { clamp, ledgeAt, surface, studioShell, furniture } from '../world/land';
+import { clamp, ledgeAt, smooth, surface, studioShell, furniture } from '../world/land';
 import { wrap } from './motion';
 
 const segments = 20;
@@ -40,6 +40,64 @@ export function streamer(side: number) {
         phase = 0,
         flutter = 0;
     const rolled = new Vector3();
+    // The pack pin is in front of the rounded backrest. Lay the silk over
+    // the narrow top first, then let the loose end fall behind the chair.
+    const lip = 10;
+    const tail = local.map(() => ({ p: new Vector3(), v: new Vector3(), last: new Vector3() }));
+    let draped = false;
+    function seatCloth(seat: number, wind: number, turn: number, offset: number, dt: number) {
+        const n = Math.max(1, Math.ceil(Math.min(dt, .12) * 120));
+        const h = Math.max(.0001, Math.min(dt / n, 1 / 120));
+        phase += dt * (1.65 + wind * 9);
+        flutter = wind;
+        local[0].set(side * .258, .762, -.439);
+        for (let i = 1; i <= lip; i++) {
+            const u = (i - .5) / lip;
+            const slope = (.93 - offset * 6) * (1 - smooth(u, .06, .54)) - 1.07 * smooth(u, .68, 1.04);
+            const fold = -Math.PI / 2 + seat * (Math.PI / 2 + slope);
+            delta.set(-side * seat * (side > 0 ? .26 : .11) * (1 - u * .64), sin(fold), -cos(fold));
+            local[i].copy(local[i - 1]).addScaledVector(delta.normalize(), length);
+        }
+        const support = local[lip];
+        if (!draped) {
+            for (let i = lip + 1; i <= segments; i++) {
+                tail[i].p.set(0, -length * (i - lip), 0);
+                tail[i].v.setScalar(0);
+            }
+        }
+        draped = true;
+        // Work relative to the rear contact so translation of the boat
+        // cannot kick the free cloth. Only airflow and turns lift the ends.
+        for (let s = 0; s < n; s++) {
+            for (let i = lip + 1; i <= segments; i++) {
+                const { p, v, last } = tail[i];
+                const u = (i - lip) / (segments - lip);
+                const billow = sin(phase - 4.8 * u + side);
+                last.copy(p);
+                v.x += h * seat * (1.26 * cos(phase * .61 - 2.4 * u) + .66 * side + 9 * turn + 3 * wind * billow);
+                v.y += h * (-9.81 + wind * wind * (6.1 + 9.5 * billow * u));
+                v.z -= h * seat * (1.85 + 1.35 * billow + wind * (13.5 + 6.3 * billow));
+                v.multiplyScalar(1 / (1 + h * (4.5 + v.length())));
+                p.addScaledVector(v, h);
+            }
+            for (let pass = 0; pass < 9; pass++) {
+                for (let i = lip + 1; i <= segments; i++) {
+                    const a = tail[i - 1].p, b = tail[i].p;
+                    delta.subVectors(b, a);
+                    delta.multiplyScalar(1 - length / Math.max(.000001, delta.length()));
+                    if (i > lip + 1) a.addScaledVector(delta, .5);
+                    b.addScaledVector(delta, i === lip + 1 ? -1 : -.5);
+                    b.z = Math.min(b.z, -.018 * seat * Math.min(1, (i - lip) / 3));
+                }
+            }
+            for (let i = lip + 1; i <= segments; i++) {
+                const { p, v, last } = tail[i];
+                v.subVectors(p, last).multiplyScalar(1 / h).clampLength(0, 4);
+                local[i].copy(support).add(p);
+                local[i].y = Math.max(.09, local[i].y);
+            }
+        }
+    }
     function anchor(p: Vector3, origin: Vector3, c: number, s: number) {
         p.set(
             origin.x + c * side * 0.258 - s * 0.439,
@@ -47,7 +105,8 @@ export function streamer(side: number) {
             origin.z - s * side * 0.258 - c * 0.439
         );
     }
-    function update(dt: number, yaw: number, x: number, y: number, z: number) {
+    function update(dt: number, yaw: number, x: number, y: number, z: number,
+        aboard?: { seat: number; speed: number; turn?: number; pinY?: number }, water?: number) {
         target.set(x, y, z);
         if (lastYaw === undefined || last.distanceToSquared(target) > 2 || dt > 0.28) {
             last.copy(target);
@@ -66,13 +125,13 @@ export function streamer(side: number) {
         const speed = travel / Math.max(0.0001, dt);
         const vertical = Math.abs(y - last.y) / Math.max(0.0001, dt);
         still = speed < 0.025 && vertical < 0.05 && Math.abs(turn) < 0.0015 ? Math.min(still + dt, 1) : 0;
-        const settle = clamp((still - 0.16) / 0.72, 0, 1);
+        const settle = water === undefined ? clamp((still - 0.16) / 0.72, 0, 1) : 0;
         const steps = Math.max(1, Math.ceil(Math.min(dt, 0.12) * 120));
         const h = clamp(dt / steps, 0.0001, 1 / 120);
-        const nearby = studioWalls.filter(
+        const nearby = aboard ? [] : studioWalls.filter(
             (w) => Math.abs(w.x - x) < w.rx + 1.65 && Math.abs(w.z - z) < w.rz + 1.65
         );
-        for (let step = 1; step <= steps && settle < 1; step++) {
+        for (let step = 1; step <= steps && !aboard && settle < 1; step++) {
             flutter += (Math.min(1, speed / 4) ** 2 - flutter) * (1 - Math.exp(-h * 12));
             phase += h * (6 + 2.65 * Math.min(4.5, speed));
             const f = step / steps,
@@ -95,7 +154,9 @@ export function streamer(side: number) {
                 const crosswind = h * pressure * 6.2 * cos(ripple * 0.74);
                 v.x += c * crosswind;
                 v.z -= s * crosswind;
-                v.multiplyScalar(1 / (1 + h * (2.25 + 1.67 * v.length())));
+                const submerged = water === undefined ? 0 : clamp((water - p.y + .02) * 9, 0, 1);
+                v.y += h * 15 * submerged;
+                v.multiplyScalar(1 / (1 + h * (2.25 + 1.67 * v.length() + 13 * submerged)));
                 p.addScaledVector(v, h);
                 const rock = ledgeAt(p.x, p.z);
                 item.floor = (rock && base.y + 0.72 >= rock.top ? rock.top : surface(p.x, p.z)) + 0.024;
@@ -146,7 +207,7 @@ export function streamer(side: number) {
         }
         // Put the chain to sleep after braking. Ignore the breathing offset so
         // intermittent floor contact cannot keep feeding energy into the tip.
-        if (settle > 0) {
+        if (!aboard && settle > 0) {
             anchor(base, target, cos(yaw), sin(yaw));
             // A wall can sit closer than the pack when backing against it.
             // Tuck the resting centreline towards the case in this situation.
@@ -183,14 +244,19 @@ export function streamer(side: number) {
             const p = chain[i].point;
             local[i].set(c * (p.x - x) - s * (p.z - z), p.y - y, s * (p.x - x) + c * (p.z - z));
         }
+        if (aboard) {
+            lastYaw = undefined;
+            seatCloth(aboard.seat, aboard.speed, aboard.turn ?? 0, aboard.pinY ?? 0, dt);
+        } else draped = false;
         // Parallel transport keeps the wide face from flipping as it drops.
-        width.set(1, 0, side * 0.15);
+        width.set(1, 0, aboard ? 0 : side * 0.15);
         for (let i = 0; i <= segments; i++) {
             const p = local[i],
                 u = i / segments;
             tangent.subVectors(local[Math.min(segments, i + 1)], local[Math.max(0, i - 1)]).normalize();
             width.addScaledVector(tangent, -width.dot(tangent)).normalize();
-            const twist =
+            const twist = aboard ? smooth(u, .44, .91) * (.29 * side + .29 * sin(phase - 4 * u + side)
+                + .54 * flutter * cos(phase - 7 * u + side)) :
                 side * (0.24 + 0.48 * flutter) * Math.min(1, u * 4) +
                 0.43 * flutter * sin(phase - 6.6 * u + side);
             rolled.copy(width).applyAxisAngle(tangent, twist);

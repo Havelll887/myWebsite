@@ -4,6 +4,8 @@ const { createCanvas, Path2D } = require('@napi-rs/canvas');
 const { writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { plate, projectCoast } = require('../../../../src/experience/world/mapwall/plan');
+const { piles, ladder } = require('../../../../src/experience/world/pier');
+const { berth } = require('../../../../src/experience/player/navigation');
 const {
     randomSource, shore, grassEdge, studio, pier, workshop, tower, paths, hamlet, stones, trees,
 } = require('../../../../src/experience/world/land');
@@ -234,16 +236,28 @@ mark(tower, () => {
     oval(-4, -165, 9, 13, '#fffde2');
 });
 mark(pier, () => {
-    const start = (pier.x - pier.entry) * 8.4, end = (pier.x - pier.end) * 8.4;
-    paint(`M-19 ${start}H19V${end}H-19Z`, '#c87d44', ink, 4);
-    for (let y = start; y < end; y += 6) {
-        paint(`M-18 ${y}h36`, null, '#7a482b', 2);
-        if (y + 3 < end) paint(`M-18 ${y + 2}h36`, null, '#ffc26c', 1.8);
+    const u = z => (z - pier.z) * 15.5, v = x => (pier.x - x) * 8.4;
+    function boards(w, e, n, s) {
+        const l = u(n), r = u(s), top = v(e), bottom = v(w);
+        paint(`M${l} ${top}H${r}V${bottom}H${l}Z`, '#c87d44', ink, 3);
+        for (let y = top + 3; y < bottom - 1; y += 6) {
+            paint(`M${l+1} ${y}H${r-1}`, null, '#7a482b', 1.6);
+            paint(`M${l+1} ${y+2}H${r-1}`, null, '#ffc26c', 1.5);
+        }
     }
-    for (const x of [-20, 20]) for (let y = end; y >= start; y -= 25) {
-        paint(`M${x} ${y}v-14`, null, ink, 8);
-        oval(x, y - 14, 4, 3, gold);
+    boards(pier.join, pier.entry, pier.z - pier.halfWidth, pier.south);
+    boards(pier.end, pier.join, pier.north, pier.south);
+    boards(pier.join, pier.join + pier.landing, pier.south, pier.south + pier.landing);
+    for (const [x, z] of piles) {
+        paint(`M${u(z)} ${v(x)}v-9`, null, ink, 5);
+        oval(u(z), v(x)-9, 3, 2.6, gold);
     }
+    at(u(ladder.z), v(ladder.x), 1, () => paint('M-5 2V-6H5V2M-5 -2H5', null, cream, 2));
+    at(u(berth.z), v(berth.x), 1, () => {
+        paint('M-16 -21H16Q20 10 0 23Q-20 10 -16 -21Z', cream, ink, 3);
+        paint('M-13 3Q0 11 13 3L11 -4Q0 2 -11 -4Z', pine, ink, 2);
+        paint('M-10 -14H10', null, gold, 4);
+    });
 });
 
 // The two small ornaments echo the moving whale on the clock and the sloop

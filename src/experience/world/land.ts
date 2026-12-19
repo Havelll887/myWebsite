@@ -1,3 +1,4 @@
+import { onPier, pier, pierHeight } from './pier';
 import { cityTable, displays, divider, exhibits, gardenEntry, lounge, layout as plan, reading } from './studioPlan';
 import { BufferAttribute, Color, MathUtils, PlaneGeometry } from 'three';
 
@@ -13,29 +14,13 @@ export function randomSource(seed: number) {
     };
 }
 
-// The mesh, tire contact, click targets and route planner share one deck footprint.
-export const pier = {
-    x: -15,
-    z: -16,
-    deck: 0.72,
-    first: -6.55,
-    planks: 42,
-    pitch: 0.274,
-    plankWidth: 0.266,
-    halfWidth: 1.155,
-    get end() {
-        return this.first - (this.planks - 1) * this.pitch - this.plankWidth / 2;
-    },
-    get entry() {
-        return this.first + this.plankWidth / 2;
-    },
-};
+export { onPier, pier };
 export const studio = { x: 11.9, z: -21.7, floor: 2.78 };
 export const workshop = { x: 23, z: -54.7, floor: 4.1 };
 export const tower = { x: -26, z: -65 };
 export const fork: XZ = [0, -5];
 export const garden = { left: 3.5, right: 30.7, back: -46.6, front: studio.z + plan.back };
-// Routes and planting at the agreed site coordinates. Northbound tracks remain scenery.
+// Keep the east road closed. Only the western trail leads to the lighthouse.
 export const paths: XZ[][] = [
     [[-1, 19], [0, 3], [0, 0], fork],
     [fork, [-1.98, -7.47], [-4.45, -10.5], [-5.7, -13.1], [-5.82, -15.4], [pier.entry, pier.z]],
@@ -99,10 +84,11 @@ export function shore(z: number) {
 }
 
 // Horizontal section from the tide line to the middle of the sand/grass blend.
-// Match the original beach at either end and give the pier a five-metre plateau.
+// Widen inland only. Keep the existing headland and the southern end of the cove.
 const naturalSand = 4.18;
 export function beachWidth(z: number) {
-    return naturalSand + (7.8 - naturalSand) * smooth(z, -30, -18) * (1 - smooth(z, -13, -2));
+    const main = 10.5 + 2 * smooth(-z, 20, 32);
+    return naturalSand + (main - naturalSand) * smooth(z, -56, -42) * (1 - smooth(z, -13, -7.5));
 }
 
 export function grassEdge(z: number) {
@@ -141,9 +127,8 @@ export function isLawn(x: number, z: number) {
 export function ground(x: number, z: number) {
     const coast = x - shore(z);
     const extra = beachWidth(z) - naturalSand;
-    // Leave the swash and the dock approach intact. The new dry shelf rises
-    // only about 10 cm before the grassy bank picks up the remaining grade.
-    const shelf = extra * smooth(coast, 3.6, 7.8) * (0.028 + 0.005 * sin(1.8 * x + 0.75 * z));
+    // Keep the original swash and a low shelf behind the landing.
+    const shelf = extra * smooth(coast, 3.6, 10.5) * (0.016 + 0.002 * sin(1.8 * x + 0.75 * z));
     const sand = clamp(0.155 * coast + 0.045 * sin(2 * x + z), -3, 0.7) + shelf;
     const hills =
         0.54 * sin(x * 0.23 + z * 0.17) + 0.43 * sin(0.37 * x - 0.14 * z) + 0.19 * cos(z * 0.63 - x * 0.5);
@@ -161,18 +146,16 @@ export function ground(x: number, z: number) {
         (1 - smooth(x, 36.5, 59)) * (1 - smooth(-z, 51.1 + bend, 67 + bend)) * (1 - smooth(z, 0, 12));
     // Keep a gentle slope on the headland beside the longer lawn. The tall
     // inland hills must not rise between the shore and the rear of the house.
-    const west = smooth(coast, 3.4 + extra, 9.85 + 0.45 * extra);
+    const bank = Math.min(9.85 + 0.65 * extra, garden.left - shore(z));
+    const west = smooth(coast, Math.min(3.4 + extra, bank - 3.6), bank);
     y = MathUtils.lerp(y, MathUtils.lerp(sand, yardHeight(x, z), west), envelope);
     y = MathUtils.lerp(y, workshop.floor, terrace(x, z, workshop.x, workshop.z, 5.1, 4));
     y = MathUtils.lerp(y, 5.8, terrace(x, z, tower.x, tower.z, 3.8, 3.8));
     if (z < -41) return gradeNorthernTrails(x, z, y);
-    const jetty = (1 - smooth(Math.abs(x + 6.1), 0.7, 2.1)) * (1 - smooth(Math.abs(z - pier.z), 1.18, 2.7));
+    const jetty = (1 - smooth(Math.abs(x + 6.1), 0.7, 2.1)) * (1 - smooth(Math.abs(z - pier.z), 1.62, 2.7));
     y = MathUtils.lerp(y, pier.deck - 0.04, jetty);
     y = MathUtils.lerp(1.58, y, smooth(hypot(x, z), 1.4, 4.6));
     return y;
-}
-export function onPier(x: number, z: number) {
-    return x >= pier.end && x <= pier.entry && Math.abs(z - pier.z) <= pier.halfWidth;
 }
 export function onBoards(x: number, z: number) {
     const u = x - studio.x,
@@ -199,8 +182,7 @@ export function surface(x: number, z: number) {
         const rug = Math.abs(x - studio.x - 4) < 2.325 && Math.abs(v + 6.72) < 1.7;
         return studio.floor + plan.level + (rug ? 0.019 : 0);
     }
-    const y = ground(x, z);
-    return onPier(x, z) ? Math.max(y, pier.deck) : y;
+    return onPier(x, z) ? pierHeight(x, z) : ground(x, z);
 }
 // Compile the surveyed polylines once. Navigation measures to the centre,
 // while the ground, grass and flowers need the nearer of the two verges.
@@ -217,8 +199,20 @@ function segments(rows: XZ[][]) {
 const approach = segments(paths.slice(0, 3));
 const workshopPath = segments([paths[4]]);
 const capePath = segments([paths[5]]);
+const beachTrail = segments([[[-13, -47], [-17, -54]]]);
+const towerTrail = capePath.slice(-2);
+export function capeClearance(x: number, z: number) {
+    // Join the sand to the last two bends. Only the apron around the
+    // tower opens out. The paths heading east remain scenery.
+    return Math.max(
+        Math.min(shore(z) + 14 - x, z + 51.5),
+        2.15 - pathDistance(x, z, beachTrail),
+        1.68 - pathDistance(x, z, towerTrail),
+        3.45 - hypot(x - tower.x, z - tower.z)
+    );
+}
 const villagePath = segments([paths[6]]);
-const hillside = [...segments([paths[3]]), ...workshopPath, ...capePath, ...villagePath];
+const hillside = [...beachTrail, ...segments([paths[3]]), ...workshopPath, ...capePath, ...villagePath];
 export const halfWidth = { approach: 1.31, hillside: 1.03 };
 function pathDistance(x: number, z: number, lines: typeof approach) {
     let best = Infinity;
@@ -250,6 +244,12 @@ function gradeNorthernTrails(x: number, z: number, y: number) {
         const shoulder = 1 - smooth(pathDistance(x, z, workshopPath), halfWidth.hillside, 2.7);
         const outside = smooth(Math.max(x - garden.right, garden.back - z), 0, 1.4);
         return MathUtils.lerp(y, grade, shoulder * outside * (1 - smooth(x, 34, 36.4)) * smooth(x, 26, 28));
+    }
+    if (z < -45 && x < -9 && z > -54) {
+        const shoulder = 1 - smooth(pathDistance(x, z, beachTrail), halfWidth.hillside, 3.8);
+        const rise = smooth(-z, 45, 54);
+        y = MathUtils.lerp(y, 0.91 + (workshop.floor - 0.96 - 0.91) * rise,
+            shoulder * smooth(-z, 45, 47.5));
     }
     if (z < -52 && x < -12) {
         const { a, b } = capePath[capePath.length - 2];
@@ -310,8 +310,8 @@ export function* terrainChunks() {
     const lawn = new Color('#517539'),
         sun = new Color('#aac745'),
         dirt = new Color('#d89b64');
-    const sand = new Color('#f4c786'),
-        shallows = new Color('#53bfc2'),
+    const sand = new Color('#f9dca7'),
+        shallows = new Color('#78dccc'),
         track = new Color('#f6ca93');
     const rng = randomSource(627),
         color = new Color();
@@ -379,7 +379,7 @@ export function intersects(x: number, z: number, b: Barrier, r: number) {
 }
 
 export const trees: XZ[] = [
-    [2.13, -43.26],
+    [1.4, -62.4],
     [32.12, -43.9],
     [37.88, -22.83],
     [7.65, -49.05],
@@ -412,13 +412,8 @@ export const stones: XZ[] = [
     [-3.6, -1.1],
     lowRock,
     highRock,
-    [-8.16, -39.52],
-    [-6.38, -39.12],
-    [-5.21, -40.32],
-    [2.53, -47.89],
     [32.36, -21.58],
     [26.43, -2.14],
-    [2.6, -48.75],
     [-15, -54.9],
 ];
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { DirectionalLight, Fog, HemisphereLight, Object3D } from 'three';
 import { Waypoint } from './player/Waypoint';
@@ -10,6 +10,8 @@ import { Meadow } from './world/Meadow';
 import { setDaylight } from './world/daylight';
 import type { BayTime } from './world/bayTime';
 import { approachingCabin, FrameBudget, initialQuality, quality } from './performance';
+import { OptionalPart } from './OptionalPart';
+import { retry } from './retry';
 
 function Sunlight({ time, resolution }: { time: BayTime; resolution: number }) {
     const key = useRef<DirectionalLight>(null!);
@@ -53,7 +55,7 @@ function Sunlight({ time, resolution }: { time: BayTime; resolution: number }) {
     );
 }
 
-const Studio = lazy(() => import('./world/Studio'));
+const Studio = lazy(() => retry(() => import('./world/Studio')));
 
 function Interior({ session, english }: Pick<DriveProps, 'session'> & { english: boolean }) {
     const [requested, requestRoom] = useState(false);
@@ -64,9 +66,9 @@ function Interior({ session, english }: Pick<DriveProps, 'session'> & { english:
     });
     // The deck chairs and furniture behind the windows remain visible from the coast.
     return requested ? (
-        <Suspense fallback={null}>
+        <OptionalPart>
             <Studio session={session} english={english} />
-        </Suspense>
+        </OptionalPart>
     ) : null;
 }
 
@@ -111,9 +113,9 @@ export default function Experience({ ready, paused, english, ...props }: DrivePr
                 <FrameLoop paused={paused && ready} ready={ready} tier={tier} change={change} />
                 <Sunlight time={props.session.time} resolution={detail.shadow} />
                 <Sky />
-                <Coast session={props.session} tier={tier} />
+                <Coast session={props.session} tier={tier} ready={ready} />
                 <Waypoint ray={props.session.ray} />
-                <Grove />
+                <OptionalPart><Grove /></OptionalPart>
                 <Meadow density={detail.grass} />
                 <Driver {...props} />
                 {ready && <Interior session={props.session} english={english} />}

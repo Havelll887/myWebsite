@@ -45,5 +45,5 @@ export function createSilhouette() {
         hidden.renderOrder = 6;
         mesh.add(hidden);
     }
-    return { outline, dispose: () => amber.dispose() };
+    return { outline, setVisible(visible: boolean) { amber.visible = visible; }, dispose: () => amber.dispose() };
 }

@@ -1,6 +1,6 @@
 import { gardenEntry, layout } from '../world/studioPlan';
 import {
-    gardenPortal, studio, studioShell, trees, stations, furniture, ground, surface, smooth, type Barrier,
+    gardenPortal, studio, tower, studioShell, trees, stations, furniture, ground, surface, smooth, type Barrier,
 } from '../world/land';
 
 const canopyRadius = 3.65;
@@ -50,6 +50,13 @@ export function roomCamera(x: number, z: number, yaw: number, pitch: number, zoo
             const stop = Math.max(0.48, Math.min(3.58, along - 0.78), crown);
             radius = Math.min(radius, outside + (stop - outside) * influence);
         }
+    }
+    // The lighthouse is solid even when the visitor is behind it.
+    if (z < tower.z + zoom + 2) {
+        const a = tower.x - x, b = tower.z - z;
+        const along = a * dx + b * dz, side = a * dz - b * dx;
+        if (along > 0 && Math.abs(side) < 1.86)
+            radius = Math.min(radius, Math.max(0.48, along - Math.sqrt(1.86 ** 2 - side ** 2)));
     }
     if (offset > zoom + 1 && radius === outside) return null;
     // Wall returns also matter when circling outside or looking back from the lawn.

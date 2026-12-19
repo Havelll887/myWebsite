@@ -1,6 +1,7 @@
-import { useLoader, useFrame } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { BackSide, Mesh, SRGBColorSpace, TextureLoader } from 'three';
+import { BackSide, Mesh, SRGBColorSpace } from 'three';
+import { useBayMap } from '../textures';
 import { bayLightGLSL, skyUniforms } from './daylight';
 
 // Share one cached panorama and one angular projection with the cabin glass.
@@ -74,7 +75,7 @@ vec3 baySky(vec3 v,float bias){
 }`;
 
 export function useBayPanorama() {
-    const map = useLoader(TextureLoader, process.env.PUBLIC_URL + '/environments/bay-sky.webp');
+    const map = useBayMap('sky');
     map.colorSpace = SRGBColorSpace;
     return useMemo(() => ({ panorama: { value: map }, ...skyUniforms }), [map]);
 }

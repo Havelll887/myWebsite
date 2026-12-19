@@ -12,6 +12,8 @@ const compress = promisify(gzip);
 module.exports = async function webAssets(source) {
     this.addDependency(require.resolve('./pack.cjs'));
     const files = JSON.parse(source);
+    const previews = Object.fromEntries(Object.keys(files).filter(key => !files[key].endsWith('.glb'))
+        .map(key => [key, null]));
     await Promise.all(Object.entries(files).map(async ([name, file]) => {
         const input = path.join(this.rootContext, 'public', file);
         this.addDependency(input);
@@ -23,6 +25,11 @@ module.exports = async function webAssets(source) {
             if (name.startsWith('bay-')) data = await pack(data, 4096);
             data = await compress(data, { level: 9 });
         } else {
+            // The first frame must also work if the high resolution image never arrives.
+            const preview = await sharp(data).resize(name === 'sky' ? 480 : 256)
+                .webp({ quality: 80, alphaQuality: 65 }).toBuffer();
+            previews[name] = 'data:image/webp;base64,' + preview.toString('base64');
+            if (file.endsWith('.webp')) return;
             const options = name === 'paint' ? { quality: 90, smartSubsample: true } : { lossless: true };
             data = await sharp(data).webp(options).toBuffer();
         }
@@ -31,5 +38,5 @@ module.exports = async function webAssets(source) {
         this.emitFile(output, data);
         files[name] = output;
     }));
-    return JSON.stringify(files);
+    return JSON.stringify({ ...files, previews });
 };

@@ -1,7 +1,8 @@
 import { TorusGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Batch, XYZ } from './batch';
-import { ground, pier, randomSource, tower, workshop } from './land';
+import { ground, randomSource, tower, workshop } from './land';
+import { ladder, lowPiles, pier, piles, rails } from './pier';
 
 const timber = '#6e3d28',
     cedar = '#a3582c',
@@ -47,87 +48,113 @@ function rope(b: Batch, a: XYZ, c: XYZ, sag: number, thickness = 0.026) {
     }
 }
 
+export function ladderRails() {
+    const b = new Batch();
+    const { x, z, half, top } = ladder;
+    for (const side of [-1, 1]) {
+        const p = z + side * half;
+        b.branch('#dbe5e4', [x, .3, p], [x, top, p], .032, 1);
+        b.branch('#dbe5e4', [x, top, p], [x - .29, top, p], .036, 1);
+        b.pole('#dbe5e4', [x - .29, .67, p], .036, .54);
+    }
+    return b.geometry();
+}
+
 export function dock() {
-    const b = new Batch(),
-        z = pier.z;
+    const b = new Batch();
+    const { deck, low, join, entry, end, south, north, tread, landing, halfWidth } = pier;
     const r = randomSource(99);
-    const plank = new RoundedBoxGeometry(pier.plankWidth, 0.14, pier.halfWidth * 2, 1, 0.012);
     const lashing = new TorusGeometry(0.125, 0.02, 6, 24);
     const loop = new TorusGeometry(0.086, 0.012, 6, 24);
-    for (let i = 0; i < pier.planks; i++) {
-        const px = pier.first - i * pier.pitch;
-        for (const side of [-1, 1]) {
-            const hole = z + side * 0.975;
-            b.pole('#634132', [px, pier.deck, hole], 0.03, 0.007, 1, 12);
-            b.pole('#323742', [px, pier.deck + 0.004, hole], 0.021, 0.008, 1, 6);
+    const colors = ['#ad6d46', '#c69261', '#a76e45', '#c48959', '#b77950'];
+    function floor(left: number, right: number, back: number, front: number, y: number, across = false) {
+        const length = across ? front - back : right - left;
+        const width = across ? right - left : front - back;
+        const n = Math.round(length / 0.27);
+        const plank = new RoundedBoxGeometry(length / n - 0.007, 0.14, width, 1, 0.012);
+        for (let i = 0; i < n; i++) {
+            const offset = length * ((i + 0.5) / n - 0.5);
+            const x = (left + right) / 2 + (across ? 0 : offset);
+            const z = (back + front) / 2 + (across ? offset : 0);
+            b.add(plank, colors[Math.floor(r() * colors.length)], [x, y - 0.07, z],
+                [1, 1, 1], [0, across ? Math.PI / 2 : 0, 0]);
+            for (const side of [-1, 1]) {
+                const d = side * (width / 2 - 0.22);
+                b.pole(iron, [x + (across ? d : 0), y, z + (across ? 0 : d)], 0.021, 0.008, 1, 6);
+            }
         }
-        b.add(
-            plank,
-            ['#ad6d46', '#c69261', '#a76e45', '#c48959', '#b77950'][Math.floor(r() * 5)],
-            [px, pier.deck - 0.071, z + (r() - 0.5) * 0.027],
-            [1, 1, 0.985 + r() * 0.033]
-        );
+        for (const k of [-1, 0, 1]) {
+            const d = k * (width / 2 - 0.22);
+            b.box(timber, [(left + right) / 2 + (across ? d : 0), y - 0.23,
+                (back + front) / 2 + (across ? 0 : d)], across ? [0.18, 0.2, length] : [length, 0.2, 0.18]);
+        }
+        plank.dispose();
     }
+    floor(end, join, north, south, deck, true);
+    floor(join, entry, south - 2 * halfWidth, south, deck);
+    floor(join, join + landing, south, south + landing, low, true);
+    b.box(cedar, [join + landing / 2, low + 0.08, south + tread / 2], [landing, 0.16, tread]);
+    b.box(trim, [join + landing / 2, low + 0.15, south + tread], [landing, 0.022, 0.033]);
+    for (const [x, z] of lowPiles) {
+        b.pole(timber, [x, -0.45, z], 0.11, 1.68);
+        b.pole(iron, [x, low + 0.08, z], 0.064, 0.16);
+        b.pole(trim, [x, low + 0.16, z], 0.091, 0.036);
+    }
+    // East-facing ladder, clear of both the stern and the stair tread.
+    const { x, z: lz, half, rung, spacing } = ladder;
     for (const side of [-1, 1]) {
-        b.box(timber, [-12.12, 0.49, z + side * 0.89], [11.51, 0.2, 0.21]);
-        for (let j = 0; j < 6; j++) {
-            const x = -7.1 - j * 2.12;
-            const pz = z + side * 1.21;
-            if (j !== 5) rope(b, [x, 1.19, pz], [x - 2.12, 1.19, pz], 0.235, 0.019);
-            for (let k = 0; k < 4; k++) {
-                b.add(
-                    lashing,
-                    k % 2 ? '#d09a60' : '#e8bb79',
-                    [x, 1.058 + k * 0.035, pz],
-                    [1, 1, 1],
-                    [Math.PI / 2 + 0.049 * k, 0, 0.018 * k]
-                );
-            }
-            b.pole('#ab683c', [x, 0.932, pz], 0.124, 0.019, 1, 24);
-            b.pole('#ad7544', [x, 0.84, pz], 0.124, 0.019, 1, 24);
-            for (const dx of [-1, 1])
-                b.ellipsoid('#f7c472', [x + dx * 0.12, 0.89, pz], [0.013, 0.017, 0.017]);
-            b.pole('#36323a', [x, 0.114, pz], 0.116, 0.38, 1, 20);
-            if (j === 2 || j === 4) {
-                // Sun-faded fenders on the outside of the gunwale.
-                const tz = pz + side * 0.263;
-                rope(b, [x, 1.14, pz], [x, 0.79, tz], 0.056, 0.014);
-                b.add(loop, '#dca760', [x, 0.759, tz], [0.695, 0.695, 0.695]);
-                b.pole('#db633a', [x, 0.507, tz], 0.143, 0.231, 1, 24);
-                for (const k of [-1, 1]) {
-                    b.ellipsoid('#e16c3b', [x, 0.507 + k * 0.106, tz], [0.142, 0.115, 0.142]);
-                    b.pole('#ffdda3', [x, 0.507 + k * 0.073, tz], 0.147, 0.042, 1, 24);
-                    b.pole(iron, [x, 0.507 + k * 0.196, tz], 0.062, 0.053, 1, 18);
-                }
-            }
-            b.pole(iron, [x, 0.89, pz], 0.121, 0.068);
-            b.pole(timber, [x, 0.04, z + side * 1.21], 0.112, 2.47);
-            b.pole('#d8b781', [x, 1.19, z + side * 1.21], 0.125, 0.1);
-            b.pole('#c2965e', [x, 1.275, z + side * 1.21], 0.113, 0.025);
-            if (j === 0 || j === 5) {
-                b.add(loop, '#c79157', [x, 1.753, pz], [0.695, 0.695, 0.695]);
-                for (const h of [1.368, 1.572]) b.pole('#be8348', [x, h, pz], 0.101, 0.017, 1, 24);
-                for (const s of [-1, 1]) b.pole(iron, [x, 1.47, pz + s * 0.087], 0.011, 0.244);
-                b.pole(iron, [x, 1.32, pz], 0.125, 0.067);
-                b.pole('#fff7be', [x, 1.471, pz], 0.083, 0.245);
-                for (const dx of [-1, 1]) b.pole(iron, [x + dx * 0.087, 1.474, pz], 0.012, 0.246);
-                b.pole(iron, [x, 1.623, pz], 0.147, 0.11, 0.34);
-                b.pole(trim, [x, 1.692, pz], 0.031, 0.043);
-            }
+        const z = lz + side * half;
+        b.branch('#dbe5e4', [x, -.81, z], [x, .38, z], .039, 1);
+    }
+    for (let i = 0; i < 4; i++) b.box(iron, [x, rung - i * spacing, lz], [.13, .052, 2 * half]);
+    for (const line of rails) {
+        for (let i = 1; i < line.length; i++) {
+            const [x, z] = line[i - 1], [a, c] = line[i];
+            rope(b, [x, 1.19, z], [a, 1.19, c], 0.18, 0.023);
         }
     }
-    rope(b, [-17.7, 1.19, z - 1.21], [-17.7, 1.19, z + 1.21], 0.225, 0.024);
-    b.box('#795336', [pier.end + 0.075, pier.deck + 0.066, z], [0.142, 0.13, 2.26]);
-    rope(b, [-17.7, 1.16, z + 1.21], [-16.894, 0.819, z + 2.177], 0.206, 0.021);
-    for (let i = 0; i < 5; i++)
-        b.add(
-            lashing,
-            '#e0af73',
-            [-17.416, 0.755 + i * 0.028, z - 0.537],
-            [1.52, 1.52, 1],
-            [Math.PI / 2, 0, 0]
-        );
-    plank.dispose();
+    for (const [x, pz] of piles) {
+        for (let k = 0; k < 4; k++) {
+            b.add(
+                lashing,
+                k % 2 ? '#d09a60' : '#e8bb79',
+                [x, 1.058 + k * 0.035, pz],
+                [1, 1, 1],
+                [Math.PI / 2 + 0.049 * k, 0, 0.018 * k]
+            );
+        }
+        b.pole('#ab683c', [x, 0.932, pz], 0.124, 0.019, 1, 24);
+        b.pole('#ad7544', [x, 0.84, pz], 0.124, 0.019, 1, 24);
+        for (const dx of [-1, 1])
+            b.ellipsoid('#f7c472', [x + dx * 0.12, 0.89, pz], [0.013, 0.017, 0.017]);
+        b.pole('#36323a', [x, 0.114, pz], 0.116, 0.38, 1, 20);
+        if (pz < north + 0.2 && x > end + 1 && x < join - 1) {
+            // Sun-faded fenders on the outside of the gunwale.
+            const tz = pz - 0.263;
+            rope(b, [x, 1.14, pz], [x, 0.79, tz], 0.056, 0.014);
+            b.add(loop, '#dca760', [x, 0.759, tz], [0.695, 0.695, 0.695]);
+            b.pole('#db633a', [x, 0.507, tz], 0.143, 0.231, 1, 24);
+            for (const k of [-1, 1]) {
+                b.ellipsoid('#e16c3b', [x, 0.507 + k * 0.106, tz], [0.142, 0.115, 0.142]);
+                b.pole('#ffdda3', [x, 0.507 + k * 0.073, tz], 0.147, 0.042, 1, 24);
+                b.pole(iron, [x, 0.507 + k * 0.196, tz], 0.062, 0.053, 1, 18);
+            }
+        }
+        b.pole(iron, [x, 0.89, pz], 0.121, 0.068);
+        b.pole(timber, [x, 0.04, pz], 0.112, 2.47);
+        b.pole('#d8b781', [x, 1.19, pz], 0.125, 0.1);
+        b.pole('#c2965e', [x, 1.275, pz], 0.113, 0.025);
+        if (x > entry - 1 || (x < end + 0.2 && (pz < north + 1 || pz > south - 1))) {
+            b.add(loop, '#c79157', [x, 1.753, pz], [0.695, 0.695, 0.695]);
+            for (const h of [1.368, 1.572]) b.pole('#be8348', [x, h, pz], 0.101, 0.017, 1, 24);
+            for (const s of [-1, 1]) b.pole(iron, [x, 1.47, pz + s * 0.087], 0.011, 0.244);
+            b.pole(iron, [x, 1.32, pz], 0.125, 0.067);
+            b.pole('#fff7be', [x, 1.471, pz], 0.083, 0.245);
+            for (const dx of [-1, 1]) b.pole(iron, [x + dx * 0.087, 1.474, pz], 0.012, 0.246);
+            b.pole(iron, [x, 1.623, pz], 0.147, 0.11, 0.34);
+            b.pole(trim, [x, 1.692, pz], 0.031, 0.043);
+        }
+    }
     lashing.dispose();
     loop.dispose();
     return b.geometry();

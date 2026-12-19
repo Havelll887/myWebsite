@@ -95,7 +95,7 @@ test('the book is reachable, with a prompt around the table but not in the aisle
     expect(nearby(studio.x + x - rx - .8, studio.z + z + rz + .8)).toBeNull();
     expect(nearby(studio.x + x, studio.z + z + rz + 1.12)).toBeNull();
 });
-test('manual input cancels navigation, water and walls stop Ray', () => {
+test('manual input cancels navigation, rocks and walls stop Ray', () => {
     const ray = new Companion();
     ray.go('studio');
     ray.keys.add('KeyW');
@@ -525,8 +525,8 @@ test('unfinished areas are sealed, ordinary contacts do not raise an exploration
 });
 
 test('rotating near a rail or the end of the dock keeps the entire footprint on the planks', () => {
-    expect(passable(-17.46, pier.z)).toBe(false);
-    expect(passable(-15, pier.z + 0.57)).toBe(false);
+    expect(passable(pier.end + 0.2, pier.z)).toBe(false);
+    expect(passable(-15, pier.z + 0.57)).toBe(true);
     for (const side of [-1, 1]) {
         const z = pier.z + side * dockLimits.halfLane;
         for (let i = 0; i < 72; i++) {
@@ -544,20 +544,22 @@ test('rotating near a rail or the end of the dock keeps the entire footprint on 
 test('sustained movement at the end, along either edge, and reverse cannot push Ray into the water', () => {
     for (const yaw of [Math.PI / 2, -Math.PI / 2, 0, Math.PI, 1.22, 1.97]) {
         const ray = new Companion();
-        ray.x = -15;
+        ray.x = -12;
         ray.z = pier.z;
         ray.viewYaw = yaw;
         ray.keys.add(yaw < 0 ? 'KeyS' : 'KeyW');
-        run(ray, 4);
+        run(ray, 7);
         expect(ray.x).toBeGreaterThanOrEqual(dockLimits.end);
-        expect(Math.abs(ray.z - pier.z)).toBeLessThanOrEqual(dockLimits.halfLane);
+        expect(passable(ray.x, ray.z)).toBe(true);
+        expect(onPier(ray.x, ray.z)).toBe(true);
         expect(ray.speed).toBe(0);
     }
 });
 test('custom navigation reaches a clicked point, changes route, and can exit a tight pier', () => {
     const ray = new Companion();
     const tip = walkingTarget(pier.end + 0.02, pier.z + 0.96);
-    expect(tip).toEqual([dockLimits.end, pier.z]);
+    expect(tip[0]).toBeCloseTo(dockLimits.end, 6);
+    expect(tip[1]).toBeCloseTo(pier.z + dockLimits.halfLane, 6);
     for (const point of [[1.6, -6.8], tip, [-5.7, -12], [9, -12], [1, -20], [0, 0]]) {
         expect(ray.go(point)).toBe(true);
         for (let i = 0; i < 1500 && ray.goal; i++) {
@@ -687,8 +689,9 @@ test('equipment blocks walking and low orbits, its new approach is walkable and 
 test('T1 follows the accepted shell and keeps three times the original rear lawn clear', () => {
     const { proposal } = require('../../../docs/dawn-bay/terrain/site.js');
     expect(paths).toEqual(proposal.paths);
-    expect(trees.slice(0, proposal.trees.length)).toEqual(proposal.trees);
-    expect(stones.slice(0, proposal.rocks.length)).toEqual(proposal.rocks);
+    expect(trees.slice(1, proposal.trees.length)).toEqual(proposal.trees.slice(1));
+    expect(trees).not.toContainEqual(proposal.trees[0]);
+    expect(stones.slice(0, 6)).toEqual(proposal.rocks.filter(([, z]) => z > -35));
     expect([workshop.x, workshop.z]).toEqual(proposal.workshop);
     for (let x = 11.5; x <= 30.7; x += 0.05) expect(ground(x, -12.6)).toBeCloseTo(studio.floor, 5);
     for (let z = -32.2; z <= -13.81; z += 0.37)
@@ -864,10 +867,10 @@ test('the boom respects both sides of the partition, the closed garden door and 
     }
 });
 
-test('the long boom retracts at the east and west garden trees without losing the open view', () => {
+test('the long boom clears the removed west tree but still retracts at the east tree', () => {
     expect(roomCamera(33.5, -12.6, 0.87, 0.2, 8.4).radius).toBeLessThan(5);
     const east = roomCamera(22.4, -39.1, 1.96, 0.49, 9.25);
     expect(east.radius).toBeLessThan(7);
-    expect(roomCamera(5.38, -40.42, -2.19, 0.437, 7.26).radius).toBeLessThan(4.2);
+    expect(roomCamera(5.38, -40.42, -2.19, 0.437, 7.26)).toBeNull();
     expect(roomCamera(19, -39, Math.PI, 0.4, 8)).toBeNull();
 });

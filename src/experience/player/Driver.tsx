@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useLoader, useThree, useFrame } from '@react-three/fiber';
-import { BayModel, rayMaps } from '../models';
-import { PerspectiveCamera, TextureLoader, Vector3 } from 'three';
+import { BayModel } from '../models';
+import { useBayMap } from '../textures';
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { roomCamera } from './roomCamera';
 import { buildRay } from './model';
+import { Footfalls, footing } from './footfalls';
+import { Footprints } from './Footprints';
 import { TapPair } from './taps';
-import { Companion } from './motion';
+import { boatCamera, framing, instrumentView } from './boatCamera';
+import { helm, type TrialAction } from './seaTrial';
+import { Companion, type Destination } from './motion';
+import { canDescend, type WaterAction } from './swim';
+import { pier } from '../world/pier';
 import { promptAnchors, type Fixture } from '../world/fixtures';
 import { pick, type Selection } from './picking';
 import type { BaySound } from '../sound';
-import { clamp, studio, onPier, onBoards } from '../world/land';
+import { clamp, studio, onBoards } from '../world/land';
 import { CabinDoors } from '../world/doorMotion';
 import { BayTime, cabinDaylight, daylightAt } from '../world/bayTime';
 import { ClockView } from './clockView';
@@ -19,8 +26,6 @@ const landscapeAngle = -0.076;
 const openingPitch = 0.31;
 const openingDistance = 5.6;
 
-// The bay route is lazy. Start the three maps alongside the model, not after GLB decoding.
-useLoader.preload(TextureLoader, rayMaps);
 useLoader.preload(BayModel, 'ray');
 
 export class DriveSession {
@@ -37,11 +42,44 @@ export class DriveSession {
     visitOnArrival: Fixture | null = null;
     cameraHeight: number | null = null;
     cameraRadius: number | null = null;
+    reduced = false;
+    background = false;
+    resuming = false;
+    orbit = 0;
+    dragging = false;
+    landView: { yaw: number; zoom: number; pitch: number } | null = null;
+    onward: Destination | null = null;
+    onBoatSpeed?: (knots: string) => void;
+    releaseStick?: () => void;
+    releaseView?: () => void;
+    release() {
+        this.releaseStick?.();
+        this.releaseView?.();
+        this.ray.brake();
+    }
+    climbLadder() {
+        if (!this.paused && (this.ray.swim.active ? this.ray.swim.grab(this.ray) : this.ray.descend())) {
+            this.visitOnArrival = null;
+            this.releaseStick?.();
+        }
+    }
+    cancelBoat() {
+        this.onward = null;
+        this.ray.trial.cancelAction(this.ray);
+    }
+    useBoat() {
+        if (this.paused) return;
+        this.visitOnArrival = null;
+        this.releaseStick?.();
+        this.ray.trial.use(this.ray);
+    }
     jump() {
         if (!this.paused && this.ray.jump()) this.visitOnArrival = null;
     }
     reset() {
-        this.visitOnArrival = null;
+        this.release();
+        this.visitOnArrival = this.onward = this.landView = null;
+        this.orbit = 0;
         this.ray.reset();
         this.doors = new CabinDoors();
         this.cameraYaw = this.portrait ? portraitAngle : landscapeAngle;
@@ -55,6 +93,8 @@ export type DriveProps = {
     session: DriveSession;
     onReady: () => void;
     prompt: RefObject<HTMLButtonElement>;
+    onTrial: (action: TrialAction) => void;
+    onWater: (action: WaterAction) => void;
     onNear: (id: Fixture | null) => void;
     onVisit: (id: Fixture) => void;
     onPick: (selection: Selection, confirmed: boolean) => void;
@@ -67,11 +107,25 @@ const directions: Record<string, string> = {
     ArrowRight: 'KeyD',
 };
 
-// Orbit angles and distance belong to the visitor. Never steer the camera with
-// the character or drive the camera from an animated bone.
 function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt: number) {
     const { x, z } = s.ray;
-    const { cameraYaw: yaw, pitch, zoom } = s;
+    const { trial } = s.ray;
+    const detail = instrumentView(s.cameraYaw, s.pitch, s.zoom, trial.helmView);
+    const heading = trial.boat.yaw;
+    const yaw = s.cameraYaw + heading - detail * .91;
+    const water = s.ray.swim;
+    const afloat = water.active ? MathUtils.smoothstep(-groundY, .02, .6) : 0;
+    const ladderView = MathUtils.smoothstep(water.progress, 0, .16) * (1 - MathUtils.smoothstep(water.progress, .81, 1));
+    // Only lift the eye when looking past the deck. Keep the face visible
+    // under the wide brim when following from open water.
+    const nearPier = 1 - MathUtils.smoothstep(Math.hypot(
+        Math.max(pier.end - x, 0, x - pier.entry), Math.max(pier.north - z, 0, z - pier.south - pier.landing)
+    ), 2, 6);
+    const behind = MathUtils.smoothstep((pier.z - z) * Math.cos(yaw) + (pier.x - x) * Math.sin(yaw), -1, 2);
+    const deckPitch = MathUtils.lerp(s.pitch, Math.max(.34, s.pitch), trial.deckView);
+    const waterPitch = MathUtils.lerp(deckPitch, Math.max(.23 + .43 * nearPier * behind, s.pitch), afloat);
+    const pitch = MathUtils.lerp(waterPitch, Math.max(waterPitch, .44), ladderView);
+    const zoom = s.zoom;
     const room = roomCamera(x, z, yaw, pitch, zoom, s.doors.garden.fraction);
     const target = room?.radius ?? zoom * Math.cos(pitch);
     // Pull in before the near plane touches a wall. Ease the return past a door jamb.
@@ -83,12 +137,16 @@ function follow(camera: PerspectiveCamera, s: DriveSession, groundY: number, dt:
     s.cameraRadius = radius;
     const y = s.cameraHeight ?? groundY;
     s.cameraHeight = y + (groundY - y) * (1 - Math.exp(-dt * 7));
+    const height = room?.height ?? .55 + .34 * afloat + zoom * Math.sin(pitch);
     camera.position.set(
-        x + radius * Math.sin(yaw),
-        s.cameraHeight + (room?.height ?? 0.55 + zoom * Math.sin(pitch)),
-        z + radius * Math.cos(yaw)
+        x + radius * Math.sin(yaw) + detail * (-.59 * Math.cos(heading) + .43 * Math.sin(heading)),
+        s.cameraHeight + height,
+        z + radius * Math.cos(yaw) + detail * (.59 * Math.sin(heading) + .43 * Math.cos(heading))
     );
-    camera.rotation.set(room?.tilt ?? -pitch + Math.min(0.275, zoom * 0.074), yaw, 0, 'YXZ');
+    const tilt = framing(pitch, zoom, trial.deckView, radius, height, room?.tilt);
+    const look = MathUtils.lerp(tilt, Math.atan2(1.24 - height, radius), afloat);
+    const ladderTilt = Math.atan2(.78 + groundY - s.cameraHeight - height, radius);
+    camera.rotation.set(MathUtils.lerp(look, ladderTilt, ladderView), yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
     return !room || Math.hypot(radius, room.height - 1.24) > 1.04;
 }
@@ -98,15 +156,22 @@ export function Driver({
     onReady,
     onVisit,
     prompt,
+    onTrial,
+    onWater,
     onNear,
     onPick,
     onBoundary,
 }: DriveProps) {
     const { gl, camera, size, scene } = useThree();
     const hero = useLoader(BayModel, 'ray');
-    const [paint, normals, light] = useLoader(TextureLoader, rayMaps);
+    const paint = useBayMap('paint');
+    const normals = useBayMap('normal');
+    const light = useBayMap('light');
     const model = useMemo(() => buildRay(hero.scene, paint, normals, light), [hero, paint, normals, light]);
+    const trail = useMemo(() => new Footfalls(), []);
     const anchor = useMemo(() => new Vector3(), []);
+    const lastTrial = useRef<TrialAction>(null);
+    const lastWater = useRef<WaterAction>(null);
     const previous = useRef<Fixture | null>(null);
     const drawn = useRef(false);
     const loaded = useRef(false);
@@ -130,6 +195,10 @@ export function Driver({
     useEffect(() => {
         const canvas = gl.domElement,
             ray = s.ray;
+        const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const preference = () => { s.reduced = media.matches; };
+        preference();
+        media.addEventListener('change', preference);
         const pointers = new Map<number, { x: number; y: number }>();
         let tap: { x: number; y: number; id: number } | null = null;
         const taps = new TapPair();
@@ -141,7 +210,8 @@ export function Driver({
             return Math.hypot(a.x - b.x, a.y - b.y);
         };
         const down = (e: PointerEvent) => {
-            if (s.paused || e.button !== 0) return;
+            if (s.paused || s.background || e.button !== 0) return;
+            s.dragging = true;
             canvas.setPointerCapture(e.pointerId);
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
@@ -171,26 +241,45 @@ export function Driver({
                 Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 6;
             tap = null;
             pointers.delete(e.pointerId);
-            if (!click || s.paused) {
+            s.dragging = pointers.size > 0;
+            s.orbit = 1.8;
+            if (!click || s.paused || ray.trial.active || ray.swim.climbing) {
                 taps.clear();
                 return;
             }
             const confirmed = taps.confirm(e);
             // A single press may stop Ray or open something already within reach.
-            if (!confirmed && !ray.goal && !ray.near) return;
-            const hit = pick(scene, camera, canvas, e);
+            const atLadder = ray.swim.action(ray) === 'climb' || canDescend(ray);
+            if (!confirmed && !ray.goal && !ray.near && !atLadder) return;
+            // While walking, the first press only has a meaning on Ray.
+            const hit = pick(scene, camera, canvas, e, !confirmed && !!ray.goal, ray.swim.time, atLadder);
             if (hit) onPick(hit, confirmed);
         };
         const wheel = (e: WheelEvent) => {
             if (s.paused || e.ctrlKey) return;
             e.preventDefault();
             taps.clear();
+            s.orbit = 2.5;
             s.zoom = clamp(s.zoom * Math.exp(e.deltaY * 0.001), 2.35, 11);
         };
         const key = (e: KeyboardEvent) => {
-            if (s.paused || e.ctrlKey || e.altKey || e.metaKey) return;
+            if (s.paused || s.background || e.ctrlKey || e.altKey || e.metaKey) return;
             taps.clear();
             const code = directions[e.code] || e.code;
+            if (e.type === 'keydown' && e.repeat) {
+                if (code === 'Space' || directions[e.code]) e.preventDefault();
+                return;
+            }
+            if (ray.swim.climbing && code !== 'KeyR' && code !== 'Escape') return;
+            if (code === 'Space' && ray.trial.active) {
+                e.preventDefault();
+                if (e.type === 'keyup') ray.keys.delete('Space');
+                else {
+                    if (ray.trial.assist) s.cancelBoat();
+                    ray.keys.add('Space');
+                }
+                return;
+            }
             if (code === 'ShiftLeft' || code === 'ShiftRight') {
                 if (e.type === 'keydown') ray.keys.add(code);
                 else ray.keys.delete(code);
@@ -205,7 +294,7 @@ export function Driver({
                 return;
             if (code === 'Space') {
                 e.preventDefault();
-                if (e.type === 'keydown' && !e.repeat) s.jump();
+                if (e.type === 'keydown') s.jump();
                 return;
             }
             if (['KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(code)) {
@@ -213,33 +302,54 @@ export function Driver({
                 if (e.type === 'keydown') {
                     s.visitOnArrival = null;
                     ray.cancel();
-                    ray.keys.add(code);
+                    if (!ray.trial.active || (ray.trial.mode === 'helm' && !ray.trial.assist))
+                        ray.keys.add(code);
                 } else ray.keys.delete(code);
             }
-            if (e.type === 'keydown' && !e.repeat) {
+            if (e.type === 'keydown') {
                 if (code === 'KeyR') s.reset();
+                if (code === 'KeyF' && canDescend(ray)) s.climbLadder();
+                if (code === 'KeyE') {
+                    if (ray.trial.action(ray)) s.useBoat();
+                    else if (ray.swim.action(ray) === 'climb') s.climbLadder();
+                }
                 if (code === 'KeyE' && ray.near) {
                     s.visitOnArrival = null;
                     ray.cancel();
                     onPick(ray.near, true);
                 }
                 if (code === 'Escape') {
+                    if (ray.trial.active) s.cancelBoat();
+                    s.onward = null;
                     s.visitOnArrival = null;
                     ray.cancel();
-                    ray.brake();
+                    s.release();
                 }
             }
         };
         const release = () => {
-            ray.brake();
+            s.dragging = false;
             tap = null;
             pointers.clear();
             taps.clear();
         };
+        s.releaseView = release;
         window.addEventListener('pointerdown', interrupt, true);
         window.addEventListener('keydown', key);
         window.addEventListener('keyup', key);
-        window.addEventListener('blur', release);
+        const pause = () => {
+            s.release();
+            s.background = true;
+            sound.motor(0, 0);
+        };
+        const resume = () => {
+            s.resuming = s.background;
+            s.background = document.hidden;
+        };
+        const visibility = () => document.hidden ? pause() : resume();
+        window.addEventListener('blur', pause);
+        window.addEventListener('focus', resume);
+        document.addEventListener('visibilitychange', visibility);
         canvas.addEventListener('pointerdown', down);
         canvas.addEventListener('pointermove', move);
         canvas.addEventListener('pointerup', up);
@@ -247,11 +357,16 @@ export function Driver({
         canvas.addEventListener('lostpointercapture', up);
         canvas.addEventListener('wheel', wheel, { passive: false });
         return () => {
-            release();
+            s.release();
+            s.releaseView = undefined;
             window.removeEventListener('pointerdown', interrupt, true);
             window.removeEventListener('keydown', key);
             window.removeEventListener('keyup', key);
-            window.removeEventListener('blur', release);
+            window.removeEventListener('blur', pause);
+            window.removeEventListener('focus', resume);
+            document.removeEventListener('visibilitychange', visibility);
+            media.removeEventListener('change', preference);
+            sound.motor(0, 0);
             canvas.removeEventListener('pointerdown', down);
             canvas.removeEventListener('pointermove', move);
             canvas.removeEventListener('pointerup', up);
@@ -259,34 +374,79 @@ export function Driver({
             canvas.removeEventListener('lostpointercapture', up);
             canvas.removeEventListener('wheel', wheel);
         };
-    }, [gl, s, onPick, camera, scene]);
-    useFrame(({ camera }, delta) => {
-        const dt = Math.min(delta, 0.1);
+    }, [gl, s, onPick, camera, scene, sound]);
+    useFrame(({ camera, clock }, delta) => {
+        const dt = s.resuming ? 1 / 90 : Math.min(delta, .1);
+        s.resuming = false;
         cabinDaylight.value = daylightAt(s.time.hours());
         if (s.clockView.focus(camera as PerspectiveCamera, size.width, size.height, s.time.editing, dt) ||
             s.bookView.focus(camera as PerspectiveCamera, dt, size.height)) {
             model.rig.visible = false;
             return;
         }
-        if (s.paused && loaded.current) return;
+        if ((s.paused || s.background || document.hidden) && loaded.current) {
+            sound.motor(0, 0);
+            return;
+        }
         const ray = s.ray;
         ray.viewYaw = s.cameraYaw;
         const goal = ray.goal;
         const hits = ray.boundaryHits;
         const step = Math.floor(ray.gait.steps);
         const landing = ray.landing;
+        const water = ray.swim;
+        water.time = clock.elapsedTime - dt;
+        water.reduced = s.reduced;
+        const stroke = Math.floor(water.phase - .28);
+        const mount = water.progress;
         for (let time = dt; time > 0; time -= 1 / 90) ray.step(Math.min(time, 1 / 90));
+        water.time = clock.elapsedTime;
+        const boat = ray.trial;
+        if (boat.active) {
+            boat.float(clock.elapsedTime, dt, s.reduced);
+            sound.motor(Math.abs(boat.thrust), boat.wake);
+            if (s.onward && boat.mode === 'helm' && !boat.assist) {
+                if (!boat.docked) boat.returnHome();
+                else boat.use(ray);
+            }
+        } else {
+            sound.motor(0, 0);
+            if (s.onward && !water.climbing) {
+                if (ray.go(s.onward) && s.onward === 'clock') s.visitOnArrival = 'clock';
+                s.onward = null;
+            }
+        }
+        boatCamera(s, dt);
         s.doors.step(ray.x - studio.x, ray.z - studio.z, dt);
         const boards = onBoards(ray.x, ray.z);
         const landed = ray.landing > landing;
-        if (!ray.airborne && (landed || step !== Math.floor(ray.gait.steps)))
-            sound.step(onPier(ray.x, ray.z) || boards);
+        if (water.afloat && water.effort > .2 && stroke !== Math.floor(water.phase - .28)) sound.step('stroke');
+        if (mount && !water.climbing) sound.step(water.active ? 'water' : 'wood');
+        else if (water.climbing && ((mount < .16 && water.progress >= .16 && !water.descending) ||
+            (mount > .19 && water.progress <= .19))) sound.step('water');
+        else if (water.climbing && [.32, .455, .59, .694, .794, .885, .963].some(p =>
+            (mount < p) !== (water.progress < p))) sound.step('wood');
+        else if (landed || step !== Math.floor(ray.gait.steps)) {
+            const material = trail.contact(ray, clock.elapsedTime);
+            if (material === 'water') water.splash(ray, ray.gait.support * .163, .18, .49);
+            if (material) sound.step(material);
+        }
         if (goal && !ray.goal && !s.visitOnArrival) sound.cue('arrive');
         if (ray.boundaryHits !== hits) onBoundary();
         if (goal && !ray.goal && s.visitOnArrival) {
             const at = s.visitOnArrival;
             s.visitOnArrival = null;
             if (at === goal) onVisit(at);
+        }
+        const trial = ray.trial.action(ray);
+        const action = water.action(ray);
+        if (action !== lastWater.current) {
+            lastWater.current = action;
+            onWater(action);
+        }
+        if (trial !== lastTrial.current) {
+            lastTrial.current = trial;
+            onTrial(trial);
         }
         const fixture = ray.goal ? null : ray.near;
         const near = fixture === 'book' && !s.bookView.motion ? null : fixture;
@@ -296,9 +456,17 @@ export function Driver({
         }
         const floor = ray.floor;
         const y = ray.airborne ? ray.y : floor;
-        model.rig.position.set(ray.x, y + 0.013, ray.z);
-        model.rig.rotation.y = ray.yaw + Math.PI;
-        model.animate(dt, ray, y - floor);
+        const sand = !ray.trial.active && !ray.airborne && footing(ray.x, ray.z) === 'dry';
+        const sink = sand ? 0.023 + 0.012 * Math.cos(ray.gait.steps * 2 * Math.PI) : 0;
+        model.rig.position.set(ray.x, ray.trial.active ? y : y + 0.013 - sink, ray.z);
+        if (boat.mode === 'helm') {
+            // Apply the very same waterline transform to Ray and the hull.
+            model.rig.rotation.set(boat.roll, boat.boat.yaw, boat.pitch, 'YXZ');
+            model.rig.position.set(helm.x, helm.base, helm.z).applyQuaternion(model.rig.quaternion);
+            model.rig.position.add(anchor.set(boat.boat.x, boat.heave, boat.boat.z));
+            model.rig.rotateY(-Math.PI / 2);
+        } else model.rig.rotation.set(0, ray.yaw + Math.PI, 0, 'YXZ');
+        model.animate(dt, ray, y - floor, sink);
         // Follow the landing surface. Keep the indoor camera below the beams.
         const close = clamp((4.5 - s.zoom) / 2.15, 0, 1);
         const cameraY = boards ? floor : floor + (y - floor) * (0.32 + 0.53 * close);
@@ -346,5 +514,5 @@ export function Driver({
             onReady();
         }
     }, -1);
-    return <primitive object={model.rig} />;
+    return <><primitive object={model.rig} /><Footprints trail={trail} ray={s.ray} /></>;
 }

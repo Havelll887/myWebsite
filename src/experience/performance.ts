@@ -51,7 +51,7 @@ function nearCabin(x: number, z: number) {
 
 export function approachingCabin(x: number, z: number, goal: Goal | null) {
     if (nearCabin(x, z)) return true;
-    if (typeof goal === 'string') return goal !== 'dock';
+    if (typeof goal === 'string') return goal !== 'dock' && goal !== 'shallows';
     return goal !== null && nearCabin(goal[0], goal[1]);
 }
 

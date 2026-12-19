@@ -1,3 +1,5 @@
+import type { Footing } from './player/footfalls';
+
 // A quiet 6/8 theme. Notes are MIDI pitches, rests are zero. The second
 // pass answers a sparse melody with a higher, more active variation.
 const measures = [
@@ -124,6 +126,18 @@ function createMix(ctx: AudioContext) {
     sway(0.115, 0.014, swash.gain);
     sway(0.161, 295, surf.frequency);
 
+    // Two filtered bands of the existing surf noise. The narrow band
+    // follows inverter load, the broader spray decays with the wake.
+    function band(q: number) {
+        const filter = ctx.createBiquadFilter(), volume = ctx.createGain();
+        filter.type = 'bandpass';
+        filter.Q.value = q;
+        volume.gain.value = 0;
+        source.connect(filter).connect(volume).connect(main);
+        return { filter, volume };
+    }
+    const inverter = band(21), spray = band(.85);
+    let silent = true, lastMotor = 0;
     let tick = 0,
         next = ctx.currentTime + 0.1;
     function schedule() {
@@ -152,25 +166,44 @@ function createMix(ctx: AudioContext) {
     const timer = window.setInterval(schedule, 220);
     return {
         main,
+        motor(load: number, wash: number) {
+            const off = load < .005 && wash < .005;
+            const now = ctx.currentTime;
+            if (off ? silent : now - lastMotor < .05) return;
+            silent = off;
+            lastMotor = now;
+            inverter.filter.frequency.setTargetAtTime(170 + load * 410 + wash * 285, now, .12);
+            inverter.volume.gain.setTargetAtTime(off ? 0 : .53 * load, now, .08);
+            spray.filter.frequency.setTargetAtTime(970 + 1500 * wash, now, .15);
+            spray.volume.gain.setTargetAtTime(off ? 0 : .089 * wash, now, .11);
+        },
         cue(id: Cue) {
             chimes[id].forEach((pitch, i) =>
                 note(pitch, ctx.currentTime + 0.008 + 0.094 * i, 0.064, 0.8, 0.007)
             );
         },
-        step(wood: boolean) {
+        step(surface: Footing | 'stroke') {
             const tap = ctx.createBufferSource(),
                 env = ctx.createGain(),
                 filter = ctx.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.value = wood ? 740 : 1250;
+            const wood = surface === 'wood', stroke = surface === 'stroke', splash = surface === 'water' || stroke;
+            const dry = surface === 'dry', damp = surface === 'wet';
+            const life = stroke ? .44 : splash ? 0.21 : dry ? 0.16 : damp ? 0.085 : 0.115;
+            filter.type = splash || dry ? 'bandpass' : 'lowpass';
+            filter.frequency.value = wood ? 740 : dry ? 2750 : damp ? 940 : splash ? 1830 : 1250;
+            filter.Q.value = splash ? 1.9 : 0.65;
             tap.buffer = noise;
             const at = ctx.currentTime + 0.005;
             env.gain.setValueAtTime(0, at);
-            env.gain.linearRampToValueAtTime(wood ? 0.063 : 0.042, at + 0.008);
-            env.gain.exponentialRampToValueAtTime(0.0001, at + 0.115);
+            if (splash || dry) {
+                filter.frequency.setValueAtTime(filter.frequency.value, at);
+                filter.frequency.exponentialRampToValueAtTime(stroke ? 540 : splash ? 4900 : 780, at + life);
+            }
+            env.gain.linearRampToValueAtTime(wood || damp ? 0.063 : splash ? 0.08 : 0.042, at + 0.008);
+            env.gain.exponentialRampToValueAtTime(0.0001, at + life);
             tap.connect(filter).connect(env).connect(main);
             tap.start(at, Math.random());
-            tap.stop(at + 0.12);
+            tap.stop(at + life + 0.005);
             if (wood) note(49, at, 0.048, 0.19, 0.004);
         },
         dispose() {
@@ -236,11 +269,14 @@ export class BaySound {
     cue(id: Cue) {
         if (!this.muted && !document.hidden) this.mix?.cue(id);
     }
-    step(wood: boolean) {
+    motor(load: number, wash: number) {
+        if (!this.muted && !document.hidden) this.mix?.motor(load, wash);
+    }
+    step(surface: Footing | 'stroke') {
         if (!this.ctx || this.muted || document.hidden || this.ctx.currentTime - this.lastStep < 0.165)
             return;
         this.lastStep = this.ctx.currentTime;
-        this.mix?.step(wood);
+        this.mix?.step(surface);
     }
     dispose = () => {
         window.clearTimeout(this.suspendTimer);

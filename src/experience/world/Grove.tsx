@@ -1,4 +1,6 @@
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
+import { useBayMap } from '../textures';
+import { staticRaycast } from '../player/picking';
 import { foliageUniforms } from './daylight';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useEffect, useMemo } from 'react';
@@ -12,7 +14,6 @@ import {
     InstancedBufferGeometry,
     Quaternion,
     SRGBColorSpace,
-    TextureLoader,
 } from 'three';
 import { Batch, XYZ } from './batch';
 import {
@@ -92,10 +93,23 @@ function scallop() {
 function strandline(minerals: Batch, pebble: BufferGeometry) {
     const r = randomSource(564);
     const shell = scallop();
-    for (let i = 0; i < 16; i++) {
-        const z = -28.4 + i * 1.45 + r() * 0.9;
+    for (let i = 0; i < 26; i++) {
+        const z = -50 + i * 2.08 + r() * 0.9;
         if (Math.abs(z - pier.z) < 3) continue;
-        const x = i % 3 ? shore(z) + 1.62 + r() * 0.92 : grassEdge(z) - 0.58;
+        const x = shore(z) + 0.75 + r() * 0.97;
+        if (i % 3 === 1) {
+            const sx = shore(z) - 0.47, y = ground(sx, z);
+            const color = i % 2 ? '#ff824b' : '#e95431';
+            const height = (x: number, z: number) => ground(x, z) + 0.023;
+            minerals.ellipsoid(color, [sx, y + 0.026, z], [0.086, 0.035, 0.086]);
+            for (let arm = 0; arm < 5; arm++) {
+                const angle = z + arm * Math.PI * 0.4;
+                const u = sx + 0.194 * Math.cos(angle), v = z + 0.194 * Math.sin(angle);
+                minerals.branch(color, [sx, height(sx, z), z], [u, height(u, v), v], 0.055, 0.14);
+                minerals.ellipsoid('#ffc37f', [(u + sx) / 2, (y + height(u, v)) / 2 + 0.044,
+                    (z + v) / 2], [0.014, 0.013, 0.014]);
+            }
+        }
         for (let j = 0; j < 6; j++) {
             const u = x + (r() - 0.5) * 0.63,
                 v = z + (r() - 0.5) * 1.18;
@@ -216,7 +230,7 @@ function grove() {
         const x = shore(z) + r() * 4.8 - 2;
         const y = ground(x, z),
             h = 0.26 + r() ** 2 * 1.35;
-        if (y > 0.16) continue;
+        if (y > 0.16 || z > -55) continue;
         minerals.add(
             rock,
             r() > 0.5 ? '#857873' : '#636277',
@@ -292,6 +306,7 @@ function grove() {
             z = 16 - r() * 121;
         if (
             (x < 40 && x > -35 && z < 15 && z > garden.back - 4.1) ||
+            (x < -8 && z > -58) ||
             x < grassEdge(z) + 0.82 ||
             roadDistance(x, z) < 1.8
         )
@@ -378,7 +393,7 @@ function grove() {
 }
 
 export function Grove() {
-    const atlas = useLoader(TextureLoader, process.env.PUBLIC_URL + '/textures/coast-foliage.webp');
+    const atlas = useBayMap('foliage');
     atlas.colorSpace = SRGBColorSpace;
     const uniforms = useMemo(() => ({ atlas: { value: atlas }, time: { value: 0 }, ...foliageUniforms }), [atlas]);
     const { quads, wood, rocks, slabs } = useMemo(grove, []);
@@ -396,13 +411,13 @@ export function Grove() {
     });
     return (
         <>
-            <mesh geometry={wood} userData={{ bayHit: 'land' }} castShadow receiveShadow>
+            <mesh geometry={wood} raycast={staticRaycast(wood)} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={barkShader} />
             </mesh>
-            <mesh geometry={rocks} userData={{ bayHit: 'land' }} castShadow receiveShadow>
+            <mesh geometry={rocks} raycast={staticRaycast(rocks)} userData={{ bayHit: 'land' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={stoneShader} />
             </mesh>
-            <mesh geometry={slabs} userData={{ bayHit: 'land' }} receiveShadow>
+            <mesh geometry={slabs} raycast={staticRaycast(slabs)} userData={{ bayHit: 'land' }} receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={pavingShader} />
             </mesh>
             <mesh geometry={quads} frustumCulled={false}>

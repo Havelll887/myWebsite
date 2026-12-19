@@ -7,6 +7,7 @@ test('the arrival and pier stay outside the preload range, all entrances are cov
     expect(approachingCabin(0, 0, null)).toBe(false);
     expect(approachingCabin(-15, -16, null)).toBe(false);
     expect(approachingCabin(0, 0, 'dock')).toBe(false);
+    expect(approachingCabin(0, 0, 'shallows')).toBe(false);
     expect(approachingCabin(0, 0, [-15, -16])).toBe(false);
     for (const [x, z] of [[layout.door, layout.toe], [layout.rail, layout.sideDoor],
         [gardenEntry.center, gardenEntry.toe]]) {

@@ -4,15 +4,16 @@ import { beachWidth, grassEdge, ground, pier, shore, surface, terrain, yardHeigh
 
 const { coast, dock, proposal } = require('../../../docs/dawn-bay/terrain/site.js');
 
-test('the cove widens inland to the planned 7.8 m without moving the pier or the tide line', () => {
-    expect([pier.entry, pier.end, pier.z, pier.deck]).toEqual([dock.entry, dock.end, dock.z, dock.deck]);
+test('main and north beach widen inland only, retaining the terrace and pier entrance', () => {
+    expect([pier.entry, pier.z, pier.deck]).toEqual([dock.entry, dock.z, dock.deck]);
     const [edge, back, , front] = proposal.terrace;
-    for (let row = -330; row <= 0; row++) {
+    for (let row = -550; row <= 0; row++) {
         const z = row / 10;
         expect(shore(z)).toBeCloseTo(coast(z), 6);
-        expect(grassEdge(z)).toBeCloseTo(coast(z) + proposal.sand(z), 6);
-        if (z >= -18 && z <= -13) expect(beachWidth(z)).toBeCloseTo(7.8, 6);
-        if (z < -18 || z > -13) expect(passable(shore(z), z)).toBe(false);
+        expect(grassEdge(z)).toBeCloseTo(coast(z) + beachWidth(z), 6);
+        if (z >= -42 && z <= -32) expect(beachWidth(z)).toBeCloseTo(12.5, 6);
+        if (z >= -18 && z <= -13) expect(beachWidth(z)).toBeCloseTo(10.5, 6);
+        if (z > -50 && (z < -18.2 || z > -13)) expect(passable(shore(z), z)).toBe(true);
         if (z >= back && z <= front) expect(ground(edge, z)).toBeCloseTo(yardHeight(edge, z), 5);
     }
 });

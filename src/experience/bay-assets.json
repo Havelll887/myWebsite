@@ -1,4 +1,5 @@
 {
+    "bay-dayboat": "models/bay-dayboat.glb",
     "bay-cabin": "models/bay-cabin.glb",
     "bay-studio": "models/bay-studio.glb",
     "ray": "models/ray.glb",
@@ -8,5 +9,7 @@
     "cabin-east": "models/cabin-east.glb",
     "paint": "models/ray-paint.png",
     "normal": "models/ray-normal.png",
-    "light": "models/ray-light.png"
+    "light": "models/ray-light.png",
+    "sky": "environments/bay-sky.webp",
+    "foliage": "textures/coast-foliage.webp"
 }

@@ -557,6 +557,44 @@
         }
     }
 }
+.bay .bay-brake {
+    font-size: 13px;
+    font-weight: 600;
+    touch-action: none;
+    user-select: none;
+}
+.bay .bay-trial {
+    output {
+        color: #fff;
+        font-variant-numeric: tabular-nums;
+        padding: 4px 11px;
+        border-radius: 16px;
+        background: #0d323eae;
+    }
+    position: absolute;
+    bottom: max(42px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    z-index: 2;
+    font-size: 13px;
+    white-space: nowrap;
+    text-shadow: 0 1px 4px #102632, 0 1px 8px #102632;
+    span + span, .bay-use::after { display: none; }
+    .bay-use { position: static; margin: 0; }
+    .bay-landing-actions { display: flex; gap: 8px; }
+    &[data-water="swim"] .bay-use { padding-inline: 18px; border-radius: 22px; }
+    @media (prefers-reduced-motion: reduce) {
+        .bay-use { animation: none; }
+    }
+    @media (max-width: 760px), (pointer: coarse) {
+        bottom: calc(112px + max(var(--gap), env(safe-area-inset-bottom)));
+        span:first-child { display: none; }
+        span + span { display: inline; }
+    }
+}
 @keyframes bay-approach {
     from {
         opacity: 0;

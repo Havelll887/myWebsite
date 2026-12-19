@@ -72,6 +72,7 @@ function Guide({ t }: { t: Copy }) {
         <section className="bay-guide">
             <h2>{t.controls}</h2>
             <p>{t.help}</p>
+            <p>{t.swim.help}</p>
             <p className="bay-touch">{t.touch}</p>
             <div className="bay-keys">
                 {[
@@ -122,7 +123,7 @@ function Sheet({
         heading.current?.focus({ preventScroll: true });
         sheet.current?.scrollTo(0, 0);
     }, [panel]);
-    function travel(action: 'studio' | 'dock' | 'clock' | 'reset') {
+    function travel(action: 'studio' | 'dock' | 'clock' | 'shallows' | 'reset') {
         actions.current?.(action);
         open(null);
     }
@@ -221,6 +222,7 @@ function Sheet({
                         <section className="bay-travel">
                             <h2>{t.explore}</h2>
                             <button onClick={() => travel('dock')}>{t.go.dock}</button>
+                            <button onClick={() => travel('shallows')}>{t.go.shallows}</button>
                             <button onClick={() => travel('studio')}>{t.go.studio}</button>
                             <button onClick={() => travel('clock')}>{t.go.clock}</button>
                             <button onClick={() => travel('reset')}>{t.reset}</button>

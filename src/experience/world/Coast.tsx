@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { BufferGeometry, Mesh, DoubleSide, MeshPhongMaterial, Loader, type PlaneGeometry } from 'three';
 import { BayModel } from '../models';
+import { OptionalPart } from '../OptionalPart';
+import { staticRaycast } from '../player/picking';
 import { furnish, lanterns, plants } from './furnish';
 import { Cabin } from './Cabin';
 import type { DriveSession } from '../player/Driver';
-import { cottage, dock, landmarks } from './architecture';
+import { cottage, dock, ladderRails, landmarks } from './architecture';
+import { ladder } from './pier';
 import { hamlet, terrainChunks } from './land';
+import { Dayboat } from './Dayboat';
 import { Ocean } from './Ocean';
 import { trailShader } from './Ground';
 import { furnitureShader, timberShader, LampGlows } from './Workshop';
@@ -77,37 +81,14 @@ class TerrainLoader extends Loader<PlaneGeometry> {
     }
 }
 
-const shellAssets = ['bay-studio', 'bay-cabin'];
-
-// Start the shell requests while Canvas is still setting up its WebGL context.
-useLoader.preload(BayModel, shellAssets);
+// The flower wall belongs to the cabin shell and stays in the first frame.
+useLoader.preload(BayModel, 'bay-cabin');
 useLoader.preload(TerrainLoader, 'bay-terrain');
 
-export function Coast({ session, tier }: { session: DriveSession; tier: number }) {
-    const [{ scene }, { scene: shell }] = useLoader(BayModel, shellAssets);
-    const skiff = useRef<Mesh>(null);
-    useFrame(({ clock }) => {
-        if (!skiff.current) return;
-        const t = clock.elapsedTime;
-        skiff.current.position.y = 0.037 * Math.sin(t * 1.3);
-        skiff.current.rotation.x = 0.026 * Math.sin(1.25 * t + 0.31);
-        skiff.current.rotation.z = 0.012 * Math.sin(0.94 * t);
-    });
-    const ground = useLoader(TerrainLoader, 'bay-terrain');
-    const pier = useGeometry(dock),
-        hull = (scene.getObjectByName('Skiff') as Mesh).geometry;
-    const interior = useGeometry(useCallback(() => furnish(shell), [shell]));
-    const village = useGeometry(cottage),
-        buildings = useGeometry(landmarks);
+function CoastDetails() {
+    const { scene } = useLoader(BayModel, 'bay-studio');
     return (
         <>
-            <mesh geometry={ground} userData={{ bayHit: 'land' }} receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
-            </mesh>
-            <Cabin scene={shell} session={session} tier={tier} />
-            <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
-                <meshLambertMaterial vertexColors onBeforeCompile={furnitureShader} />
-            </mesh>
             {lanterns.map((p, i) => (
                 <mesh
                     key={'lamp' + i}
@@ -145,18 +126,35 @@ export function Coast({ session, tier }: { session: DriveSession; tier: number }
                 </mesh>
             ))}
             <LampGlows />
+        </>
+    );
+}
+
+export function Coast({ session, tier, ready }: { session: DriveSession; tier: number; ready: boolean }) {
+    const { scene: shell } = useLoader(BayModel, 'bay-cabin');
+    const ground = useLoader(TerrainLoader, 'bay-terrain');
+    const pier = useGeometry(dock);
+    const rails = useGeometry(ladderRails);
+    const handles = useRef<Mesh>(null!);
+    useFrame(() => { handles.current.position.y = session.ray.swim.railTop - ladder.top; });
+    const interior = useGeometry(useCallback(() => furnish(shell), [shell]));
+    const village = useGeometry(cottage),
+        buildings = useGeometry(landmarks);
+    return (
+        <>
+            <mesh geometry={ground} raycast={staticRaycast(ground)} userData={{ bayHit: 'land' }} receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={trailShader} />
+            </mesh>
+            <Cabin scene={shell} session={session} tier={tier} />
+            <mesh geometry={interior} userData={{ bayHit: 'studio' }} castShadow receiveShadow>
+                <meshLambertMaterial vertexColors onBeforeCompile={furnitureShader} />
+            </mesh>
+            {ready && <OptionalPart><CoastDetails /></OptionalPart>}
             <mesh geometry={pier} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
             </mesh>
-            <mesh
-                ref={skiff}
-                userData={{ bayHit: 'dock' }}
-                geometry={hull}
-                position={[-15, 0, -13.4]}
-                rotation-y={-0.22}
-                castShadow
-            >
-                <meshLambertMaterial vertexColors onBeforeCompile={timberShader} />
+            <mesh geometry={rails} ref={handles} userData={{ bayHit: 'pier' }} castShadow receiveShadow>
+                <meshPhongMaterial vertexColors shininess={48} />
             </mesh>
             <mesh geometry={buildings} userData={{ bayHit: 'edge' }} castShadow receiveShadow>
                 <meshLambertMaterial vertexColors />
@@ -173,7 +171,8 @@ export function Coast({ session, tier }: { session: DriveSession; tier: number }
                     <meshLambertMaterial vertexColors />
                 </mesh>
             ))}
-            <Ocean />
+            <Dayboat session={session} tier={tier} />
+            <Ocean ray={session.ray} tier={tier} />
         </>
     );
 }

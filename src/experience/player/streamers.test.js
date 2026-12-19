@@ -1,6 +1,33 @@
 /* eslint-env jest */
 import { surface } from '../world/land';
 import { streamer } from './streamers';
+import { Vector3 } from 'three';
+
+test.each([-1, 1])('helm ribbon %i rests over the chair, lifts in the slipstream and settles again', side => {
+    const ribbon = streamer(side);
+    const { position } = ribbon.geometry.attributes;
+    const columns = ribbon.geometry.parameters.widthSegments + 1;
+    const center = (columns - 1) / 2;
+    const point = i => new Vector3().fromBufferAttribute(position, center + i * columns);
+    function sample(speed, frames) {
+        for (let i = 0; i < frames; i++) ribbon.update(1 / 60, 0, 0, 0, 0, { seat: 1, speed });
+        // The cushion crown is at 1.138 m and the bottom of the back shell
+        // extends 70.65 cm behind the root. Check both faces of the fold.
+        for (let i = 4; i <= 7; i++) expect(point(i).y + .32).toBeGreaterThan(1.138);
+        for (let i = 10; i <= 20; i++) {
+            expect(point(i).z).toBeLessThan(-.7065);
+            expect(Math.abs(point(i).x)).toBeLessThan(.36);
+        }
+        return point(20);
+    }
+    const still = sample(0, 180);
+    expect(point(10).y - still.y).toBeGreaterThan(.27);
+    expect(sample(1, 1).distanceTo(still)).toBeLessThan(.025);
+    const moving = sample(1, 179);
+    expect(moving.y).toBeGreaterThan(still.y + .14);
+    expect(moving.z).toBeLessThan(still.z - .18);
+    expect(sample(0, 180).distanceTo(still)).toBeLessThan(.105);
+});
 
 function trail(side, hz = 60) {
     const ribbon = streamer(side);

@@ -1,5 +1,7 @@
 import {
     barriers,
+    capeClearance,
+    tower,
     clamp,
     ground,
     intersects,
@@ -7,7 +9,6 @@ import {
     ledges,
     onPier,
     onBoards,
-    pier,
     roadDistance,
     smooth,
     studio,
@@ -17,6 +18,10 @@ import {
     XZ,
 } from '../world/land';
 
+import { crossesRail, dockLimits, lowTarget, pierAccess, pierTarget } from '../world/pier';
+import { footing } from './footfalls';
+import { SeaTrial } from './seaTrial';
+import { beachEntry, canDescend, inBay, ladderApproach, shallows, Swim, waterCrossing } from './swim';
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
 import { layout, reading } from '../world/studioPlan';
@@ -28,7 +33,8 @@ function approachPoint(id: (typeof exhibits)[number]) {
     return { x: studio.x + x, z: studio.z + z };
 }
 export const places = {
-    dock: { x: -15, z: -16 },
+    dock: { x: lowTarget[0], z: lowTarget[1] },
+    shallows: { x: shallows[0], z: shallows[1] },
     studio: approachPoint('work'),
     mail: { x: studio.x + layout.mailX, z: studio.z + layout.mailZ + 1.4 },
     clock: { x: studio.x + clockFace.x, z: studio.z - 8.32 },
@@ -70,15 +76,18 @@ export function nearby(x: number, z: number): Fixture | null {
     return best;
 }
 
-// Keep the workshop, lighthouse and hamlet visible beyond the open coastline.
+// Extend the visit only along the western cape.
 // A* and player input share the same clearance.
-const bayBounds = { west: -19, east: 37.1, north: -47.75, south: 10 };
+const bayBounds = { west: -30, east: 37.1, north: -47.75, south: 10 };
+function northernLimit(x: number, z: number) {
+    return z < -44 && x < 1 ? Math.max(z - bayBounds.north, capeClearance(x, z)) : z - bayBounds.north;
+}
 export function clearance(x: number, z: number) {
-    return Math.min(x - bayBounds.west, bayBounds.east - x, z - bayBounds.north, bayBounds.south - z);
+    const north = northernLimit(x, z);
+    return Math.min(x - bayBounds.west, bayBounds.east - x, north, bayBounds.south - z);
 }
 
-// Keep Ray clear of the ropes, lanterns and end of the pier.
-export const dockLimits = { end: pier.end + 1.09, halfLane: pier.halfWidth - 0.965 };
+export { dockLimits };
 const cell = (x: number, z: number) => Math.floor(x / 3) * 256 + Math.floor(z / 3);
 const cells = new Map<number, Barrier[]>();
 for (const obstacle of barriers) {
@@ -94,22 +103,19 @@ for (const obstacle of barriers) {
 const bootClearance = 0.36;
 export function passable(x: number, z: number, margin = 0, over?: Ledge) {
     if (clearance(x, z) < 0) return false;
-    const side = Math.abs(z - pier.z);
-    if (x <= pier.entry && side < pier.halfWidth + 0.87) {
-        return x >= dockLimits.end && side <= dockLimits.halfLane;
-    }
-    // Round the ends of the two ropes so a diagonal approach cannot cut a post.
-    if (x < pier.entry + 0.46 && Math.hypot(x + 7.1, side - 1.21) < 1.035) return false;
-    if (x < -3 && ground(x, z) < 0.155) return false;
+    if (!pierAccess(x, z)) return false;
+    if (onPier(x, z)) return true;
+    if (x < -3 && ground(x, z) < -0.19) return false;
+    if (z < -60 && Math.hypot(x - tower.x, z - tower.z) < 2.51 + margin) return false;
     const rock = ledgeAt(x, z, bootClearance + margin);
     if (rock && rock !== over) return false;
     return !cells.get(cell(x, z))?.some((b) => intersects(x, z, b, 0.63 + margin));
 }
 
-// Edge clicks on a narrow deck mean the nearest safe lane, not the water below.
+// Snap exposed edges inward while preserving both axes on the three decks.
 export function walkingTarget(x: number, z: number): XZ | null {
     if (clearance(x, z) < 0) return null;
-    if (onPier(x, z)) return [clamp(x, dockLimits.end, pier.entry), pier.z];
+    if (onPier(x, z)) return pierTarget(x, z);
     if (passable(x, z)) return [x, z];
     for (let radius = 0.18; radius <= 1.45; radius += 0.18) {
         for (let i = 0; i < 24; i++) {
@@ -123,6 +129,7 @@ export function walkingTarget(x: number, z: number): XZ | null {
 }
 
 function canCross(x: number, z: number, a: number, b: number, over?: Ledge) {
+    if (crossesRail(x, z, a, b)) return false;
     const length = Math.hypot(a - x, b - z),
         n = Math.ceil(length / 0.14);
     // Only the coast has a waterline and a discontinuous landing. All other
@@ -158,6 +165,10 @@ export function findRoute(x: number, z: number, id: Goal): XZ[] {
     }
     if ((typeof id !== 'string' || (onBoards(x, z) && onBoards(gx, gz))) && canCross(x, z, gx, gz))
         return [[gx, gz]];
+    return gridRoute(x, z, gx, gz, canCross);
+}
+
+function gridRoute(x: number, z: number, gx: number, gz: number, cross: typeof waterCrossing): XZ[] {
     const goal = { x: gx, z: gz },
         key = (a: number, b: number) => a * 2000 + b;
     type Node = { x: number; z: number; cost: number; score: number; prev?: Node };
@@ -183,19 +194,19 @@ export function findRoute(x: number, z: number, id: Goal): XZ[] {
         for (let j = -1; j <= 1; j++) {
             const a = startX + i * 0.5,
                 b = startZ + j * 0.5;
-            if (canCross(x, z, a, b)) enqueue(a, b, Math.hypot(a - x, b - z));
+            if (cross(x, z, a, b)) enqueue(a, b, Math.hypot(a - x, b - z));
         }
     while (queue.length) {
         const cur = queue.pop()!;
         if (cur.cost !== visited.get(key(cur.x, cur.z))) continue;
-        if (distance(cur.x, cur.z) < 0.65 && canCross(cur.x, cur.z, goal.x, goal.z)) {
+        if (distance(cur.x, cur.z) < 0.65 && cross(cur.x, cur.z, goal.x, goal.z)) {
             const steps: XZ[] = [[goal.x, goal.z]];
             for (let p: Node | undefined = cur; p; p = p.prev) steps.push([p.x, p.z]);
             // Keep the shape of paths and remove zig-zags on straight segments.
             const path: XZ[] = [];
             while (steps.length) {
                 let n = Math.min(steps.length, 8);
-                while (n > 1 && !canCross(x, z, ...steps[steps.length - n])) n--;
+                while (n > 1 && !cross(x, z, ...steps[steps.length - n])) n--;
                 steps.length -= n - 1;
                 const point = steps.pop()!;
                 [x, z] = point;
@@ -209,9 +220,9 @@ export function findRoute(x: number, z: number, id: Goal): XZ[] {
                     b = cur.z + j * 0.5,
                     len = Math.hypot(i, j) * 0.5;
                 if (!len || cur.cost + len >= (visited.get(key(a, b)) ?? Infinity)) continue;
-                if (!canCross(cur.x, cur.z, a, b)) continue;
+                if (!cross(cur.x, cur.z, a, b)) continue;
                 const penalty =
-                    onBoards(a, b) || onPier(a, b) ? 0 : clamp(roadDistance(a, b) - 0.18, 0, 2) * 0.49;
+                    cross === waterCrossing || onBoards(a, b) || onPier(a, b) ? 0 : clamp(roadDistance(a, b) - 0.18, 0, 2) * 0.49;
                 enqueue(a, b, cur.cost + len * (1 + penalty), cur);
             }
     }
@@ -219,6 +230,12 @@ export function findRoute(x: number, z: number, id: Goal): XZ[] {
 }
 
 export const wrap = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
+function swimRoute(x: number, z: number, point: XZ): XZ[] {
+    if (!inBay(...point)) return [];
+    return waterCrossing(x, z, ...point) ? [point] : gridRoute(x, z, ...point, waterCrossing);
+}
+
+type Transfer = 'walk' | 'wade' | 'up' | 'down';
 const approach = (current: number, target: number, rate: number, dt: number) =>
     current + clamp(target - current, -rate * dt, rate * dt);
 
@@ -250,6 +267,10 @@ function jumpAim(x: number, y: number, z: number, heading: number, speed: number
 }
 
 export class Companion {
+    boatAsset: 'loading' | 'ready' | 'retry' = 'loading';
+    trial = new SeaTrial();
+    swim = new Swim();
+    private transfer: { kind: Transfer; remaining: number } | null = null;
     readonly gait = new Gait();
     x = 0;
     z = 0;
@@ -282,6 +303,8 @@ export class Companion {
     landing = 0;
 
     get floor() {
+        if (this.trial.active) return this.trial.height;
+        if (this.swim.active) return this.swim.height;
         return ledgeAt(this.x, this.z)?.top ?? surface(this.x, this.z);
     }
     get y() {
@@ -332,7 +355,7 @@ export class Companion {
         return clamp(Number(this.keys.has('KeyA')) - Number(this.keys.has('KeyD')) - this.stick.x, -1, 1);
     }
     jump() {
-        if (this.preparing) return false;
+        if (this.trial.active || this.swim.active || this.preparing) return false;
         if (this.airborne && !this.grace) {
             if (this.verticalSpeed >= 0 && !this.climb) return false;
             this.buffered = jumpBuffer;
@@ -433,17 +456,21 @@ export class Companion {
     }
 
     private get pace() {
+        if (this.swim.active) return this.swim.pace;
         if (onBoards(this.x, this.z)) return 3.12;
         if (onPier(this.x, this.z)) return 3.15;
         if (this.airborne) return this.launchPace;
-        if (this.goal || ledgeAt(this.x, this.z)) return runSpeed;
+        if (ledgeAt(this.x, this.z)) return runSpeed;
         const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1 : this.stick.sprint ?? 0;
-        return runSpeed + (sprintSpeed - runSpeed) * sprint;
+        const speed = this.goal ? runSpeed : runSpeed + (sprintSpeed - runSpeed) * sprint;
+        const floor = footing(this.x, this.z);
+        return speed * (floor === 'dry' ? 0.88 : floor === 'wet' ? 0.96 : floor === 'water' ? 0.63 : 1);
     }
     get near() {
-        return this.airborne || this.preparing ? null : nearby(this.x, this.z);
+        return this.swim.active || this.trial.active || this.airborne || this.preparing ? null : nearby(this.x, this.z);
     }
     cancel() {
+        this.transfer = null;
         this.goal = null;
         this.path = [];
     }
@@ -455,6 +482,8 @@ export class Companion {
         this.stick = { x: 0, y: 0 };
     }
     reset() {
+        this.trial = new SeaTrial();
+        this.swim = new Swim();
         this.brake();
         this.land();
         this.gait.reset();
@@ -465,15 +494,68 @@ export class Companion {
         this.cancel();
     }
     go(id: Goal) {
+        if (this.trial.active || this.swim.climbing) return false;
+        if (this.swim.active) {
+            const point = goalPoint(id);
+            if (onPier(...point)) {
+                const deck = id === 'dock' ? [lowTarget] : findRoute(...lowTarget, id);
+                return this.navigate(id, swimRoute(this.x, this.z, ladderApproach), 'up', deck);
+            }
+            const entry = beachEntry(this.x, this.z, true);
+            const swim = swimRoute(this.x, this.z, entry);
+            if (id === 'shallows') return this.navigate(entry, swim);
+            return this.navigate(id, swim, 'walk', findRoute(...entry, id));
+        }
         const route = this.climb ? findRoute(...this.climb.target, id) : findRoute(this.x, this.z, id);
-        if (!route.length) return false;
+        return this.navigate(id, route);
+    }
+    // One destination, one visible trace. Consume the transfer exactly once,
+    // at the last validated point of the first part of the route.
+    private navigate(id: Goal, route: XZ[], kind?: Transfer, onward: XZ[] = []) {
+        if (!route.length || (kind && !onward.length)) return false;
+        this.transfer = kind ? { kind, remaining: onward.length } : null;
         this.windup = this.buffered = 0;
         this.aim = null;
         this.keys.clear();
         this.stick = { x: 0, y: 0 };
-        this.path = route;
+        this.path = kind ? route.concat(onward) : route;
         this.goal = id;
         return true;
+    }
+    selectWater(point: XZ) {
+        if (this.trial.active || this.swim.climbing || !inBay(...point)) return false;
+        if (this.swim.active) return this.navigate(point, swimRoute(this.x, this.z, point));
+        if (onPier(this.x, this.z)) {
+            return this.navigate(point, findRoute(this.x, this.z, lowTarget), 'down', swimRoute(...ladderApproach, point));
+        }
+        const entry: XZ = inBay(this.x, this.z) && ground(this.x, this.z) < 0
+            ? [this.x, this.z] : beachEntry(...point);
+        const start: XZ = this.climb?.target ?? [this.x, this.z];
+        return this.navigate(point, findRoute(...start, entry), 'wade', swimRoute(...entry, point));
+    }
+    descend() {
+        if (!canDescend(this)) return false;
+        return this.navigate(ladderApproach, findRoute(this.x, this.z, lowTarget), 'down', [ladderApproach]);
+    }
+    private paddle(forward: number, left: number, dt: number) {
+        const input = Math.min(1, Math.hypot(forward, left));
+        const angle = input ? wrap(this.viewYaw + Math.atan2(left, forward) - this.yaw) : 0;
+        const rate = this.swim.afloat ? 4.4 : 10;
+        this.yaw += clamp(angle, -rate * dt, rate * dt);
+        const target = input * this.pace * Math.max(0, Math.cos(angle));
+        this.speed = approach(this.speed, target, this.swim.afloat ? 4.8 : 12, dt);
+        this.direction = this.yaw;
+        const dx = -Math.sin(this.yaw) * this.speed * dt, dz = -Math.cos(this.yaw) * this.speed * dt;
+        const move = (u: number, v: number) => {
+            if (!waterCrossing(this.x, this.z, this.x + u, this.z + v)) return false;
+            this.x += u;
+            this.z += v;
+            this.distance += Math.hypot(u, v);
+            return true;
+        };
+        if (move(dx, dz) || (Math.abs(dx) > .0001 && move(dx, 0)) ||
+            (Math.abs(dz) > .0001 && move(0, dz))) return;
+        this.speed = 0;
     }
     private walk(forward: number, left: number, dt: number) {
         const input = Math.min(1, Math.hypot(forward, left));
@@ -558,7 +640,13 @@ export class Companion {
                 const [cx, cz] = ledge.center;
                 if (Math.hypot(x - cx, z - cz) <= Math.hypot(this.x - cx, this.z - cz)) return false;
             }
-            if (!canCross(this.x, this.z, x, z, ledge)) return false;
+            if (!canCross(this.x, this.z, x, z, ledge)) {
+                // Only continued manual input can walk off the shallow shelf.
+                if (!input || this.airborne || this.preparing || ground(x, z) >= -.19 ||
+                    !inBay(this.x, this.z) || !inBay(x, z)) return false;
+                this.swim.active = true;
+                this.edgeAxis = null;
+            }
             if (!this.airborne) this.distance += Math.hypot(x - this.x, z - this.z);
             this.x = x;
             this.z = z;
@@ -584,9 +672,20 @@ export class Companion {
         this.speed = 0;
     }
     step(dt: number) {
+        if (this.trial.active) return this.trial.step(this, dt, this.forward, this.left);
+        if (this.swim.climbing) return this.swim.climb(this, dt);
         const distance = this.distance, yaw = this.yaw, flying = this.airborne;
         const released = !this.goal && !this.preparing && !this.landing && !this.forward && !this.left;
         this.integrate(dt);
+        if (this.swim.climbing) return;
+        this.swim.sample(this, dt);
+        if (this.swim.active) {
+            const water = this.swim;
+            water.turn += (clamp(wrap(this.yaw - yaw) / (dt * 4.4), -1, 1) - water.turn) * (1 - Math.exp(-dt * 10));
+            if (!this.goal && ground(this.x, this.z) >= -.15 && passable(this.x, this.z)) {
+                water.leave();
+            } else if (water.afloat) return;
+        }
         if (flying && !this.airborne) return;
         this.gait.advance(dt, this.distance - distance, wrap(this.yaw - yaw), this.airborne, released);
     }
@@ -633,7 +732,7 @@ export class Companion {
             const gap =
                 this.edgeAxis === 'x'
                     ? Math.min(this.x - bayBounds.west, bayBounds.east - this.x)
-                    : Math.min(this.z - bayBounds.north, bayBounds.south - this.z);
+                    : Math.min(northernLimit(this.x, this.z), bayBounds.south - this.z);
             if (gap > 1.65) this.edgeAxis = null;
         }
         let move = 0;
@@ -641,9 +740,18 @@ export class Companion {
             const [x, z] = this.path[0];
             const dist = Math.hypot(x - this.x, z - this.z);
             if (dist < 0.012) {
-                if (this.airborne && this.path.length === 1) return;
+                const change = this.transfer && this.path.length === this.transfer.remaining + 1;
+                if (this.airborne && (change || this.path.length === 1)) return;
+                if (this.swim.active || change) { this.x = x; this.z = z; }
                 this.path.shift();
-                if (!this.path.length) {
+                if (change && this.transfer) {
+                    const { kind } = this.transfer;
+                    this.transfer = null;
+                    if (kind === 'walk') this.swim.leave();
+                    if (kind === 'wade') this.swim.active = true;
+                    if (kind === 'up') this.swim.grab(this, true);
+                    if (kind === 'down') this.swim.descend(this);
+                } else if (!this.path.length) {
                     this.brake();
                     this.cancel();
                 }
@@ -671,6 +779,8 @@ export class Companion {
             if (!this.airborne) this.distance += move;
             this.x += ((x - this.x) * move) / dist;
             this.z += ((z - this.z) * move) / dist;
+        } else if (this.swim.active) {
+            this.paddle(forward, left, dt);
         } else {
             this.walk(forward, left, dt);
         }
