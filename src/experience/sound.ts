@@ -1,4 +1,5 @@
 import type { Footing } from './player/footfalls';
+import { groove, readMusic, saveMusic, type Music } from './records';
 
 // A quiet 6/8 theme. Notes are MIDI pitches, rests are zero. The second
 // pass answers a sparse melody with a higher, more active variation.
@@ -56,7 +57,7 @@ function readMuted() {
     }
 }
 
-function createMix(ctx: AudioContext) {
+function createMix(ctx: AudioContext, music: Music, screening: boolean) {
     const main = ctx.createGain();
     main.gain.value = 0;
     main.connect(ctx.destination);
@@ -71,15 +72,22 @@ function createMix(ctx: AudioContext) {
     reverb.buffer = impulse;
     const wet = ctx.createGain();
     wet.gain.value = 0.24;
-    reverb.connect(wet).connect(main);
-    const keys = ctx.createGain();
-    keys.connect(main);
-    keys.connect(reverb);
+    const musicLevel = ctx.createGain();
+    musicLevel.gain.value = music.playing && !screening ? music.volume : 0;
+    musicLevel.connect(main);
+    reverb.connect(wet).connect(musicLevel);
+    function cartridge() {
+        const gain = ctx.createGain();
+        gain.connect(musicLevel);
+        gain.connect(reverb);
+        return gain;
+    }
+    let keys = cartridge();
 
-    function note(midi: number, at: number, volume: number, length: number, attack = 0.017, pan = 0) {
+    function note(midi: number, at: number, volume: number, length: number, attack = 0.017, pan = 0, bus = keys) {
         const out = ctx.createStereoPanner();
         out.pan.value = pan;
-        out.connect(keys);
+        out.connect(bus);
         const hz = 440 * 2 ** ((midi - 69) / 12);
         // The extra partials die away before the fundamental.
         for (const [multiple, strength, sustain] of [
@@ -141,9 +149,16 @@ function createMix(ctx: AudioContext) {
     let tick = 0,
         next = ctx.currentTime + 0.1;
     function schedule() {
+        if (screening || !music.playing || !music.volume) return;
         const now = ctx.currentTime;
         if (next < now - 0.05) next = now + 0.03;
         while (next < now + 0.65) {
+            if (music.record !== 'bay') {
+                const tone = groove(music.record, tick++);
+                if (tone.pitch) note(tone.pitch, next, .054, tone.length);
+                next += tone.interval;
+                continue;
+            }
             const bar = Math.floor(tick / 6) % measures.length;
             const beat = tick % 6;
             const reply = Math.floor(tick / (6 * measures.length)) % 2;
@@ -166,6 +181,21 @@ function createMix(ctx: AudioContext) {
     const timer = window.setInterval(schedule, 220);
     return {
         main,
+        record(value: Music, quiet: boolean) {
+            const now = ctx.currentTime;
+            if (value.record !== music.record) {
+                keys.gain.setTargetAtTime(0, now, .07);
+                keys = cartridge();
+                keys.gain.setValueAtTime(0, now);
+                keys.gain.setTargetAtTime(1, now + .12, .14);
+                tick = 0;
+                next = now + .18;
+            }
+            screening = quiet;
+            music = value;
+            musicLevel.gain.setTargetAtTime(quiet || !value.playing ? 0 : value.volume, now, .08);
+            schedule();
+        },
         motor(load: number, wash: number) {
             const off = load < .005 && wash < .005;
             const now = ctx.currentTime;
@@ -179,7 +209,7 @@ function createMix(ctx: AudioContext) {
         },
         cue(id: Cue) {
             chimes[id].forEach((pitch, i) =>
-                note(pitch, ctx.currentTime + 0.008 + 0.094 * i, 0.064, 0.8, 0.007)
+                note(pitch, ctx.currentTime + 0.008 + 0.094 * i, 0.064, 0.8, 0.007, 0, main)
             );
         },
         step(surface: Footing | 'stroke') {
@@ -204,7 +234,7 @@ function createMix(ctx: AudioContext) {
             tap.connect(filter).connect(env).connect(main);
             tap.start(at, Math.random());
             tap.stop(at + life + 0.005);
-            if (wood) note(49, at, 0.048, 0.19, 0.004);
+            if (wood) note(49, at, 0.048, 0.19, 0.004, 0, main);
         },
         dispose() {
             window.clearInterval(timer);
@@ -214,6 +244,17 @@ function createMix(ctx: AudioContext) {
 
 export class BaySound {
     muted = readMuted();
+    music = readMusic();
+    screening = false;
+    setMusic(patch: Partial<Music>) {
+        this.music = { ...this.music, ...patch };
+        saveMusic(this.music);
+        this.mix?.record(this.music, this.screening);
+    }
+    screen(quiet: boolean) {
+        this.screening = quiet;
+        this.mix?.record(this.music, quiet);
+    }
     private ctx?: AudioContext;
     private mix?: ReturnType<typeof createMix>;
     private suspendTimer?: number;
@@ -224,7 +265,7 @@ export class BaySound {
         if (!this.ctx) {
             try {
                 this.ctx = new AudioContext();
-                this.mix = createMix(this.ctx);
+                this.mix = createMix(this.ctx, this.music, this.screening);
             } catch {
                 this.dispose();
                 return;
