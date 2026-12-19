@@ -3,6 +3,23 @@ import { surface } from '../world/land';
 import { streamer } from './streamers';
 import { Vector3 } from 'three';
 
+test.each([-1, 1])('cabin ribbon %i drops onto the cushion without a phantom helm backrest', side => {
+    const ribbon = streamer(side);
+    const {position} = ribbon.geometry.attributes;
+    const cols = ribbon.geometry.parameters.widthSegments+1;
+    for (const pinY of [-.04, 0, .03]) {
+        ribbon.update(1/60, 0, 0, 0, 0, {seat:1, speed:0, pinY, cushion:true});
+        for (let i=0; i<position.count; i++) {
+            expect(position.getY(i)).toBeLessThan(.77);
+            if (i>=cols*13) {
+                expect(position.getY(i)+pinY).toBeGreaterThan(.402);
+                expect(position.getY(i)+pinY).toBeLessThan(.466);
+            }
+        }
+    }
+    ribbon.geometry.dispose();
+});
+
 test.each([-1, 1])('helm ribbon %i rests over the chair, lifts in the slipstream and settles again', side => {
     const ribbon = streamer(side);
     const { position } = ribbon.geometry.attributes;

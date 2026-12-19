@@ -15,6 +15,12 @@ export class BookView {
     private plane = new Plane(new Vector3(0, 1, 0));
     private blend = 0;
     reduced = false;
+    private listeners = new Set<() => void>();
+    available = () => !!this.motion;
+    subscribe = (listener: () => void) => {
+        this.listeners.add(listener);
+        return () => { this.listeners.delete(listener); };
+    };
 
     bind(motion: BookMotion, spine: Object3D) {
         this.motion = motion;
@@ -25,9 +31,11 @@ export class BookView {
             zh: JSON.parse(spine.userData.notesZh ?? '[]'),
             en: JSON.parse(spine.userData.notesEn ?? '[]'),
         };
+        this.listeners.forEach(listener => listener());
         return () => {
             this.motion = undefined;
             this.spine = undefined;
+            this.listeners.forEach(listener => listener());
         };
     }
 

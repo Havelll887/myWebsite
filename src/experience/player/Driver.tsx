@@ -22,6 +22,7 @@ import { CabinDoors } from '../world/doorMotion';
 import { BayTime, cabinDaylight, daylightAt } from '../world/bayTime';
 import { ClockView } from './clockView';
 import { BookView } from './bookView';
+import { CabinView } from './cabinView';
 const portraitAngle = 0.632;
 const landscapeAngle = -0.076;
 const openingPitch = 0.31;
@@ -36,6 +37,7 @@ export class DriveSession {
     time = new BayTime();
     clockView = new ClockView();
     bookView = new BookView();
+    cabin = new CabinView();
     paused = false;
     cameraYaw = landscapeAngle;
     pitch = openingPitch;
@@ -86,6 +88,7 @@ export class DriveSession {
         if (!this.paused && this.ray.jump()) this.visitOnArrival = null;
     }
     reset() {
+        this.cabin.reset();
         this.release();
         this.visitOnArrival = this.onward = this.landView = null;
         this.orbit = 0;
@@ -413,6 +416,7 @@ export function Driver({
             model.rig.visible = false;
             return;
         }
+        if (s.cabin.focus(camera as PerspectiveCamera, s.ray, model, dt, s.reduced)) return;
         if ((s.paused || s.background || document.hidden) && loaded.current) {
             sound.motor(0, 0);
             return;

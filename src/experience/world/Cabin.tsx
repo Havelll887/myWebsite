@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { DoubleSide, MeshDepthMaterial, RGBADepthPacking, type Group, type InstancedMesh, type Mesh, type Material } from 'three';
 import type { DriveSession } from '../player/Driver';
+import { staticRaycast } from '../player/picking';
 import { studio } from './land';
 import { distanceToCabin, flowerShadowCoverage } from '../performance';
 import { bayProjection, useBayPanorama } from './Sky';
@@ -158,6 +159,7 @@ export function Cabin({ scene, session, tier }: { scene: Group; session: DriveSe
                         key={mesh.name}
                         name={mesh.name}
                         geometry={mesh.geometry}
+                        raycast={staticRaycast(mesh.geometry)}
                         receiveShadow={!glass}
                         castShadow={!glass && kind !== 'Glow'}
                         renderOrder={glass ? 2 : 0}

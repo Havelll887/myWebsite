@@ -6,6 +6,7 @@ import { plant } from './plants';
 import { authorsRow, companionContents, stack, turned, volumes } from './collections';
 import { mapWall } from './plan';
 import { print, type Print } from './shelfSurface';
+import { readingWall } from './study';
 
 // Match clockShelf in furnish.ts. The new doors sit slightly deeper to keep
 // the pulls inside the aisle line. All heights already include the 0.33 m floor.
@@ -19,7 +20,7 @@ const center = (joint + right) / 2;
 // One material draw. Grain follows the long edge of each board. Linen and
 // collection pieces are tagged separately so their colours don't pick up oak.
 const linen = '#edd6ae';
-class Joinery extends Batch {
+export class Joinery extends Batch {
     private surface: number[] = [];
     private coords: number[] = [];
     collections = false;
@@ -282,6 +283,8 @@ export function* mapWallSteps(withCompanion = false) {
     keepsakes(woodwork, metal);
     yield;
     if (withCompanion) companionContents(woodwork, metal);
+    yield;
+    if (withCompanion) readingWall(woodwork, metal);
     yield;
     lamps(metal, glow);
     return { joinery: woodwork.geometry(), brass: metal.geometry(), light: glow.geometry() };

@@ -98,6 +98,23 @@ export function streamer(side: number) {
             }
         }
     }
+    // A low seat has no raised rim behind the pack. Drop from the pin and
+    // fold the loose end inwards along the upholstery, away from the wall.
+    function cushionCloth(seat: number, offset: number) {
+        local[0].set(side*.258, .762, -.439);
+        const contact = .437-offset;
+        for (let i=1; i<=segments; i++) {
+            const u = (i-.5)/segments;
+            const bend = smooth(u, .33, .54);
+            const turn = smooth(u, .58, .85);
+            const angle = seat*bend*(Math.PI/2);
+            const inward = seat*(1.02-1.81*turn);
+            delta.set(-side*sin(angle)*sin(inward), -cos(angle), -sin(angle)*cos(inward));
+            local[i].copy(local[i-1]).addScaledVector(delta, length);
+            const base = contact + .009*sin(u*15+side);
+            local[i].y += seat*Math.max(0, base-local[i].y);
+        }
+    }
     function anchor(p: Vector3, origin: Vector3, c: number, s: number) {
         p.set(
             origin.x + c * side * 0.258 - s * 0.439,
@@ -106,7 +123,7 @@ export function streamer(side: number) {
         );
     }
     function update(dt: number, yaw: number, x: number, y: number, z: number,
-        aboard?: { seat: number; speed: number; turn?: number; pinY?: number }, water?: number) {
+        aboard?: { seat: number; speed: number; turn?: number; pinY?: number; cushion?: boolean }, water?: number) {
         target.set(x, y, z);
         if (lastYaw === undefined || last.distanceToSquared(target) > 2 || dt > 0.28) {
             last.copy(target);
@@ -246,7 +263,10 @@ export function streamer(side: number) {
         }
         if (aboard) {
             lastYaw = undefined;
-            seatCloth(aboard.seat, aboard.speed, aboard.turn ?? 0, aboard.pinY ?? 0, dt);
+            if (aboard.cushion) {
+                draped = false;
+                cushionCloth(aboard.seat, aboard.pinY ?? 0);
+            } else seatCloth(aboard.seat, aboard.speed, aboard.turn ?? 0, aboard.pinY ?? 0, dt);
         } else draped = false;
         // Parallel transport keeps the wide face from flipping as it drops.
         width.set(1, 0, aboard ? 0 : side * 0.15);
@@ -260,6 +280,11 @@ export function streamer(side: number) {
                 side * (0.24 + 0.48 * flutter) * Math.min(1, u * 4) +
                 0.43 * flutter * sin(phase - 6.6 * u + side);
             rolled.copy(width).applyAxisAngle(tangent, twist);
+            if (aboard?.cushion) {
+                // Keep the width of the ribbon flat too, not just its centre.
+                delta.set(-tangent.z, 0, tangent.x).normalize();
+                rolled.lerp(delta, aboard.seat*smooth(u,.33,.55)).normalize();
+            }
             up.crossVectors(tangent, rolled);
             const span = 0.03 + 0.053 * Math.min(u * 4, 1) - 0.012 * u;
             for (let j = 0; j < across.length; j++) {

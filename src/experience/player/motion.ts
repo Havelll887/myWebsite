@@ -159,6 +159,21 @@ export function findRoute(x: number, z: number, id: Goal): XZ[] {
     return gridRoute(x, z, gx, gz, canCross);
 }
 
+// Only the last few steps around a chair need a tighter turning circle.
+// Keep the regular collision radius and navigation grid for free movement.
+export function seatRoute(x: number, z: number, gx: number, gz: number): XZ[] {
+    const cross = (a: number, b: number, c: number, d: number) => {
+        if (Math.abs(c-gx) > 5 || Math.abs(d-gz) > 5) return false;
+        const count = Math.max(1, Math.ceil(Math.hypot(a-c, b-d)/.08));
+        for (let i=1; i<=count; i++) {
+            const u = a+(c-a)*i/count, v = b+(d-b)*i/count;
+            if (!onBoards(u,v) || !passable(u,v,-.39)) return false;
+        }
+        return true;
+    };
+    return cross(x,z,gx,gz) ? [[gx,gz]] : gridRoute(x,z,gx,gz,cross);
+}
+
 function gridRoute(x: number, z: number, gx: number, gz: number, cross: typeof waterCrossing): XZ[] {
     const goal = { x: gx, z: gz },
         key = (a: number, b: number) => a * 2000 + b;

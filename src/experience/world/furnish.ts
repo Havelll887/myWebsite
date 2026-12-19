@@ -1,6 +1,7 @@
 import { type Group, Raycaster } from 'three';
 import { Batch, XYZ } from './batch';
 import { studio } from './land';
+import { archivePlan, layout } from './studioPlan';
 
 const wood = '#7a4027',
     oak = '#c27a40',
@@ -28,6 +29,8 @@ function archive(b: Batch) {
         cream = '#f2da99';
     b.box('#5a3025', at(-3.44, 0.58, -2.936), [2.33, 0.508, 0.521]);
     b.box(oak, at(-3.44, 0.841, -2.93), [2.42, 0.046, 0.601]);
+    b.box(wood, at(-3.44, .81, -2.93), [2.385, .022, .578]);
+    b.box(brass, at(-3.44, .827, -2.628), [2.351, .006, .005]);
     for (let j = 0; j < 3; j++)
         for (let i = 0; i < 2; i++) {
             const x = -4.012 + i * 1.146,
@@ -35,7 +38,15 @@ function archive(b: Batch) {
             b.box('#a85e31', at(x, h, -2.659), [1.109, 0.133, 0.046]);
             b.box('#673227', at(x, h, -2.631), [0.213, 0.079, 0.017]);
             b.box(cream, at(x, h, -2.619), [0.158, 0.047, 0.016]);
-            for (const s of [-1, 1]) b.box(brass, at(x + s * 0.32, h, -2.592), [0.164, 0.035, 0.079]);
+            for (const s of [-1, 1]) {
+                const grip = x + s * .32;
+                for (const end of [-.072, .072]) {
+                    b.branch(wood, at(grip + end, h, -2.634), at(grip + end, h, -2.624), .025, 1);
+                    b.branch(brass, at(grip + end, h, -2.624), at(grip + end, h, -2.584), .015, .86);
+                }
+                b.branch(brass, at(grip - .085, h, -2.584), at(grip + .085, h, -2.584), .013, 1);
+                b.ellipsoid(brass, at(x + s * .095, h, -2.62), [.006, .006, .005]);
+            }
         }
     // A pair of chart tubes and a brass field glass in a stitched case.
     for (let i = 0; i < 3; i++) {
@@ -75,7 +86,7 @@ function clockShelf(b: Batch) {
 export function furnish(shell: Group) {
     const b = new Batch();
     clockShelf(b);
-    b.place(at(-3.44, 0.32, -2.936), at(18.08, 0.33, 3.5), -Math.PI / 2, archive);
+    b.place(at(-3.44, .326, -2.936), at(archivePlan.x, layout.level, archivePlan.z), Math.PI, archive);
     // Measure the actual joist or roof underside once, in the GLB's local coordinates.
     const up = new Raycaster();
     // Two hangers meet the metal frame and the glazed roof, not the timber.

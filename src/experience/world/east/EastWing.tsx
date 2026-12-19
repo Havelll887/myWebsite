@@ -44,7 +44,8 @@ export function EastWing({ session }: { session: Pick<DriveSession, 'ray' | 'pau
 
     useFrame(({ clock }, delta) => {
         // Start the cover after the camera has cleared Ray's hat.
-        if (book.reading ? view.ready : !session.paused) book.step(Math.min(delta, .1), view.reduced);
+        // Folding the last page still runs when the reader returns to a seat.
+        if (book.reading ? view.ready : !book.closed) book.step(Math.min(delta, .1), view.reduced);
         const distance = Math.hypot(session.ray.x - studio.x - spine.position.x,
             session.ray.z - studio.z - spine.position.z);
         book.light.time.value = view.reduced ? 0 : clock.elapsedTime;

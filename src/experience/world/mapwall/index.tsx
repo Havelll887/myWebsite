@@ -1,11 +1,13 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { ImageBitmapLoader, Loader, type MeshLambertMaterial, SRGBColorSpace, Texture, TextureLoader } from 'three';
 import { bindDaylight } from '../cabinLight';
 import { lampHeight, lampOffset, metalFinish, opalFinish } from './lights';
 import { timberShader } from '../Workshop';
 import { mapWallSteps } from './joinery';
+import { studioPrints } from './study';
 import { RoomPart, useRoomBuild } from '../RoomPart';
+import { retry } from '../../retry';
 import { articleShelf } from './articles';
 import { mapWall } from './plan';
 
@@ -48,7 +50,11 @@ const oakFinish: Modify = (shader, renderer) => {
         float lightCone=pool(vec2(beam/(.236+.92*depth),depth*.78))*smoothstep(-.054,.11,drop);
         vec3 honey=vec3(1.,.57,.23)*lampPower();
 
-        if(stock<2.5 && stock>1.5){
+        if(q.x>12.95){
+            float contact=min(abs(q.y-1.453),abs(q.y-2.104));
+            outgoingLight*=.76+.24*smoothstep(.0,.055,contact);
+            outgoingLight+=pigment*vec3(.14,.084,.046)*lampPower();
+        }else if(stock<2.5 && stock>1.5){
             // Woven linen behind the map. A narrow shadow sits just under
             // the frame, while a broad wash falls on either side of it.
             vec2 border=max(abs(q.xy-vec2(${frame.x},${frame.y}+.014))-vec2(2.4,1.065),0.);
@@ -144,7 +150,8 @@ const chartFinish: Modify = (shader) => {
 // the Y flip at decode time, before WebGL uploads the pixels.
 class WallPrint extends Loader<Texture> {
     load(url: string, loaded: (map: Texture) => void, progress?: (e: ProgressEvent) => void, error?: (e: unknown) => void) {
-        const fallback = () => new TextureLoader(this.manager).load(url, loaded, progress, error);
+        const fallback = () => retry(() => new TextureLoader(this.manager).loadAsync(url, progress), [900])
+            .then(loaded, error);
         if (typeof createImageBitmap === 'undefined') {
             fallback();
             return;
@@ -158,6 +165,14 @@ class WallPrint extends Loader<Texture> {
                 loaded(texture);
             }, progress, fallback);
     }
+}
+
+function Prints() {
+    const { geometry, texture } = useMemo(studioPrints, []);
+    useEffect(() => () => texture.dispose(), [texture]);
+    return <mesh geometry={geometry}>
+        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#796d5d" roughness={.86} />
+    </mesh>;
 }
 
 // Sibling of GrandClock inside Studio's floor-corrected group.
@@ -180,6 +195,7 @@ export function MapWall({ withCompanion = false }: { withCompanion?: boolean }) 
     return (
         <RoomPart>
             <group name="CabinMapWall">
+                {withCompanion && <Prints />}
                 <mesh position={[articleShelf.x, articleShelf.y, articleShelf.z]} userData={{ bayHit: 'articles' }}>
                     <boxGeometry args={[...articleShelf.hitSize]} />
                     <meshBasicMaterial visible={false} />

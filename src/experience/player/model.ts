@@ -7,6 +7,7 @@ import { pelvisHeight, runSpeed, sprintSpeed, stride } from './gait';
 import { ledgeAt, surface } from '../world/land';
 import { berth, helm } from './seaTrial';
 import { glove } from './helmPose';
+import type { SeatPose } from './seatMotion';
 import { streamer } from './streamers';
 import { ladder } from '../world/pier';
 import { skyUniforms } from '../world/daylight';
@@ -278,7 +279,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
     const { clamp, smoothstep, lerp } = T.MathUtils;
     const palm = new T.Vector3(), handTarget = new T.Vector3(), inverse = new T.Quaternion();
     let time = 0, pull = 0;
-    function animate(dt: number, ray: Companion, clearance: number, sink = 0) {
+    function animate(dt: number, ray: Companion, clearance: number, sink = 0, rest?: SeatPose) {
         time += dt;
         const { swim } = ray;
         sea.set(swim.level, swim.active ? smoothstep(swim.level - swim.height, .08, .62) : 0);
@@ -288,12 +289,13 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         const paddle = floating * swim.effort;
         const hands = Math.max(floating, pullUp);
         const weight = Math.max(hands, swim.stepping);
-        shadow.visible = !ray.trial.active && !swim.active;
-        silhouette.setVisible(!ray.trial.active && !swim.active);
+        shadow.visible = !rest && !ray.trial.active && !swim.active;
+        silhouette.setVisible(!rest && !ray.trial.active && !swim.active);
         shadow.position.y = sink - clearance;
         shadowMaterial.uniforms.strength.value = 1 / (1 + 3 * clearance);
         const { gait, trial } = ray;
-        const { sit, wheel, grab, stepWeight } = trial;
+        const { wheel, grab, stepWeight } = trial;
+        const sit = rest?.sit ?? trial.sit;
         const wind = Math.min(1, Math.abs(trial.speed) / 7);
         const steering = sit * wheel * wind;
         const stop = gait.stopping;
@@ -306,7 +308,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         const moving = smoothstep(speed, 0.02, 1.25);
         const run = smoothstep(speed, 1.5, runSpeed);
         const sprint = smoothstep(speed, runSpeed, sprintSpeed);
-        const breath = Math.sin(time * 2.5);
+        const breath = Math.sin(time * (rest ? 1.62 : 2.5));
 
         // Carry the support foot through take-off. Start reaching for the next
         // surface before impact, even if it is higher than the take-off point.
@@ -337,7 +339,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
             + 0.21 * crouch + 0.085 * run * tuck + 0.18 * pull
             - 0.10 * brace + 0.36 * tip - 0.105 * settle + .057 * grab
             + sit * (.033 * wind + .063 * Math.max(0, trial.thrust - wind));
-        const lean = lerp(lerp(walkLean + .16 * stand, .28 + swim.effort * (.41 - .09 * swim.pull), floating),
+        const lean = rest ? rest.pitch + .013*breath*sit : lerp(lerp(walkLean + .16 * stand, .28 + swim.effort * (.41 - .09 * swim.pull), floating),
             .16 + .2 * smoothstep(swim.progress, .54, .76), pullUp);
         const bank = (-gait.turn * (0.04 + 0.135 * run) * moving + 0.034 * swing
             - (stop?.side ?? 0) * 0.025 * tip - 0.125 * shift + .137 * steering) * (1 - weight)
@@ -352,12 +354,12 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         body.rotation.y *= 1 - weight;
         body.position.y *= 1 - weight;
 
-        if (trial.active) {
+        if (trial.active || rest) {
             body.position.y *= (1 - sit) * (1 - stepWeight);
             body.rotation.y *= (1 - sit) * (1 - stepWeight);
         }
         head.rotation.set(
-            0.017 * breath - (0.54 + .51 * floating) * lean - 0.08 * tuck - 0.08 * pull + 0.14 * (stop?.nod ?? 0) - 0.04 * settle,
+            0.017 * breath - (rest ? .22 : .54 + .51 * floating) * lean - 0.08 * tuck - 0.08 * pull + 0.14 * (stop?.nod ?? 0) - 0.04 * settle,
             0.44 * bank - 0.029 * Math.sin(time * 1.72) * idle,
             -0.65 * body.rotation.y + 0.115 * Math.sin(time * 0.93) * idle + 0.13 * gait.turn + .46 * steering
                 + .38 * floating * swim.turn
@@ -373,7 +375,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
         const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
         // Sample the slope under the boots, keeping the pose local to this
         // surface so a neighbouring ledge cannot pull a foot through the air.
-        const terrain = !ray.trial.active && !swim.climbing && !swim.afloat && clearance < 0.2 && !ledgeAt(ray.x, ray.z);
+        const terrain = !rest && !ray.trial.active && !swim.climbing && !swim.afloat && clearance < 0.2 && !ledgeAt(ray.x, ray.z);
         const ground = terrain ? surface(ray.x, ray.z) : 0;
         const slope = (x: number, z: number) => terrain
             ? clamp((surface(ray.x + x * 0.22, ray.z + z * 0.22) - ground) / 0.22, -0.4, 0.4)
@@ -401,7 +403,8 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
             ribbon.cloth.position.set(pinX, pinY, pinZ);
             ribbon.update(dt, yaw, rig.position.x + pinZ * forwardX + pinX * forwardZ,
                 rig.position.y + body.position.y + pinY, rig.position.z + pinZ * forwardZ - pinX * forwardX,
-                trial.active ? { seat: trial.feet, speed: wind, turn: steering, pinY } : undefined,
+                rest ? { seat: sit, speed: 0, pinY, cushion: true } :
+                    trial.active ? { seat: trial.feet, speed: wind, turn: steering, pinY } : undefined,
                 swim.active ? swim.level : undefined);
         }
         if (trial.grip || grab || hands || stand) inverse.copy(spine.quaternion).invert();
@@ -421,6 +424,11 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
                 + 0.24 * brace + 0.46 * tip + 0.12 * settle) - 0.4 * bank;
 
             const rail = grab && side === (trial.leaving ? -1 : 1);
+            if (rest) {
+                // Both hands reach ahead for balance, then lower beside the knees.
+                palm.set(side*(.117-.052*rest.brace), -.23+.022*side-.123*rest.brace, -.33+.134*rest.brace);
+                grip(0, Math.max(sit, rest.brace), shoulder.quaternion, elbow.quaternion, palm);
+            }
             if (swim.climbing) shoulder.rotation.x += side * swim.sway * 3.8;
             if (hands || stand) {
                 // Forward reach, broad sweep, fold the elbows in and glide.
@@ -469,7 +477,7 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
                 + kneeLift * run + (leading ? 0.067 : 0) * pull;
             const tilt = contact * foot.tilt + 0.21 * tuck + (leading ? -0.17 : 0.24) * run * flight;
             const floor = grade * (reach - back) + cross * hip.position.x + ankleRise;
-            const standing = legLength + body.position.y + hip.position.x * sb * c - floor;
+            const standing = legLength + body.position.y + hip.position.x * sb * c - floor - (rest?.compression ?? 0);
             // Swing the knee out before tucking. Once the cuff is beside the
             // chassis it can rise above the clearance for a planted boot.
             hip.rotation.z = side * (leading ? 0.39 : 0.15) * spread;
@@ -501,11 +509,15 @@ export function buildRay(source: T.Group, paint: T.Texture, normals: T.Texture, 
                     stepLift += contact.swing * .09;
                 }
             }
-            const plant = trial.feet;
+            const plant = rest ? sit : trial.feet;
             const tuckBoot = .054 * Math.sin(Math.PI * plant);
-            poseLeg(hip, knee, boot, T.MathUtils.lerp(reach, helm.foot, plant),
-                T.MathUtils.lerp(drop, helm.drop, sit) - tuckBoot - .025 * (plant - sit),
-                lerp((toe - pitch * planted) * (1 - plant) * (1 - stepWeight), .26 + .58 * swim.effort, floating), lean);
+            // The heel hangs just past the seat edge. Preserve the natural ankle angle.
+            const forward = rest ? .195 + .012*side : helm.foot;
+            const below = rest ? .224 - .006*side : helm.drop;
+            poseLeg(hip, knee, boot, lerp(reach, forward, plant),
+                lerp(drop, below, sit) - tuckBoot - .025 * (plant - sit),
+                lerp((toe - pitch * planted) * (1 - plant) * (1 - stepWeight), .26 + .58 * swim.effort, floating)
+                    + (rest ? (.103-.028*side)*sit : 0), lean);
             const kneeDrive = smoothstep(-hip.rotation.x - lean, 0.8, 1.9);
             const pressure = (0.62 * sit + 0.2 * kneeDrive + (leading ? 0.8 * spread : 0)) * (1 - floating);
             panel.update(dt, pressure, speed, ray.verticalSpeed, gait.turn, drive, stepLift, tip);
