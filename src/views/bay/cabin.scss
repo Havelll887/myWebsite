@@ -1,0 +1,142 @@
+.bay-cabin {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    user-select: none;
+    .bay-look {
+        position: absolute;
+        inset: 0;
+        cursor: grab;
+        pointer-events: auto;
+        touch-action: none;
+        &:active { cursor: grabbing; }
+    }
+    .bay-remote, .bay-level, label, .bay-progress {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+    }
+    .bay-remote {
+        position: absolute;
+        pointer-events: auto;
+        bottom: max(env(safe-area-inset-bottom), clamp(12px, 4vh, 48px));
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: calc(100% - 24px);
+        width: max-content;
+        box-sizing: border-box;
+        padding: 8px 12px;
+        border-radius: 18px;
+        border: 1px solid #edca8a61;
+        box-shadow: 0 6px 27px #071a24a6;
+        background: #102933f5;
+        flex-wrap: wrap;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        gap: 5px;
+        button {
+            min-height: 42px;
+            border-radius: 11px;
+            padding: 0 14px;
+            touch-action: none;
+            font-weight: 600;
+            color: #fff5df;
+            &:hover, &:focus-visible { background: #286062; }
+            &:active { background: #36797a; }
+        }
+        .bay-accent { background: #f4cd89; color: var(--ink); }
+        .bay-accent:hover, .bay-accent:focus-visible { background: #ffedbe; }
+        .bay-exit { color: var(--gold); }
+        label { padding: 0 9px; min-height: 40px; }
+        input[type='range'] {
+            width: 92px;
+            min-height: 30px;
+            accent-color: var(--gold);
+            touch-action: pan-y;
+            cursor: pointer;
+        }
+        input:focus-visible { outline: 2px solid var(--gold); }
+        .bay-progress input { width: clamp(92px, 18vw, 280px); }
+        &[data-mode=game] button { min-width: 54px; }
+        &[data-mode=game] button[aria-label] { font-size: 23px; background: #24525b; }
+    }
+    .bay-records { padding-top: 4px; }
+    .bay-sleeves {
+        display: flex;
+        gap: 5px;
+        button {
+            --sleeve: #c76140;
+            display: flex;
+            align-items: center;
+            text-align: left;
+            gap: 10px;
+            padding: 9px;
+            border: 1px solid transparent;
+            &[data-record=prelude] { --sleeve: #428782; }
+            &[data-record=joy] { --sleeve: #cc8e35; }
+            &[aria-pressed=true] { border-color: var(--gold); background: #203e47; }
+        }
+        small { display: block; font-weight: 400; color: #ded1b6; letter-spacing: 0; }
+        svg {
+            width: 64px;
+            height: 64px;
+            border-radius: 2px;
+            background: var(--sleeve);
+            stroke: none;
+            fill: #fff0b9;
+            box-shadow: 1px 2px 5px #061b26;
+            path:first-of-type { fill: #103b45; }
+            path:last-of-type { stroke: #f8ce87; }
+        }
+    }
+    .bay-level { padding-top: 4px; output { min-width: 42px; } }
+    .bay-level input[type=range] { width: min(47vw, 218px); }
+    .bay-film {
+        pointer-events: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+    }
+    // Keep the same native video element and playhead when expanding.
+    .bay-remote:has(.bay-film.large) {
+        transform: none;
+        left: 0;
+        right: 0;
+        margin: auto;
+        .bay-film.large {
+            position: fixed;
+            inset: 0;
+            height: 100%;
+            width: 100%;
+            background: #020608;
+            object-fit: contain;
+            opacity: 1;
+            z-index: -1;
+            pointer-events: auto;
+        }
+    }
+    @media (max-width: 760px), (max-height: 510px) {
+        .bay-remote {
+            padding: 5px;
+            font-size: 13px;
+            gap: 3px;
+            button { padding: 0 9px; }
+            &[data-mode=game] button { min-width: 43px; }
+            .bay-progress { order: -1; }
+            .bay-progress input { width: 35vw; }
+        }
+        .bay-sleeves {
+            button { flex-direction: column; flex: 1; text-align: center; gap: 5px; padding: 6px; }
+            svg { width: 52px; height: 52px; }
+            small { font-size: 10px; }
+        }
+    }
+    @media (max-height: 480px) {
+        .bay-remote { bottom: 4px; }
+        .bay-sleeves button { flex-direction: row; }
+        .bay-sleeves svg { width: 36px; height: 36px; }
+    }
+}

@@ -35,6 +35,8 @@ const zh = {
     robot: '移动机器人感知',
     prompts: {
         book: '翻阅立体书',
+        deskSeat: '坐到书桌前', deckA: '坐到露台椅上', deckB: '坐到露台椅上', porch: '坐到长凳上',
+        gardenSeat: '坐到窗边', windowSeat: '坐到窗边', cinema: '坐进影视厅', vinyl: '换张唱片',
         clock: '调整时间',
         studio: '走进工作室',
         work: '查看作品',
@@ -71,7 +73,8 @@ const zh = {
         },
     ],
     explore: '让 Ray 带路',
-    go: { studio: '去工作室', dock: '去码头', shallows: '回到浅滩', clock: '去落地钟旁', lighthouse: '去灯塔' },
+    go: { studio: '去工作室', dock: '去码头', shallows: '回到浅滩', clock: '去落地钟旁', lighthouse: '去灯塔',
+        cinema: '去影视厅', vinyl: '去唱片机旁', gardenSeat: '去书房', deckA: '去露台休息' },
     tower: {
         enter: '进入灯塔并登顶', return: '转身下塔', resume: '继续走', gallery: '下塔', ascend: '转身上楼',
         view: '左右移动绕外廊 · 拖动环视', stairs: '塔内旋梯 · 拖动环视',
@@ -138,6 +141,8 @@ const en: typeof zh = {
     },
     prompts: {
         book: 'Open pop-up book',
+        deskSeat: 'Sit at the desk', deckA: 'Take a deck chair', deckB: 'Take a deck chair', porch: 'Sit on the bench',
+        gardenSeat: 'Sit by the window', windowSeat: 'Sit by the window', cinema: 'Take a cinema seat', vinyl: 'Change record',
         clock: 'Set time',
         studio: 'Enter studio',
         work: 'Portfolio',
@@ -171,7 +176,8 @@ const en: typeof zh = {
         },
     ],
     explore: 'Follow Ray',
-    go: { studio: 'Visit the studio', dock: 'Visit the pier', shallows: 'Back to shallows', clock: 'Walk to the clock', lighthouse: 'Visit the lighthouse' },
+    go: { studio: 'Visit the studio', dock: 'Visit the pier', shallows: 'Back to shallows', clock: 'Walk to the clock', lighthouse: 'Visit the lighthouse',
+        cinema: 'Go to the cinema', vinyl: 'Record player', gardenSeat: 'Reading room', deckA: 'Relax on the deck' },
     tower: {
         enter: 'Climb the lighthouse', return: 'Head back down', resume: 'Continue', gallery: 'Go down', ascend: 'Head back up',
         view: 'Move sideways to walk around · Drag to look', stairs: 'Spiral stairs · Drag to look',

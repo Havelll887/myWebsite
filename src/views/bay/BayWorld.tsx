@@ -4,6 +4,7 @@ import {
     useImperativeHandle,
     useRef,
     useState,
+    useSyncExternalStore,
     type PointerEvent,
     type MutableRefObject,
 } from 'react';
@@ -19,6 +20,8 @@ import type { Selection } from '@/experience/player/picking';
 import type { Copy } from './copy';
 import { ClockPanel } from './ClockPanel';
 import { BookReader } from './BookReader';
+import { isCabinPlace, type CabinPlace } from '@/experience/world/cabinPlaces';
+import { CabinControls } from './CabinControls';
 
 export type DriveActions = (action: Destination | 'reset') => void;
 
@@ -134,6 +137,8 @@ export default function BayWorld({
     entered,
     english,
     sound,
+    muted,
+    unmute,
     paused,
     onVisit,
     onReady,
@@ -143,13 +148,16 @@ export default function BayWorld({
     entered: boolean;
     english: boolean;
     sound: BaySound;
+    muted: boolean;
+    unmute: () => void;
     paused: boolean;
-    onVisit: (id: Exclude<Fixture, 'clock' | 'book'>) => void;
+    onVisit: (id: Exclude<Fixture, 'clock' | 'book' | CabinPlace>) => void;
     onReady: () => void;
     t: Copy;
     actions: MutableRefObject<DriveActions | null>;
 }) {
     const [session] = useState(() => new DriveSession());
+    const cabin = useSyncExternalStore(session.cabin.subscribe, session.cabin.snapshot);
     const prompt = useRef<HTMLButtonElement>(null);
     const [trial, setTrial] = useState<TrialAction>(null);
     const [tower, setTower] = useState<TowerAction>(null);
@@ -160,10 +168,17 @@ export default function BayWorld({
     const [reading, setReading] = useState(false);
     const [notice, setNotice] = useState<'blocked' | null>(null);
     useEffect(() => {
-        session.paused = paused || clockOpen || reading;
+        session.paused = paused || clockOpen || reading || !!cabin;
         if (session.paused) session.release();
-    }, [session, paused, clockOpen, reading]);
+    }, [session, paused, clockOpen, reading, cabin]);
     const visit = useCallback((id: Fixture) => {
+        if (isCabinPlace(id)) {
+            session.release();
+            session.ray.cancel();
+            session.ray.gait.reset();
+            session.cabin.enter(id);
+            return;
+        }
         if (id === 'book') {
             if (!session.bookView.motion) return;
             session.ray.brake();
@@ -185,6 +200,7 @@ export default function BayWorld({
     }, [notice]);
     const travel = useCallback<DriveActions>(
         (action) => {
+            if (session.cabin.snapshot()) session.cabin.exit();
             session.visitOnArrival = null;
             setNotice(null);
             if (action === 'reset') {
@@ -198,7 +214,7 @@ export default function BayWorld({
             }
             if (!session.ray.go(action)) setNotice('blocked');
             else {
-                if (action === 'clock') session.visitOnArrival = action;
+                if (action === 'clock' || isCabinPlace(action)) session.visitOnArrival = action;
                 sound.cue('go');
             }
         },
@@ -266,7 +282,10 @@ export default function BayWorld({
                 onVisit={visit}
                 onPick={select}
             />
-            {ready && !paused && !clockOpen && !reading && (
+            {cabin && <CabinControls session={session} activity={cabin} english={english}
+                sound={sound} muted={muted} unmute={unmute} paused={paused || reading}
+                read={() => visit('book')} work={() => onVisit('work')} />}
+            {ready && !paused && !clockOpen && !reading && !cabin && (
                 <>
                     {!session.ray.swim.climbing && (!trial || !['boarding', 'leaving', 'docking', 'returning'].includes(trial)) &&
                         <Stick key={session.ray.trial.active ? 'helm' : 'land'} s={session} />}
@@ -310,7 +329,7 @@ export default function BayWorld({
                 <BookReader view={session.bookView} english={english} t={t.book} close={() => setReading(false)} />
             )}
             {clockOpen && <ClockPanel session={session} t={t.time} close={() => setClockOpen(false)} />}
-            {near && !paused && !clockOpen && !reading && (
+            {near && !paused && !clockOpen && !reading && !cabin && (
                 <button
                     key={near}
                     ref={prompt}

@@ -1,5 +1,15 @@
 # 曦光海湾 · 私人工作室
 
+## 小屋休息与放映 · 2026-12-19
+
+进入 `#/bay` 后，可以从菜单直接步行前往书房、露台、唱片机和影视厅。也可以双击远处的家具，走近后点击提示或按 E 操作。坐下后拖动视角，按 Esc 或 E 起身。放映和游戏中先按 Esc 回到沙发。
+
+- **陈设**　[书房隔墙](../../src/experience/world/mapwall/study.ts)朝向窗边坐榻。橡木搁板和包铜相框与地图墙共用木纹、书脊和叶片图集。抽屉柜沿影视厅沙发后墙摆放，位置、碰撞体和地面阴影共用 [archivePlan](../../src/experience/world/studioPlan.ts)。
+- **休息**　[座位与落脚点](../../src/experience/world/cabinPlaces.ts)区分工位椅、前廊长凳、两把露台椅、两段窗边坐榻和影视厅沙发。所有座位均可坐下和起身，书房能坐着翻书。Ray 的走路位置保留在通道，入座时由[座位视角](../../src/experience/player/cabinView.ts)驱动骨骼、两侧手脚姿势和镜头。
+- **唱片**　可切换原有海湾配乐和两段[公版曲谱的浏览器演奏](../../src/experience/records.ts)，包括巴赫《C 大调前奏曲》开头四小节（[1866 年巴赫全集第十四卷](https://imslp.org/wiki/Bach-Gesellschaft_Ausgabe)）和贝多芬《第九交响曲》末乐章欢乐主题的单声部节选（[约 1826 年 Schott 初版](https://katalog.beethoven.de/cgi-bin/biblio/kat_en.pl?reccheck=69201&t_show=x)）。选曲、播放状态和音乐音量保存在本机。放映期间暂时停播，退出恢复原设置。
+- **电影**　选择浏览器支持的本地视频。[幕布](../../src/experience/world/east/Projector.tsx)按原比例放映，放映期间调暗影院灯光。视频使用临时对象地址，换片或退出后释放。全窗模式按 Esc 返回幕布。
+- **游戏**　《灯塔邮航》用方向键、A / D 或屏幕左右键驾驶。避开红色浮标，收齐 12 封信获胜。空格开始或暂停，离开窗口自动暂停。
+
 ## 正门与海景门廊 · 2026-12-15
 
 - [半圆窗](../../assets/blender/cabin_fanlight.py)保留原拱洞和门楣。双面鲸鱼、太阳和海浪由铜条分隔，网页用室内时钟的昼夜权重调节乳色玻璃的背光。

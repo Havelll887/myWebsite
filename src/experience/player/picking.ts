@@ -1,6 +1,7 @@
 import { Box3, BufferGeometry, Camera, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3 } from 'three';
 import type { Fixture } from '../world/fixtures';
-import { onBoards, seabed, surface, type XZ } from '../world/land';
+import { onBoards, seabed, studio, surface, type XZ } from '../world/land';
+import { cabinHit } from '../world/cabinPlaces';
 import { walkingTarget } from './motion';
 import { waterLevel } from '../world/tide';
 import { inBay } from './swim';
@@ -106,7 +107,11 @@ export function pick(
         if (seabed(x, z) >= -0.19) return walkingTarget(x, z) ?? 'blocked';
         return 'blocked';
     }
-    if (kind === 'solid') return null;
+    if (kind === 'solid' || kind === 'studio' || kind === 'platform') {
+        const seat = cabinHit(hit.object.name, x-studio.x, hit.point.y-studio.floor, z-studio.z);
+        if (seat) return seat;
+        if (kind === 'solid') return null;
+    }
     if (kind === 'platform') {
         // The plank bevel rises 12 mm in 2 mm (normal.y ≈ 0.164). Pick it
         // like the tread, but exclude vertical risers and raised trim.

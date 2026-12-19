@@ -23,6 +23,7 @@ import { BayTime, cabinDaylight, daylightAt } from '../world/bayTime';
 import { ClockView } from './clockView';
 import { BookView } from './bookView';
 import { CabinView } from './cabinView';
+import { isCabinPlace } from '../world/cabinPlaces';
 const portraitAngle = 0.632;
 const landscapeAngle = -0.076;
 const openingPitch = 0.31;
@@ -446,7 +447,8 @@ export function Driver({
         } else {
             sound.motor(0, 0);
             if (s.onward && !water.climbing && !ray.beacon.active) {
-                if (ray.go(s.onward) && s.onward === 'clock') s.visitOnArrival = 'clock';
+                if (ray.go(s.onward) && (s.onward === 'clock' || isCabinPlace(s.onward)))
+                    s.visitOnArrival = s.onward;
                 s.onward = null;
             }
         }

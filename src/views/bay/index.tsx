@@ -10,6 +10,7 @@ import './bay.scss';
 // another request that can prevent the 3D world from starting.
 import './clock.scss';
 import './book.scss';
+import './cabin.scss';
 
 const BayWorld = lazy(() => retry(() => import('./BayWorld')));
 // Creating a throwaway context here starts the GPU before the loading screen
@@ -233,6 +234,8 @@ function Sheet({
                             <button onClick={() => travel('studio')}>{t.go.studio}</button>
                             <button onClick={() => travel('lighthouse')}>{t.go.lighthouse}</button>
                             <button onClick={() => travel('clock')}>{t.go.clock}</button>
+                            {(['gardenSeat', 'deckA', 'vinyl', 'cinema'] as const).map(id =>
+                                <button key={id} onClick={() => travel(id)}>{t.go[id]}</button>)}
                             <button onClick={() => travel('reset')}>{t.reset}</button>
                         </section>
                     )}
@@ -310,6 +313,8 @@ export default function Bay() {
                                     english={lang === 'en'}
                                     t={t}
                                     sound={sound}
+                                    muted={muted}
+                                    unmute={() => { if (sound.muted) setMuted(sound.toggle()); }}
                                     paused={!!panel}
                                     onVisit={visit}
                                     actions={actions}

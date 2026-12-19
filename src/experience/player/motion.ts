@@ -26,6 +26,7 @@ import { beachEntry, canDescend, inBay, ladderApproach, shallows, Swim, waterCro
 import { displays, exhibits, type Fixture } from '../world/fixtures';
 
 import { layout, reading } from '../world/studioPlan';
+import { cabinTarget, nearbyCabin } from '../world/cabinPlaces';
 import { clockFace } from '../world/clockPlan';
 import { articleShelf } from '../world/mapwall/articles';
 import { brakingRate, Gait, gravity, runSpeed, sprintSpeed } from './gait';
@@ -34,6 +35,14 @@ function approachPoint(id: (typeof exhibits)[number]) {
     return { x: studio.x + x, z: studio.z + z };
 }
 export const places = {
+    deskSeat: cabinTarget('deskSeat'),
+    deckA: cabinTarget('deckA'),
+    deckB: cabinTarget('deckB'),
+    porch: cabinTarget('porch'),
+    gardenSeat: cabinTarget('gardenSeat'),
+    windowSeat: cabinTarget('windowSeat'),
+    cinema: cabinTarget('cinema'),
+    vinyl: cabinTarget('vinyl'),
     lighthouse: entrance,
     dock: { x: lowTarget[0], z: lowTarget[1] },
     shallows: { x: shallows[0], z: shallows[1] },
@@ -57,6 +66,8 @@ export function nearby(x: number, z: number): Fixture | null {
         v = z - studio.z;
     if (v >= layout.mailZ && Math.hypot(u - layout.mailX, v - layout.mailZ) < 2.05) return 'mail';
     if (v > layout.front - 1.0 && v < layout.porch + 0.5 && Math.abs(u - layout.door) < 1.75) return 'studio';
+    const cabin = nearbyCabin(u, v);
+    if (cabin) return cabin;
     if (v > layout.front - 0.2 || v < layout.back + 0.2 || u < layout.west + 0.2 || u > layout.east - 0.2)
         return null;
     if (v > clockFace.z && u < 11.85 && Math.hypot(u - clockFace.x, v - clockFace.z) < 2.32)
